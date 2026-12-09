@@ -1,0 +1,623 @@
+"use client";
+
+import React, { useMemo, useState } from "react";
+import {
+  ArrowLeft,
+  Bookmark,
+  Navigation,
+  MapPin,
+  ExternalLink,
+  Stamp,
+  Star,
+  CheckCircle2,
+  X,
+  Copy,
+  Check,
+} from "lucide-react";
+import type { Castle, CheckInRecord, Locale } from "@/types/castle";
+import { getCastlesNearby } from "@/data/castles";
+import {
+  buildGoogleMapsDirectionUrl,
+  buildGoogleMapsPlaceUrl,
+  evaluateStampStatus,
+  formatDistance,
+} from "@/lib/jstHours";
+import { UI_COPY } from "@/lib/i18n/translations";
+import {
+  getCastleName,
+  getCastleSummary,
+  getCastleTypeLabel,
+  getPrefectureName,
+  getStampClosedNote,
+  getStampSpotName,
+  getStampWinterNote,
+  getTagLabel,
+  toSimplifiedQuick,
+} from "@/lib/i18n/castleText";
+import { CastleImage } from "./CastleImage";
+import { CastleSeal } from "./CastleSeal";
+
+interface CastleDetailCardProps {
+  castle: Castle;
+  locale: Locale;
+  checkIn?: CheckInRecord;
+  isWishlisted: boolean;
+  activeStampIdx: number;
+  onChangeStampIdx: (idx: number) => void;
+  onBack: () => void;
+  onOpenCheckIn: () => void;
+  onToggleWishlist: () => void;
+  onFocusDualPin: () => void;
+  onSelectNearbyCastle: (castle: Castle) => void;
+  jstTick: number;
+}
+
+export function CastleDetailCard({
+  castle,
+  locale,
+  checkIn,
+  isWishlisted,
+  activeStampIdx,
+  onChangeStampIdx,
+  onBack,
+  onOpenCheckIn,
+  onToggleWishlist,
+  onFocusDualPin,
+  onSelectNearbyCastle,
+  jstTick,
+}: CastleDetailCardProps) {
+  const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
+  const [copiedSpot, setCopiedSpot] = useState(false);
+  const t = UI_COPY[locale];
+
+  const handleCopySpotName = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedSpot(true);
+      setTimeout(() => setCopiedSpot(false), 1800);
+    } catch {}
+  };
+
+  const activeSpot = castle.stamps[activeStampIdx] || castle.stamps[0];
+  const liveStatus = useMemo(
+    () => (activeSpot ? evaluateStampStatus(activeSpot, locale) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [activeSpot, locale, jstTick]
+  );
+
+  const nearbyCastles = useMemo(() => getCastlesNearby(castle, 4), [castle]);
+  const userCoverPhoto = checkIn?.photos?.[0]?.dataUrl;
+  const displayName = getCastleName(castle, locale);
+  const prefName = getPrefectureName(castle.prefectureCode, locale);
+  const cityLabel =
+    locale === "zh-TW"
+      ? castle.cityZh
+      : locale === "zh-CN"
+        ? toSimplifiedQuick(castle.cityZh)
+        : castle.cityJa;
+
+  const statusTextColor = (() => {
+    if (!liveStatus) return "text-ink-muted";
+    switch (liveStatus.kind) {
+      case "open":
+      case "always-open":
+        return "text-[var(--tokiwa)]";
+      case "closing-soon":
+      case "winter-warn":
+        return "text-[var(--kuchiba)]";
+      default:
+        return "text-shuniku";
+    }
+  })();
+
+  const statusDot = (() => {
+    if (!liveStatus) return "bg-[var(--sumi-soft)]";
+    switch (liveStatus.kind) {
+      case "open":
+      case "always-open":
+        return "bg-[var(--tokiwa)]";
+      case "closing-soon":
+      case "winter-warn":
+        return "bg-[var(--kuchiba)]";
+      default:
+        return "bg-shuniku";
+    }
+  })();
+
+  const winterNote = activeSpot ? getStampWinterNote(activeSpot, locale) : undefined;
+  const diffInfo = t.difficultyLabels[castle.difficulty];
+
+  const specRows = [
+    {
+      label: t.specStructure,
+      value:
+        locale === "zh-TW"
+          ? castle.structureDetail || castle.castleType
+          : locale === "zh-CN"
+            ? toSimplifiedQuick(castle.structureDetail || castle.castleType)
+            : getCastleTypeLabel(castle.castleType, locale),
+    },
+    {
+      label: t.specDifficulty,
+      value: `${diffInfo.label}（${diffInfo.desc}）`,
+    },
+    castle.builtYear
+      ? {
+          label: t.specBuiltYear,
+          value:
+            locale === "zh-CN"
+              ? toSimplifiedQuick(castle.builtYear)
+              : castle.builtYear,
+        }
+      : null,
+    castle.lords
+      ? {
+          label: t.specLords,
+          value:
+            locale === "zh-CN" ? toSimplifiedQuick(castle.lords) : castle.lords,
+        }
+      : null,
+    castle.remains
+      ? {
+          label: t.specRemains,
+          value:
+            locale === "zh-CN"
+              ? toSimplifiedQuick(castle.remains)
+              : castle.remains,
+        }
+      : null,
+  ].filter(Boolean) as { label: string; value: string }[];
+
+  return (
+    <div className="flex h-full flex-col">
+      {/* Minimal Top Bar */}
+      <div className="border-washi bg-washi-card flex shrink-0 items-center justify-between border-b px-4 py-2.5">
+        <button
+          type="button"
+          onClick={onBack}
+          className="text-ink-muted hover:text-ink inline-flex items-center gap-1.5 text-xs font-medium transition"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          {t.backToList}
+        </button>
+
+        <button
+          type="button"
+          onClick={onToggleWishlist}
+          className={`inline-flex items-center gap-1 text-xs font-medium transition ${
+            isWishlisted
+              ? "text-[var(--kuchiba)]"
+              : "text-ink-muted hover:text-ink"
+          }`}
+        >
+          <Bookmark
+            className={`h-3.5 w-3.5 ${
+              isWishlisted ? "fill-[var(--kuchiba)] text-[var(--kuchiba)]" : ""
+            }`}
+          />
+          {isWishlisted ? t.wishlisted : t.addWishlist}
+        </button>
+      </div>
+
+      {/* Scrollable Clean Editorial Body */}
+      <div className="flex-1 overflow-y-auto washi-scroll">
+        {/* Clean Full-Bleed Photography */}
+        <div className="group relative">
+          <CastleImage
+            castle={castle}
+            locale={locale}
+            userPhotoUrl={userCoverPhoto}
+            aspectClass="aspect-[16/10]"
+            showBadge
+            photoBadgeLabel={t.coverTag}
+          />
+          <span className="absolute bottom-3 left-4 font-tabular text-[11px] font-semibold tracking-wider text-white/95 drop-shadow">
+            NO.{castle.code} ·{" "}
+            {castle.series === "100" ? t.series100Label : t.seriesZokuLabel}
+          </span>
+        </div>
+
+        <div className="px-5 py-5">
+          {/* Title + Seal Header */}
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-ink-soft text-[11px]">
+                {prefName} {cityLabel}
+                {castle.oldProvince && (
+                  <span className="ml-1.5">
+                    · {t.oldProvincePrefix}
+                    {locale === "zh-CN"
+                      ? toSimplifiedQuick(castle.oldProvince)
+                      : castle.oldProvince}
+                  </span>
+                )}
+              </p>
+
+              <h1 className="text-ink mt-1 font-editorial text-2xl font-bold leading-snug">
+                {displayName}
+              </h1>
+
+              <p className="text-ink-soft mt-0.5 text-xs">
+                {locale !== "ja" ? `${castle.nameJa} ` : ""}
+                {castle.kana}
+                {castle.alias
+                  ? ` · ${t.aliasPrefix} ${
+                      locale === "zh-CN"
+                        ? toSimplifiedQuick(castle.alias)
+                        : castle.alias
+                    }`
+                  : ""}
+              </p>
+
+              {castle.tags.length > 0 && (
+                <div className="mt-2.5 flex flex-wrap gap-1.5">
+                  {castle.tags.slice(0, 3).map((tag) => (
+                    <span
+                      key={tag}
+                      className="text-ink-muted border-washi rounded border px-1.5 py-0.5 text-[10.5px]"
+                    >
+                      {getTagLabel(tag, locale)}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={onOpenCheckIn}
+              title={t.stampCtaBtn}
+              className="shrink-0 transition hover:opacity-85"
+            >
+              <CastleSeal
+                castle={castle}
+                stamped={Boolean(checkIn)}
+                stampPhotoUrl={checkIn?.stampPhotoUrl}
+                stampedDate={checkIn?.stampedAt}
+                size={76}
+              />
+            </button>
+          </div>
+
+          {/* Primary Check-in Row */}
+          <div className="mt-4">
+            {checkIn ? (
+              <div className="border-washi flex items-center justify-between gap-2 border-y py-3">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="text-shuniku inline-flex items-center gap-1 text-xs font-semibold">
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      {t.stampedTitle}
+                    </span>
+                    <span className="text-ink-muted font-tabular text-xs">
+                      {checkIn.stampedAt}
+                    </span>
+                    {checkIn.verifiedByGps && (
+                      <span className="text-[10.5px] font-medium text-[var(--tokiwa)]">
+                        · {t.gpsVerifiedBadge}
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-ink-soft mt-1 flex items-center gap-2.5 text-[11px]">
+                    <span className="text-shuniku inline-flex items-center gap-0.5">
+                      {Array.from({ length: checkIn.rating }).map((_, i) => (
+                        <Star key={i} className="h-2.5 w-2.5 fill-[var(--shuniku)]" />
+                      ))}
+                    </span>
+                    {checkIn.weather && (
+                      <span>{t.weatherOptions[checkIn.weather]}</span>
+                    )}
+                    <span>{t.photosCount(checkIn.photos.length)}</span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={onOpenCheckIn}
+                  className="border-washi-strong text-ink hover:border-[var(--shuniku)] hover:text-shuniku shrink-0 rounded-lg border px-3 py-1.5 text-xs font-medium transition"
+                >
+                  {t.editJournalBtn}
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={onOpenCheckIn}
+                className="bg-shuniku flex w-full items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium text-[#FBF9F3] transition hover:bg-[var(--shuniku-dark)]"
+              >
+                <Stamp className="h-4 w-4" />
+                {t.stampCtaBtn}
+              </button>
+            )}
+          </div>
+
+          {/* ============================================================== */}
+          {/* STAMP LOCATION SECTION (Flat, clean, zero nested rounded boxes!) */}
+          {/* ============================================================== */}
+          <section className="border-washi mt-5 border-t pt-5">
+            <div className="flex items-center justify-between">
+              <h2 className="text-ink font-editorial text-sm font-bold">
+                {t.stampRadarTitle}
+              </h2>
+              <button
+                type="button"
+                onClick={onFocusDualPin}
+                className="text-aizome text-xs font-medium hover:underline"
+              >
+                {t.compareDualPinBtn}
+              </button>
+            </div>
+
+            {castle.stamps.length > 1 && (
+              <div className="mt-2.5 flex flex-wrap gap-1.5">
+                {castle.stamps.map((sp, idx) => (
+                  <button
+                    key={sp.id}
+                    type="button"
+                    onClick={() => onChangeStampIdx(idx)}
+                    className={`rounded-md border px-2.5 py-1 text-[11px] font-medium transition ${
+                      activeStampIdx === idx
+                        ? "border-[var(--sumi-ink)] bg-[var(--sumi-ink)] text-[var(--washi-card)]"
+                        : "border-washi text-ink-muted hover:text-ink"
+                    }`}
+                  >
+                    {idx === 0 ? t.primaryStampTab : t.backupStampTab(idx)}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {activeSpot && (
+              <div className="mt-3 space-y-3">
+                {/* Facility Name + Copy JP */}
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-ink text-[15px] font-semibold leading-snug">
+                      {getStampSpotName(activeSpot, locale)}
+                    </p>
+                    {activeSpot.nameJa !== getStampSpotName(activeSpot, locale) && (
+                      <p className="text-ink-soft mt-0.5 text-xs">
+                        {activeSpot.nameJa}
+                      </p>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleCopySpotName(activeSpot.nameJa)}
+                    className="border-washi text-ink-muted hover:text-ink inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 text-[10.5px] transition"
+                  >
+                    {copiedSpot ? (
+                      <>
+                        <Check className="h-3 w-3 text-[var(--tokiwa)]" />
+                        <span>{locale === "en" ? "Copied" : "已複製"}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3 w-3" />
+                        <span>{locale === "en" ? "Copy JP" : "複製日文"}</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                {/* Live JST Status Line (Clean inline typography, zero heavy colored box) */}
+                {liveStatus && (
+                  <div className="text-xs">
+                    <div className={`flex items-center gap-1.5 font-semibold ${statusTextColor}`}>
+                      <span className={`h-2 w-2 rounded-full ${statusDot}`} />
+                      <span>{liveStatus.labelZh}</span>
+                    </div>
+                    <p className="text-ink-soft mt-0.5 pl-3.5 text-[11px]">
+                      {liveStatus.detailZh}
+                    </p>
+                  </div>
+                )}
+
+                {/* Compact Factual Details */}
+                <div className="text-ink-muted space-y-1 text-xs">
+                  {activeSpot.isOffsite && (
+                    <p className="font-medium text-[var(--kuchiba)]">
+                      {t.offsiteAlertTitle}
+                      {t.offsiteAlertBody(formatDistance(activeSpot.distanceFromCastleM))}
+                    </p>
+                  )}
+                  <p>
+                    {activeSpot.is24h
+                      ? t.hours24h
+                      : t.hoursRef(activeSpot.openTime, activeSpot.closeTime)}
+                    <span className="mx-1.5 opacity-50">·</span>
+                    {activeSpot.admissionRequired ? t.admissionPaid : t.admissionFree}
+                  </p>
+                  <p className="text-ink-soft text-[11.5px]">
+                    {getStampClosedNote(activeSpot, locale)}
+                  </p>
+                  {winterNote && (
+                    <p className="text-[11.5px] text-[var(--kuchiba)]">
+                      {winterNote}
+                    </p>
+                  )}
+                </div>
+
+                {/* Clean Official Google Maps Links */}
+                <div className="grid grid-cols-2 gap-2 pt-1">
+                  <a
+                    href={buildGoogleMapsDirectionUrl(
+                      activeSpot.lat,
+                      activeSpot.lng
+                    )}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[var(--sumi-ink)] px-3 py-2 text-xs font-medium text-[var(--washi-card)] transition hover:opacity-90"
+                  >
+                    <Navigation className="h-3.5 w-3.5" />
+                    {t.navToStampBtn}
+                  </a>
+                  <a
+                    href={buildGoogleMapsPlaceUrl(activeSpot.lat, activeSpot.lng)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="border-washi-strong text-ink hover:bg-[var(--washi-tint)] inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    {locale === "en"
+                      ? "Google Maps"
+                      : locale === "ja"
+                        ? "地図を開く"
+                        : locale === "ko"
+                          ? "지도 보기"
+                          : "Google 地圖"}
+                  </a>
+                </div>
+
+                {activeSpot.isOffsite && (
+                  <a
+                    href={buildGoogleMapsDirectionUrl(castle.lat, castle.lng)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-ink-muted hover:text-ink inline-flex items-center gap-1.5 text-xs transition"
+                  >
+                    <MapPin className="h-3.5 w-3.5" />
+                    <span>{t.navToCastleBtn}</span>
+                    <span className="text-ink-soft font-tabular text-[10.5px]">
+                      ({castle.lat.toFixed(4)}, {castle.lng.toFixed(4)})
+                    </span>
+                  </a>
+                )}
+              </div>
+            )}
+          </section>
+
+          {/* Traveler's Own Photos & Notes */}
+          {checkIn && (checkIn.note || checkIn.photos.length > 0) && (
+            <section className="border-washi mt-5 space-y-3 border-t pt-5">
+              <div className="flex items-center justify-between">
+                <h2 className="text-ink font-editorial text-sm font-bold">
+                  {t.myJournalTitle}
+                </h2>
+                <button
+                  type="button"
+                  onClick={onOpenCheckIn}
+                  className="text-shuniku text-xs hover:underline"
+                >
+                  {t.manageAlbumBtn}
+                </button>
+              </div>
+
+              {checkIn.photos.length > 0 && (
+                <div className="grid grid-cols-3 gap-1.5">
+                  {checkIn.photos.map((ph, idx) => (
+                    <button
+                      key={ph.id}
+                      type="button"
+                      onClick={() => setLightboxUrl(ph.dataUrl)}
+                      className="bg-washi-tint group aspect-square overflow-hidden rounded-lg"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={ph.dataUrl}
+                        alt={`${displayName} ${idx + 1}`}
+                        className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                      />
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {checkIn.note && (
+                <p className="text-ink-body border-l-2 border-[var(--shuniku)] pl-3 text-xs leading-relaxed">
+                  {checkIn.note}
+                </p>
+              )}
+            </section>
+          )}
+
+          {/* Editorial Overview & Hairline Spec Table (Zero nested cards!) */}
+          <section className="border-washi mt-5 space-y-3 border-t pt-5">
+            <h2 className="text-ink font-editorial text-sm font-bold">
+              {t.archiveTitle}
+            </h2>
+            <p className="text-ink-body text-[13px] leading-[1.8]">
+              {getCastleSummary(castle, locale)}
+            </p>
+
+            <dl className="divide-y divide-[var(--washi-line)] border-y border-[var(--washi-line)] text-xs">
+              {specRows.map((row) => (
+                <div
+                  key={row.label}
+                  className="grid grid-cols-[76px_1fr] gap-3 py-2"
+                >
+                  <dt className="text-ink-soft">{row.label}</dt>
+                  <dd className="text-ink font-medium">{row.value}</dd>
+                </div>
+              ))}
+            </dl>
+
+            <a
+              href={castle.wikiUrlJa}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-ink-muted hover:text-ink inline-flex items-center gap-1 text-xs transition"
+            >
+              {t.wikiLink}
+              <ExternalLink className="h-3 w-3" />
+            </a>
+          </section>
+
+          {/* Nearby Castles */}
+          <section className="border-washi mt-5 border-t pt-5 pb-4">
+            <h2 className="text-ink font-editorial text-sm font-bold">
+              {t.nearbyTitle}
+            </h2>
+            <div className="mt-2.5 divide-y divide-[var(--washi-line)]">
+              {nearbyCastles.map(({ castle: near, distanceKm }) => (
+                <button
+                  key={near.id}
+                  type="button"
+                  onClick={() => onSelectNearbyCastle(near)}
+                  className="hover:bg-[var(--washi-hover)] flex w-full items-center justify-between gap-2 px-1 py-2 text-left transition"
+                >
+                  <div className="min-w-0">
+                    <span className="text-ink-soft mr-2 font-tabular text-[10.5px]">
+                      {near.code}
+                    </span>
+                    <span className="text-ink font-editorial text-sm font-semibold">
+                      {getCastleName(near, locale)}
+                    </span>
+                    <span className="text-ink-soft ml-2 text-[11px]">
+                      {getPrefectureName(near.prefectureCode, locale)}
+                    </span>
+                  </div>
+                  <span className="text-ink-soft shrink-0 font-tabular text-[11px]">
+                    {distanceKm.toFixed(0)} km
+                  </span>
+                </button>
+              ))}
+            </div>
+          </section>
+        </div>
+      </div>
+
+      {/* Lightbox */}
+      {lightboxUrl && (
+        <div
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/88 p-4 backdrop-blur-sm"
+          onClick={() => setLightboxUrl(null)}
+        >
+          <button
+            type="button"
+            onClick={() => setLightboxUrl(null)}
+            className="absolute right-4 top-4 rounded-full bg-white/15 p-2 text-white hover:bg-white/25"
+            aria-label="Close"
+          >
+            <X className="h-5 w-5" />
+          </button>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={lightboxUrl}
+            alt={displayName}
+            className="max-h-[88dvh] max-w-[92vw] rounded-lg object-contain shadow-2xl"
+          />
+        </div>
+      )}
+    </div>
+  );
+}

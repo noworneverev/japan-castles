@@ -1,26 +1,263 @@
 @import "tailwindcss";
+@import "maplibre-gl/dist/maplibre-gl.css";
+
+/* Enable class-based dark mode (`html.dark`) in Tailwind CSS v4 */
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --font-mincho: "Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif TC", Georgia, serif;
+  --font-sans-tc: "Noto Sans TC", "PingFang TC", "Hiragino Kaku Gothic ProN", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Washi Day Palette (和紙日間) */
+  --washi-base: #F6F2E8;
+  --washi-card: #FBF9F3;
+  --washi-tint: #EDE7D9;
+  --washi-hover: #F3EDE0;
+  --washi-line: #DDD5C5;
+  --washi-line-strong: #C6BCAA;
+  --sumi-ink: #1A1916;
+  --sumi-body: #3E3930;
+  --sumi-muted: #5B564C;
+  --sumi-soft: #8A8275;
+  --shuniku: #B93728;
+  --shuniku-dark: #97281B;
+  --shuniku-tint: #F7E8E5;
+  --aizome: #29425B;
+  --tokiwa: #2E6346;
+  --tokiwa-tint: #E6F0EA;
+  --kuchiba: #A86A1E;
+  --kuchiba-tint: #F8EFE1;
+}
+
+html.dark {
+  /* Sumi-Night Palette (墨染夜城 — Warm Charcoal Ink × Black Lacquer × Luminous Vermilion) */
+  --washi-base: #151411;
+  --washi-card: #1E1C18;
+  --washi-tint: #282520;
+  --washi-hover: #2E2A24;
+  --washi-line: #36322B;
+  --washi-line-strong: #4B453B;
+  --sumi-ink: #F2EDE2;
+  --sumi-body: #D8D1C3;
+  --sumi-muted: #ABA394;
+  --sumi-soft: #7E776A;
+  --shuniku: #E05645;
+  --shuniku-dark: #C84434;
+  --shuniku-tint: rgba(224, 86, 69, 0.16);
+  --aizome: #7AA2C7;
+  --tokiwa: #5CA97D;
+  --tokiwa-tint: rgba(92, 169, 125, 0.16);
+  --kuchiba: #E2A354;
+  --kuchiba-tint: rgba(226, 163, 84, 0.16);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-serif: var(--font-mincho), "Hiragino Mincho ProN", "Yu Mincho", Georgia, serif;
+  --font-sans: var(--font-sans-tc), "Hiragino Kaku Gothic ProN", "PingFang TC", sans-serif;
+  --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background-color: var(--washi-base);
+  color: var(--sumi-ink);
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+.font-editorial {
+  font-family: var(--font-mincho), "Hiragino Mincho ProN", "Yu Mincho", serif;
+  letter-spacing: 0.02em;
+}
+
+.font-tabular {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Clean matte paper surfaces — zero artificial polka-dot patterns */
+.washi-surface {
+  background-color: var(--washi-card);
+}
+
+html.dark .washi-surface {
+  background-color: var(--washi-card);
+}
+
+.washi-paper {
+  background-color: var(--washi-base);
+}
+
+html.dark .washi-paper {
+  background-color: var(--washi-base);
+}
+
+/* Semantic surface/border/text helpers for crisp Day + Night theming */
+.border-washi {
+  border-color: var(--washi-line);
+}
+.border-washi-strong {
+  border-color: var(--washi-line-strong);
+}
+.bg-washi-base {
+  background-color: var(--washi-base);
+}
+.bg-washi-card {
+  background-color: var(--washi-card);
+}
+.bg-washi-tint {
+  background-color: var(--washi-tint);
+}
+.text-ink {
+  color: var(--sumi-ink);
+}
+.text-ink-body {
+  color: var(--sumi-body);
+}
+.text-ink-muted {
+  color: var(--sumi-muted);
+}
+.text-ink-soft {
+  color: var(--sumi-soft);
+}
+.text-shuniku {
+  color: var(--shuniku);
+}
+.bg-shuniku {
+  background-color: var(--shuniku);
+}
+.bg-shuniku-tint {
+  background-color: var(--shuniku-tint);
+}
+.text-aizome {
+  color: var(--aizome);
+}
+
+/* Custom hairline scrollbars */
+.washi-scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+.washi-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.washi-scroll::-webkit-scrollbar-thumb {
+  background: rgba(138, 130, 117, 0.35);
+  border-radius: 999px;
+}
+.washi-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(138, 130, 117, 0.6);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Tactile vermilion stamp press ritual animation */
+@keyframes stampPress {
+  0% {
+    opacity: 0;
+    transform: scale(1.75) rotate(-14deg) translateY(-18px);
+    filter: blur(1.5px);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(0.92) rotate(-4deg) translateY(2px);
+    filter: blur(0px);
+  }
+  78% {
+    transform: scale(1.03) rotate(-5.5deg) translateY(-1px);
+  }
+  100% {
+    opacity: 0.96;
+    transform: scale(1) rotate(-5deg) translateY(0);
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@keyframes inkRipple {
+  0% {
+    opacity: 0.55;
+    transform: scale(0.7);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.65);
+  }
+}
+
+.animate-stamp-press {
+  animation: stampPress 0.58s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-ink-ripple {
+  animation: inkRipple 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* MapLibre custom editorial theme overrides (Day + Sumi-Night) */
+.maplibregl-canvas {
+  outline: none;
+}
+
+.maplibregl-ctrl-attrib {
+  background: rgba(251, 249, 243, 0.78) !important;
+  backdrop-filter: blur(6px);
+  color: #6b6459 !important;
+  font-size: 10px !important;
+  border-top-left-radius: 6px !important;
+  padding: 2px 6px !important;
+}
+
+html.dark .maplibregl-ctrl-attrib {
+  background: rgba(30, 28, 24, 0.84) !important;
+  color: #aba394 !important;
+}
+
+.maplibregl-ctrl-attrib a {
+  color: inherit !important;
+}
+
+.maplibregl-popup-content {
+  background: var(--washi-card) !important;
+  border: 1px solid var(--washi-line) !important;
+  border-radius: 10px !important;
+  padding: 0 !important;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22) !important;
+  font-family: var(--font-sans) !important;
+}
+
+.maplibregl-popup-tip {
+  border-top-color: var(--washi-card) !important;
+  border-bottom-color: var(--washi-card) !important;
+}
+
+.maplibregl-ctrl-group {
+  background: var(--washi-card) !important;
+  border: 1px solid var(--washi-line) !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.14) !important;
+  border-radius: 10px !important;
+  overflow: hidden;
+}
+
+.maplibregl-ctrl-group button {
+  width: 34px !important;
+  height: 34px !important;
+  border-color: var(--washi-line) !important;
+}
+
+html.dark .maplibregl-ctrl-group button .maplibregl-ctrl-icon {
+  filter: invert(0.9) sepia(0.12);
+}
+
+.maplibregl-ctrl-group button:hover {
+  background-color: var(--washi-tint) !important;
 }

@@ -1,0 +1,1639 @@
+"use client";
+
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
+import {
+  Map as MapIcon,
+  BookOpen,
+  Award,
+  Search,
+  X,
+  LocateFixed,
+  Layers,
+  RotateCcw,
+  ChevronLeft,
+  ChevronRight,
+  Bookmark,
+  Stamp,
+  AlertTriangle,
+  SlidersHorizontal,
+  User as UserIcon,
+  ChevronUp,
+  ChevronDown,
+  Clock,
+  Sun,
+  Moon,
+  Globe,
+} from "lucide-react";
+import type {
+  AuthUser,
+  Castle,
+  CheckInRecord,
+  Locale,
+  RegionId,
+  ThemeMode,
+  WishlistItem,
+} from "@/types/castle";
+import { CASTLES, CASTLE_BY_ID, REGIONS, haversineKm } from "@/data/castles";
+import {
+  deleteUserCheckIn,
+  exportJournalBackup,
+  importJournalBackup,
+  loadUserCheckIns,
+  loadUserWishlist,
+  mergeGuestIntoNamespace,
+  saveUserCheckIn,
+  toggleUserWishlist,
+  type JournalBackupPayload,
+} from "@/lib/storage/castleStore";
+import {
+  isFirebaseConfigured,
+  signInWithGoogleFirebase,
+  signOutFirebase,
+  subscribeFirebaseAuth,
+} from "@/lib/firebase/client";
+import {
+  deleteCheckInFromFirestore,
+  pullCheckInsFromFirestore,
+  pullWishlistFromFirestore,
+  pushCheckInToFirestore,
+  syncWishlistItemToFirestore,
+} from "@/lib/firebase/firestoreSync";
+import { evaluateStampStatus, getJstParts } from "@/lib/jstHours";
+import { LOCALES, REGION_NAMES, UI_COPY } from "@/lib/i18n/translations";
+import {
+  getCastleName,
+  getCastleTypeLabel,
+  getPrefectureName,
+  getStampSpotName,
+  getTagLabel,
+} from "@/lib/i18n/castleText";
+import type { MapThemeMode } from "./CastleMap";
+import { CastleDetailCard } from "./CastleDetailCard";
+import { CastleImage } from "./CastleImage";
+import { CastleSeal } from "./CastleSeal";
+import { CheckInModal } from "./CheckInModal";
+import { StampBookView } from "./StampBookView";
+import { ConquestDashboard } from "./ConquestDashboard";
+import { AuthModal } from "./AuthModal";
+
+const CastleMap = dynamic(
+  () => import("./CastleMap").then((mod) => mod.CastleMap),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="washi-paper flex h-full w-full items-center justify-center">
+        <div className="text-center">
+          <p className="text-ink font-editorial text-lg font-bold tracking-widest">
+            名城手帖
+          </p>
+          <p className="text-ink-soft mt-1 font-tabular text-xs">
+            Loading Japan 200 Castles Atlas…
+          </p>
+        </div>
+      </div>
+    ),
+  }
+);
+
+type ActiveTab = "map" | "stampbook" | "conquest";
+type SeriesFilter = "all" | "100" | "zoku100";
+type StatusFilter = "all" | "unstamped" | "stamped" | "wishlist";
+type CuratedTag = "all" | "現存12天守" | "國寶5城" | "世界遺產" | "offsite";
+type MobileSheetState = "peek" | "half" | "full";
+
+function GoogleMiniG() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 shrink-0" aria-hidden="true">
+      <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+      <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+      <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
+      <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
+    </svg>
+  );
+}
+
+export function MeijoApp() {
+  const [activeTab, setActiveTab] = useState<ActiveTab>("map");
+  const [selectedCastle, setSelectedCastle] = useState<Castle | null>(null);
+  const [activeStampIdx, setActiveStampIdx] = useState(0);
+  const [checkInModalCastle, setCheckInModalCastle] = useState<Castle | null>(null);
+
+  // Locale (5 languages) & Theme (Washi Day / Sumi Night)
+  const [locale, setLocale] = useState<Locale>("zh-TW");
+  const [themeMode, setThemeMode] = useState<ThemeMode>("light");
+  const [langMenuOpen, setLangMenuOpen] = useState(false);
+  const langMenuRef = useRef<HTMLDivElement | null>(null);
+
+  // Filters
+  const [query, setQuery] = useState("");
+  const [seriesFilter, setSeriesFilter] = useState<SeriesFilter>("all");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [curatedTag, setCuratedTag] = useState<CuratedTag>("all");
+  const [regionFilter, setRegionFilter] = useState<RegionId | "all">("all");
+  const [sortByDistance, setSortByDistance] = useState(false);
+
+  // Map & Responsive chrome
+  const [mapTheme, setMapTheme] = useState<MapThemeMode>("washi");
+  const [isDesktopSidebarOpen, setIsDesktopSidebarOpen] = useState(true);
+  const [mobileSheet, setMobileSheet] = useState<MobileSheetState>("peek");
+  const [showMobileFilterBar, setShowMobileFilterBar] = useState(false);
+  const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [focusRequest, setFocusRequest] = useState<{
+    type: "castle" | "dual-pin" | "region" | "japan" | "user" | "fit-filtered";
+    castleId?: number;
+    regionId?: RegionId;
+    nonce: number;
+  } | null>(null);
+
+  // Firebase Auth & Persistent Records
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [firebaseReady, setFirebaseReady] = useState(false);
+  const [syncingCloud, setSyncingCloud] = useState(false);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+
+  const [checkIns, setCheckIns] = useState<Record<number, CheckInRecord>>({});
+  const [wishlist, setWishlist] = useState<Record<number, WishlistItem>>({});
+  const [toast, setToast] = useState<string | null>(null);
+
+  const t = UI_COPY[locale];
+
+  // Hydrate persisted Theme & Locale cleanly post-mount (zero SSR mismatch)
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => {
+      const savedTheme = window.localStorage.getItem("meijo_theme") as ThemeMode | null;
+      if (savedTheme === "dark" || savedTheme === "light") {
+        setThemeMode(savedTheme);
+        document.documentElement.classList.toggle("dark", savedTheme === "dark");
+      }
+      const savedLocale = window.localStorage.getItem("meijo_locale") as Locale | null;
+      if (savedLocale && savedLocale in UI_COPY) {
+        setLocale(savedLocale);
+      }
+      setFirebaseReady(isFirebaseConfigured());
+    });
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  // Sync HTML lang attribute & document title with selected language
+  useEffect(() => {
+    document.documentElement.lang = locale;
+    document.title = UI_COPY[locale].docTitle;
+  }, [locale]);
+
+  // Close language popover when clicking outside
+  useEffect(() => {
+    if (!langMenuOpen) return;
+    const onDocClick = (e: MouseEvent) => {
+      if (langMenuRef.current && !langMenuRef.current.contains(e.target as Node)) {
+        setLangMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onDocClick);
+    return () => document.removeEventListener("mousedown", onDocClick);
+  }, [langMenuOpen]);
+
+  const handleToggleTheme = useCallback(() => {
+    setThemeMode((prev) => {
+      const next: ThemeMode = prev === "light" ? "dark" : "light";
+      document.documentElement.classList.toggle("dark", next === "dark");
+      window.localStorage.setItem("meijo_theme", next);
+      return next;
+    });
+  }, []);
+
+  const handleChangeLocale = useCallback((nextLoc: Locale) => {
+    setLocale(nextLoc);
+    window.localStorage.setItem("meijo_locale", nextLoc);
+    setLangMenuOpen(false);
+  }, []);
+
+  // Live JST Clock ticker (post-mount to prevent SSR hydration mismatch)
+  const [jstTick, setJstTick] = useState(0);
+  const [jstNow, setJstNow] = useState<ReturnType<typeof getJstParts> | null>(null);
+  useEffect(() => {
+    const updateClock = () => {
+      setJstNow(getJstParts(new Date(), locale));
+      setJstTick((tick) => tick + 1);
+    };
+    const raf = requestAnimationFrame(updateClock);
+    const id = setInterval(updateClock, 30000);
+    return () => {
+      cancelAnimationFrame(raf);
+      clearInterval(id);
+    };
+  }, [locale]);
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    setTimeout(() => {
+      setToast((prev) => (prev === msg ? null : prev));
+    }, 3200);
+  }, []);
+
+  // Subscribe to Firebase Google Auth state
+  useEffect(() => {
+    const unsub = subscribeFirebaseAuth((fbUser) => {
+      setUser(fbUser);
+    });
+    return () => unsub();
+  }, []);
+
+  const storageNamespace = user?.id || "guest";
+
+  // Load local records & bidirectionally sync with Cloud Firestore when signed in
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      if (storageNamespace !== "guest") {
+        await mergeGuestIntoNamespace(storageNamespace);
+      }
+      const [localCheckIns, localWishlist] = await Promise.all([
+        loadUserCheckIns(storageNamespace),
+        loadUserWishlist(storageNamespace),
+      ]);
+      if (!active) return;
+      setCheckIns(localCheckIns);
+      setWishlist(localWishlist);
+
+      if (storageNamespace !== "guest" && isFirebaseConfigured()) {
+        setSyncingCloud(true);
+        try {
+          const [remoteCheckIns, remoteWishlist] = await Promise.all([
+            pullCheckInsFromFirestore(storageNamespace),
+            pullWishlistFromFirestore(storageNamespace),
+          ]);
+          if (!active) return;
+
+          if (remoteCheckIns) {
+            const merged = { ...localCheckIns };
+            const remoteById = new Map(remoteCheckIns.map((r) => [r.castleId, r]));
+            // Pull newer remote entries locally
+            for (const rec of remoteCheckIns) {
+              if (!merged[rec.castleId] || rec.updatedAt > merged[rec.castleId].updatedAt) {
+                merged[rec.castleId] = rec;
+                await saveUserCheckIn(rec, storageNamespace);
+              }
+            }
+            // Push any local-only guest entries up to Firestore
+            for (const rec of Object.values(localCheckIns)) {
+              const r = remoteById.get(rec.castleId);
+              if (!r || rec.updatedAt > r.updatedAt) {
+                await pushCheckInToFirestore(storageNamespace, rec);
+              }
+            }
+            setCheckIns(merged);
+          }
+
+          if (remoteWishlist) {
+            const mergedW = { ...localWishlist };
+            for (const w of remoteWishlist) {
+              if (!mergedW[w.castleId]) {
+                mergedW[w.castleId] = w;
+                await toggleUserWishlist(w.castleId, false, storageNamespace);
+              }
+            }
+            setWishlist(mergedW);
+          }
+        } finally {
+          if (active) setSyncingCloud(false);
+        }
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [storageNamespace]);
+
+  const wishlistIds = useMemo(
+    () => new Set(Object.keys(wishlist).map(Number)),
+    [wishlist]
+  );
+
+  // Filtered + Sorted castles (matches across all 5 languages!)
+  const filteredCastles = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const list = CASTLES.filter((c) => {
+      if (seriesFilter !== "all" && c.series !== seriesFilter) return false;
+      if (regionFilter !== "all" && c.regionId !== regionFilter) return false;
+
+      const isStamped = Boolean(checkIns[c.id]);
+      if (statusFilter === "stamped" && !isStamped) return false;
+      if (statusFilter === "unstamped" && isStamped) return false;
+      if (statusFilter === "wishlist" && !wishlistIds.has(c.id)) return false;
+
+      if (curatedTag === "offsite") {
+        if (!c.stamps.some((s) => s.isOffsite)) return false;
+      } else if (curatedTag !== "all") {
+        if (!c.tags.includes(curatedTag)) return false;
+      }
+
+      if (q) {
+        const stampText = c.stamps.map((s) => `${s.nameZh} ${s.nameJa}`).join(" ");
+        const prefLocalized = getPrefectureName(c.prefectureCode, locale);
+        const hay =
+          `${c.code} ${c.id} ${c.nameZh} ${c.nameZhCn || ""} ${c.nameJa} ${c.nameKo || ""} ${c.nameEn || ""} ${c.kana} ${c.alias || ""} ${c.prefectureZh} ${c.prefectureJa} ${prefLocalized} ${c.cityZh} ${c.oldProvince} ${c.castleType} ${stampText}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    if (sortByDistance && userCoords) {
+      return [...list].sort(
+        (a, b) =>
+          haversineKm(userCoords.lat, userCoords.lng, a.lat, a.lng) -
+          haversineKm(userCoords.lat, userCoords.lng, b.lat, b.lng)
+      );
+    }
+    return list;
+  }, [
+    query,
+    seriesFilter,
+    regionFilter,
+    statusFilter,
+    curatedTag,
+    checkIns,
+    wishlistIds,
+    sortByDistance,
+    userCoords,
+    locale,
+  ]);
+
+  const stampedCount = Object.keys(checkIns).length;
+  const totalPhotos = useMemo(
+    () =>
+      Object.values(checkIns).reduce(
+        (sum, r) => sum + (r.photos?.length || 0),
+        0
+      ),
+    [checkIns]
+  );
+
+  // Handlers
+  const handleSelectCastle = useCallback((castle: Castle) => {
+    setSelectedCastle(castle);
+    setActiveStampIdx(0);
+    setActiveTab("map");
+    setIsDesktopSidebarOpen(true);
+    setMobileSheet("half");
+    setFocusRequest({
+      type: "castle",
+      castleId: castle.id,
+      nonce: Date.now(),
+    });
+  }, []);
+
+  const handleSaveCheckIn = useCallback(
+    async (record: CheckInRecord) => {
+      await saveUserCheckIn(record, storageNamespace);
+      setCheckIns((prev) => ({ ...prev, [record.castleId]: record }));
+      if (storageNamespace !== "guest" && isFirebaseConfigured()) {
+        pushCheckInToFirestore(storageNamespace, record);
+      }
+      const c = CASTLE_BY_ID.get(record.castleId);
+      if (c) showToast(t.toastSaved(c.code, getCastleName(c, locale)));
+    },
+    [storageNamespace, showToast, t, locale]
+  );
+
+  const handleDeleteCheckIn = useCallback(
+    async (castleId: number) => {
+      await deleteUserCheckIn(castleId, storageNamespace);
+      setCheckIns((prev) => {
+        const next = { ...prev };
+        delete next[castleId];
+        return next;
+      });
+      if (storageNamespace !== "guest" && isFirebaseConfigured()) {
+        deleteCheckInFromFirestore(storageNamespace, castleId);
+      }
+      showToast(t.toastRevoked);
+    },
+    [storageNamespace, showToast, t]
+  );
+
+  const handleToggleWishlist = useCallback(
+    async (castleId: number) => {
+      const exists = Boolean(wishlist[castleId]);
+      await toggleUserWishlist(castleId, exists, storageNamespace);
+      const newItem: WishlistItem = {
+        castleId,
+        addedAt: new Date().toISOString().slice(0, 10),
+      };
+      setWishlist((prev) => {
+        const next = { ...prev };
+        if (exists) {
+          delete next[castleId];
+        } else {
+          next[castleId] = newItem;
+        }
+        return next;
+      });
+      if (storageNamespace !== "guest" && isFirebaseConfigured()) {
+        syncWishlistItemToFirestore(storageNamespace, castleId, exists, newItem);
+      }
+      showToast(exists ? t.toastWishRemoved : t.toastWishAdded);
+    },
+    [wishlist, storageNamespace, showToast, t]
+  );
+
+  const handleLocateUser = () => {
+    if (!navigator.geolocation) {
+      showToast(t.toastLocateUnsupported);
+      return;
+    }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const pt = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        setUserCoords(pt);
+        setSortByDistance(true);
+        setLocating(false);
+        setFocusRequest({ type: "user", nonce: Date.now() });
+        showToast(t.toastLocated);
+      },
+      () => {
+        setLocating(false);
+        showToast(t.toastLocateDenied);
+      },
+      { enableHighAccuracy: true, timeout: 8000 }
+    );
+  };
+
+  const handleJumpToRegion = (regionId: RegionId) => {
+    setRegionFilter(regionId);
+    setActiveTab("map");
+    setSelectedCastle(null);
+    setFocusRequest({ type: "region", regionId, nonce: Date.now() });
+  };
+
+  const handleGoogleSignIn = async () => {
+    const signedIn = await signInWithGoogleFirebase();
+    if (signedIn) {
+      setUser(signedIn);
+      setAuthModalOpen(false);
+      showToast(t.toastSignedIn);
+    }
+  };
+
+  const handleLogout = async () => {
+    await signOutFirebase();
+    setUser(null);
+    showToast(t.toastSignedOut);
+  };
+
+  const handleExportBackup = async () => {
+    const payload = await exportJournalBackup(storageNamespace);
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `meijo-techo-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleImportBackup = async (file: File) => {
+    const text = await file.text();
+    const parsed = JSON.parse(text) as JournalBackupPayload;
+    if (parsed.app !== "meijo-techo") {
+      throw new Error("Invalid backup file");
+    }
+    await importJournalBackup(parsed, storageNamespace);
+    const [nextC, nextW] = await Promise.all([
+      loadUserCheckIns(storageNamespace),
+      loadUserWishlist(storageNamespace),
+    ]);
+    setCheckIns(nextC);
+    setWishlist(nextW);
+    showToast(t.backupImportedMsg);
+  };
+
+  const handleLoadDemoRecords = async () => {
+    const demoSeeds: CheckInRecord[] = [
+      {
+        castleId: 59,
+        stampedAt: "2026-04-06",
+        updatedAt: new Date().toISOString(),
+        stampSpotName: "姫路城管理事務所",
+        rating: 5,
+        weather: "sakura",
+        note: "清晨入城，白鷺城天守映襯滿開吉野櫻，大天守六層俯瞰播磨平原令人屏息。",
+        photos: [],
+        verifiedByGps: true,
+      },
+      {
+        castleId: 29,
+        stampedAt: "2026-05-12",
+        updatedAt: new Date().toISOString(),
+        stampSpotName: "松本城管理事務所",
+        rating: 5,
+        weather: "sunny",
+        note: "烏城黑漆外觀與遠方殘雪北阿爾卑斯形成絕佳對比，木造陡峭階梯充滿歷史實感。",
+        photos: [],
+        verifiedByGps: true,
+      },
+      {
+        castleId: 56,
+        stampedAt: "2026-10-28",
+        updatedAt: new Date().toISOString(),
+        stampSpotName: "情報館 天空の城",
+        rating: 5,
+        weather: "cloudy",
+        note: "破曉前從立雲峽遠望雲海中的竹田城跡，下山後在 JR 竹田站旁情報館順利蓋下朱印！",
+        photos: [],
+        verifiedByGps: true,
+      },
+      {
+        castleId: 2,
+        stampedAt: "2026-02-14",
+        updatedAt: new Date().toISOString(),
+        stampSpotName: "箱館奉行所付属建物 板庫入口",
+        rating: 4,
+        weather: "snow",
+        note: "登五稜郭塔俯瞰純白雪覆五芒星稜堡，冬日箱館奉行所靜謐雅緻。",
+        photos: [],
+      },
+      {
+        castleId: 142,
+        stampedAt: "2026-11-04",
+        updatedAt: new Date().toISOString(),
+        stampSpotName: "中津川市苗木遠山史料館",
+        rating: 5,
+        weather: "autumn",
+        note: "巨岩上的木構展望台望盡木曾川峽谷與楓紅，記得先在山腳遠山史料館領印。",
+        photos: [],
+        verifiedByGps: true,
+      },
+      {
+        castleId: 92,
+        stampedAt: "2026-03-22",
+        updatedAt: new Date().toISOString(),
+        stampSpotName: "熊本城二の丸広場",
+        rating: 5,
+        weather: "sunny",
+        note: "沿空中特別見學通路仰望震後重建中的武者返石垣與大小天守，震撼人心。",
+        photos: [],
+      },
+    ];
+
+    for (const rec of demoSeeds) {
+      await saveUserCheckIn(rec, storageNamespace);
+    }
+    const next = await loadUserCheckIns(storageNamespace);
+    setCheckIns(next);
+    showToast(t.demoLoadedMsg);
+  };
+
+  const hasActiveFilters =
+    seriesFilter !== "all" ||
+    statusFilter !== "all" ||
+    curatedTag !== "all" ||
+    regionFilter !== "all" ||
+    query.trim().length > 0;
+
+  const clearAllFilters = () => {
+    setSeriesFilter("all");
+    setStatusFilter("all");
+    setCuratedTag("all");
+    setRegionFilter("all");
+    setQuery("");
+  };
+
+  const currentLocaleMeta =
+    LOCALES.find((l) => l.id === locale) || LOCALES[0];
+
+  // Reusable Castle List Renderer
+  const renderCastleList = () => (
+    <div className="flex h-full flex-col">
+      {/* Search + Filters Header */}
+      <div className="border-washi bg-washi-card/95 shrink-0 space-y-2 border-b px-4 py-3">
+        {/* Desktop Search Input */}
+        <div className="relative hidden lg:block">
+          <Search className="text-ink-soft pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2" />
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t.searchPlaceholder}
+            className="border-washi bg-washi-base text-ink placeholder:text-ink-soft w-full rounded-xl border py-2 pl-9 pr-8 text-xs focus:border-[var(--shuniku)] focus:bg-[var(--washi-card)] focus:outline-none"
+          />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery("")}
+              className="text-ink-soft absolute right-2.5 top-1/2 -translate-y-1/2 hover:text-ink"
+              aria-label="Clear search"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+
+        {/* Series Switch + Direct Toggle Filters (Zero filler "全部/不限" clutter) */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="bg-washi-tint inline-flex rounded-lg p-0.5">
+            {(
+              [
+                { id: "all", label: t.filterAll200 },
+                { id: "100", label: t.filter100 },
+                { id: "zoku100", label: t.filterZoku },
+              ] as const
+            ).map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => setSeriesFilter(s.id)}
+                className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
+                  seriesFilter === s.id
+                    ? "bg-washi-card text-ink shadow-2xs"
+                    : "text-ink-muted hover:text-ink"
+                }`}
+              >
+                {s.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-1">
+            {(
+              [
+                { id: "unstamped", label: t.filterUnstamped },
+                { id: "stamped", label: t.filterStamped },
+                { id: "wishlist", label: t.filterWishlist },
+              ] as const
+            ).map((st) => {
+              const active = statusFilter === st.id;
+              return (
+                <button
+                  key={st.id}
+                  type="button"
+                  onClick={() => setStatusFilter(active ? "all" : st.id)}
+                  className={`rounded-md border px-2 py-1 text-[10.5px] font-medium transition ${
+                    active
+                      ? "border-[var(--shuniku)] bg-shuniku-tint text-shuniku"
+                      : "border-washi text-ink-muted hover:text-ink"
+                  }`}
+                >
+                  {st.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Toggleable Architectural Filter Chips (Click once to filter, click again to clear) */}
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          {(
+            [
+              { id: "現存12天守", label: t.filterExisting12 },
+              { id: "國寶5城", label: t.filterNational5 },
+              { id: "世界遺產", label: t.filterWorldHeritage },
+              { id: "offsite", label: t.filterOffsite },
+            ] as const
+          ).map((chip) => {
+            const active = curatedTag === chip.id;
+            return (
+              <button
+                key={chip.id}
+                type="button"
+                onClick={() => {
+                  const next = active ? "all" : chip.id;
+                  setCuratedTag(next);
+                  setSelectedCastle(null);
+                  if (next !== "all") {
+                    setFocusRequest({ type: "fit-filtered", nonce: Date.now() });
+                  } else {
+                    setFocusRequest({ type: "japan", nonce: Date.now() });
+                  }
+                }}
+                className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[10.5px] font-medium transition ${
+                  active
+                    ? chip.id === "offsite"
+                      ? "border-[var(--kuchiba)] bg-[var(--kuchiba-tint)] text-[var(--kuchiba)]"
+                      : "border-[var(--sumi-ink)] bg-[var(--sumi-ink)] text-[var(--washi-card)]"
+                    : "border-washi text-ink-muted bg-transparent hover:border-[var(--washi-line-strong)] hover:text-ink"
+                }`}
+              >
+                {chip.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Summary & Reset Row */}
+        <div className="text-ink-soft flex items-center justify-between pt-0.5 text-[11px]">
+          <span>
+            {t.showingCount(filteredCastles.length)}
+            {regionFilter !== "all" && (
+              <span className="text-shuniku ml-1">
+                · {REGION_NAMES[locale][regionFilter]}
+              </span>
+            )}
+          </span>
+          <div className="flex items-center gap-2">
+            {userCoords && (
+              <button
+                type="button"
+                onClick={() => setSortByDistance((v) => !v)}
+                className={`text-[10.5px] font-medium ${
+                  sortByDistance ? "text-aizome underline" : "text-ink-soft"
+                }`}
+              >
+                {sortByDistance ? t.sortByDist : t.sortByNo}
+              </button>
+            )}
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={clearAllFilters}
+                className="text-shuniku font-medium hover:underline"
+              >
+                {t.resetFilters}
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Scrollable Castle Mini-Cards */}
+      <div className="flex-1 divide-y divide-[var(--washi-line)] overflow-y-auto px-3 py-2 washi-scroll">
+        {filteredCastles.length === 0 ? (
+          <div className="px-4 py-12 text-center">
+            <p className="text-ink font-editorial text-base font-bold">
+              {t.emptyFilterTitle}
+            </p>
+            <button
+              type="button"
+              onClick={clearAllFilters}
+              className="mt-3 rounded-lg bg-[var(--sumi-ink)] px-3.5 py-1.5 text-xs font-medium text-[var(--washi-card)]"
+            >
+              {t.showAll200Btn}
+            </button>
+          </div>
+        ) : (
+          filteredCastles.map((castle) => {
+            const rec = checkIns[castle.id];
+            const isStamped = Boolean(rec);
+            const isWish = wishlistIds.has(castle.id);
+            const primaryStamp = castle.stamps[0];
+            const status =
+              jstNow && primaryStamp
+                ? evaluateStampStatus(primaryStamp, locale)
+                : null;
+            const distKm = userCoords
+              ? haversineKm(userCoords.lat, userCoords.lng, castle.lat, castle.lng)
+              : null;
+
+            return (
+              <div
+                key={castle.id}
+                onClick={() => handleSelectCastle(castle)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") handleSelectCastle(castle);
+                }}
+                className="group flex cursor-pointer gap-3 rounded-xl px-2 py-3 transition hover:bg-[var(--washi-hover)]"
+              >
+                {/* Thumbnail */}
+                <div className="border-washi relative h-20 w-24 shrink-0 overflow-hidden rounded-xl border">
+                  <CastleImage
+                    castle={castle}
+                    locale={locale}
+                    userPhotoUrl={rec?.photos?.[0]?.dataUrl}
+                    aspectClass="h-full w-full"
+                  />
+                  <span
+                    className={`absolute left-1.5 top-1.5 rounded px-1.5 py-0.5 font-tabular text-[9.5px] font-semibold text-[#FBF9F3] ${
+                      castle.series === "100" ? "bg-[#1A1916]/85" : "bg-[#29425B]/88"
+                    }`}
+                  >
+                    {castle.code}
+                  </span>
+                </div>
+
+                {/* Metadata */}
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <h3 className="text-ink truncate font-editorial text-[15px] font-bold group-hover:text-shuniku">
+                        {getCastleName(castle, locale)}
+                      </h3>
+                      <p className="text-ink-muted truncate text-[11px]">
+                        {getPrefectureName(castle.prefectureCode, locale)} ·{" "}
+                        {getCastleTypeLabel(castle.castleType, locale)}
+                        {distKm !== null && (
+                          <span className="text-aizome ml-1.5 font-tabular">
+                            ({distKm.toFixed(0)} km)
+                          </span>
+                        )}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1">
+                      {isWish && !isStamped && (
+                        <Bookmark className="h-3.5 w-3.5 fill-[var(--kuchiba)] text-[var(--kuchiba)]" />
+                      )}
+                      {isStamped && (
+                        <span className="border-[var(--shuniku)]/50 bg-shuniku-tint text-shuniku flex h-6 w-6 items-center justify-center rounded-md border font-editorial text-[11px] font-bold">
+                          印
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Primary Stamp Line & Live JST Status Dot */}
+                  <div className="text-ink-muted mt-1.5 flex items-center gap-1.5 text-[10.5px]">
+                    <span
+                      className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                        status?.kind === "open" || status?.kind === "always-open"
+                          ? "bg-[var(--tokiwa)]"
+                          : status?.kind === "closing-soon" ||
+                              status?.kind === "winter-warn"
+                            ? "bg-[var(--kuchiba)]"
+                            : "bg-shuniku"
+                      }`}
+                    />
+                    <span className="truncate">
+                      {t.stampLabelPrefix}
+                      {primaryStamp ? getStampSpotName(primaryStamp, locale) : ""}
+                    </span>
+                  </div>
+
+                  {/* Tags / Off-site indicator */}
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                    {castle.tags.slice(0, 2).map((tag) => (
+                      <span
+                        key={tag}
+                        className="bg-washi-tint text-ink-muted rounded px-1.5 py-0.5 text-[9.5px] font-medium"
+                      >
+                        {getTagLabel(tag, locale)}
+                      </span>
+                    ))}
+                    {primaryStamp?.isOffsite && (
+                      <span className="bg-[var(--kuchiba-tint)] text-[var(--kuchiba)] inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[9.5px] font-medium">
+                        <AlertTriangle className="h-2.5 w-2.5" />
+                        {t.offsiteBadge}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="bg-washi-base relative h-[100dvh] w-screen overflow-hidden">
+      {/* LAYER 1: PERSISTENT FULL-VIEWPORT INTERACTIVE MAP */}
+      <div
+        className={`absolute inset-0 transition-opacity duration-300 ${
+          activeTab === "map" ? "opacity-100" : "pointer-events-none opacity-0"
+        }`}
+      >
+        <CastleMap
+          castles={filteredCastles}
+          selectedCastle={selectedCastle}
+          activeStampIdx={activeStampIdx}
+          checkIns={checkIns}
+          wishlistIds={wishlistIds}
+          mapTheme={mapTheme}
+          themeMode={themeMode}
+          locale={locale}
+          userCoords={userCoords}
+          focusRequest={focusRequest}
+          onSelectCastle={handleSelectCastle}
+          isDesktopSidebarOpen={isDesktopSidebarOpen}
+        />
+      </div>
+
+      {/* LAYER 2: ALTERNATE FULLSCREEN VIEWS */}
+      {activeTab === "stampbook" && (
+        <div className="absolute inset-0 z-10">
+          <StampBookView
+            castles={CASTLES}
+            locale={locale}
+            checkIns={checkIns}
+            onSelectOnMap={handleSelectCastle}
+            onOpenCheckIn={(c) => setCheckInModalCastle(c)}
+          />
+        </div>
+      )}
+
+      {activeTab === "conquest" && (
+        <div className="absolute inset-0 z-10">
+          <ConquestDashboard
+            castles={CASTLES}
+            locale={locale}
+            themeMode={themeMode}
+            checkIns={checkIns}
+            user={user}
+            onJumpToRegionOnMap={handleJumpToRegion}
+            onSelectCastleOnMap={handleSelectCastle}
+            onLoadDemoRecords={handleLoadDemoRecords}
+          />
+        </div>
+      )}
+
+      {/* ==================================================================== */}
+      {/* DESKTOP TOP-LEFT BRAND PILL (when sidebar collapsed / alternate tab) */}
+      {/* ==================================================================== */}
+      {(activeTab !== "map" || !isDesktopSidebarOpen) && (
+        <div className="fixed left-5 top-3.5 z-40 hidden lg:block">
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab("map");
+              setIsDesktopSidebarOpen(true);
+            }}
+            className="washi-surface border-washi-strong flex items-center gap-2.5 rounded-full border px-4 py-2 shadow-sm transition hover:border-[var(--shuniku)]/50"
+          >
+            <span className="bg-shuniku flex h-6 w-6 items-center justify-center rounded-md font-editorial text-xs font-bold text-[#FBF9F3]">
+              城
+            </span>
+            <span className="text-ink font-editorial text-base font-bold tracking-wider">
+              {t.brandName}
+            </span>
+            <span className="bg-washi-base text-shuniku rounded-full px-2 py-0.5 font-tabular text-[11px] font-semibold">
+              {stampedCount}/200
+            </span>
+          </button>
+        </div>
+      )}
+
+      {/* ==================================================================== */}
+      {/* DESKTOP FLOATING TOP-RIGHT NAV + LANG + DARK MODE + GOOGLE ACCOUNT   */}
+      {/* ==================================================================== */}
+      <header className="fixed right-5 top-3.5 z-40 hidden items-center gap-2 lg:flex">
+        {/* Live JST Time Pill */}
+        <div
+          className="washi-surface border-washi text-ink-muted hidden items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] shadow-xs 2xl:flex"
+          title={t.jstLabel}
+        >
+          <Clock className="text-ink-soft h-3.5 w-3.5" />
+          <span>{t.jstLabel}</span>
+          <span className="text-ink font-tabular font-semibold">
+            {jstNow ? jstNow.jstTimeText : "--:--"}
+          </span>
+          <span className="text-ink-soft">
+            {jstNow ? `(${jstNow.weekdayZh})` : ""}
+          </span>
+        </div>
+
+        {/* Mode Tabs */}
+        <nav
+          aria-label="Primary Navigation"
+          className="washi-surface border-washi-strong flex items-center rounded-full border p-1 shadow-sm"
+        >
+          {(
+            [
+              { id: "map", label: t.navMap, icon: MapIcon },
+              { id: "stampbook", label: t.navStampBook, icon: BookOpen },
+              { id: "conquest", label: t.navConquest, icon: Award },
+            ] as const
+          ).map((tab) => {
+            const Icon = tab.icon;
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                  active
+                    ? "bg-[var(--sumi-ink)] text-[var(--washi-card)]"
+                    : "text-ink-muted hover:text-ink"
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                {tab.label}
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* 5-Language Switcher Popover */}
+        <div ref={langMenuRef} className="relative">
+          <button
+            type="button"
+            onClick={() => setLangMenuOpen((v) => !v)}
+            className="washi-surface border-washi-strong text-ink inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold shadow-sm transition hover:border-[var(--shuniku)]/60"
+            aria-label="Switch language"
+          >
+            <Globe className="text-ink-muted h-3.5 w-3.5" />
+            <span>{currentLocaleMeta.short}</span>
+          </button>
+
+          {langMenuOpen && (
+            <div className="washi-surface border-washi-strong absolute right-0 mt-2 w-36 overflow-hidden rounded-xl border p-1 shadow-xl">
+              {LOCALES.map((loc) => (
+                <button
+                  key={loc.id}
+                  type="button"
+                  onClick={() => handleChangeLocale(loc.id)}
+                  className={`flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                    locale === loc.id
+                      ? "bg-shuniku text-[#FBF9F3] font-semibold"
+                      : "text-ink hover:bg-[var(--washi-tint)]"
+                  }`}
+                >
+                  <span>{loc.native}</span>
+                  <span className="font-tabular text-[10px] opacity-75">
+                    {loc.short}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Sumi-Night Dark Mode Toggle */}
+        <button
+          type="button"
+          onClick={handleToggleTheme}
+          title={themeMode === "dark" ? t.lightMode : t.darkMode}
+          aria-label={themeMode === "dark" ? t.lightMode : t.darkMode}
+          className="washi-surface border-washi-strong text-ink inline-flex h-[34px] w-[34px] items-center justify-center rounded-full border shadow-sm transition hover:border-[var(--shuniku)]/60"
+        >
+          {themeMode === "dark" ? (
+            <Sun className="h-4 w-4 text-[#E2A354]" />
+          ) : (
+            <Moon className="h-4 w-4 text-aizome" />
+          )}
+        </button>
+
+        {/* Google Account Pill */}
+        <button
+          type="button"
+          onClick={() => setAuthModalOpen(true)}
+          className="washi-surface border-washi-strong text-ink inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold shadow-sm transition hover:border-[var(--shuniku)]/60"
+        >
+          {user ? (
+            <>
+              {user.picture ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={user.picture}
+                  alt={user.name}
+                  className="h-5 w-5 rounded-full object-cover"
+                />
+              ) : (
+                <span className="bg-shuniku flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold text-[#FBF9F3]">
+                  {user.name.slice(0, 1)}
+                </span>
+              )}
+              <span className="max-w-[96px] truncate">{user.name}</span>
+            </>
+          ) : (
+            <>
+              <GoogleMiniG />
+              <span>{t.googleLoginBtn}</span>
+            </>
+          )}
+        </button>
+      </header>
+
+      {/* ==================================================================== */}
+      {/* DESKTOP LEFT FLOATING EDITORIAL SIDEBAR (Map View Only)             */}
+      {/* ==================================================================== */}
+      {activeTab === "map" && (
+        <aside
+          className={`fixed bottom-4 left-4 top-4 z-20 hidden transition-transform duration-300 ease-out lg:flex ${
+            isDesktopSidebarOpen ? "translate-x-0" : "-translate-x-[calc(100%+20px)]"
+          }`}
+        >
+          <div className="washi-surface border-washi-strong flex h-full w-[400px] flex-col overflow-hidden rounded-2xl border shadow-[0_14px_44px_rgba(0,0,0,0.16)]">
+            {!selectedCastle && (
+              <div className="border-washi flex shrink-0 items-baseline justify-between border-b px-4 py-3.5">
+                <div className="flex items-baseline gap-2.5">
+                  <h1 className="text-ink font-editorial text-lg font-bold tracking-wider">
+                    {t.brandName}
+                  </h1>
+                  <span className="text-ink-soft text-[11px]">
+                    {t.brandSubtitle}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("conquest")}
+                  className="text-ink-muted hover:text-shuniku font-tabular text-xs font-semibold transition"
+                >
+                  <span className="text-shuniku">{stampedCount}</span>/200
+                </button>
+              </div>
+            )}
+
+            <div className="min-h-0 flex-1">
+              {selectedCastle ? (
+                <CastleDetailCard
+                  castle={selectedCastle}
+                  locale={locale}
+                  checkIn={checkIns[selectedCastle.id]}
+                  isWishlisted={wishlistIds.has(selectedCastle.id)}
+                  activeStampIdx={activeStampIdx}
+                  onChangeStampIdx={(idx) => {
+                    setActiveStampIdx(idx);
+                    setFocusRequest({ type: "dual-pin", nonce: Date.now() });
+                  }}
+                  onBack={() => setSelectedCastle(null)}
+                  onOpenCheckIn={() => setCheckInModalCastle(selectedCastle)}
+                  onToggleWishlist={() => handleToggleWishlist(selectedCastle.id)}
+                  onFocusDualPin={() =>
+                    setFocusRequest({ type: "dual-pin", nonce: Date.now() })
+                  }
+                  onSelectNearbyCastle={handleSelectCastle}
+                  jstTick={jstTick}
+                />
+              ) : (
+                renderCastleList()
+              )}
+            </div>
+
+            {/* Clean Integrated Cartographic Legend Footer (Never overlaps MapLibre bottom-right controls!) */}
+            <div className="border-washi bg-washi-base/90 text-ink-muted flex shrink-0 items-center justify-between gap-2 border-t px-4 py-2 text-[10.5px]">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-full border border-white bg-[#1C1B18] shadow-xs dark:border-[#151411] dark:bg-[#F4EFE4]" />
+                {t.legend100}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-full border border-white bg-[#0E7490] shadow-xs dark:border-[#151411] dark:bg-[#38BDF8]" />
+                {t.legendZoku}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-full border border-white bg-[#D93829] shadow-xs dark:border-[#151411] dark:bg-[#F05A47]" />
+                {t.legendStamped}
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="flex h-3.5 w-3.5 items-center justify-center rounded-[3px] bg-[#D93829] font-editorial text-[8.5px] font-bold text-white dark:bg-[#F05A47]">
+                  印
+                </span>
+                {t.legendStampSpot}
+              </span>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setIsDesktopSidebarOpen((v) => !v)}
+            className="washi-surface border-washi-strong text-ink-muted my-auto -ml-px flex h-12 w-6 items-center justify-center rounded-r-xl border border-l-0 shadow-sm transition hover:text-ink"
+            aria-label={isDesktopSidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
+          >
+            {isDesktopSidebarOpen ? (
+              <ChevronLeft className="h-4 w-4" />
+            ) : (
+              <ChevronRight className="h-4 w-4" />
+            )}
+          </button>
+        </aside>
+      )}
+
+      {/* ==================================================================== */}
+      {/* DESKTOP BOTTOM REGION JUMP & FLOATING MAP CONTROLS                  */}
+      {/* ==================================================================== */}
+      {activeTab === "map" && (
+        <>
+          <div
+            className={`pointer-events-none fixed bottom-5 z-10 hidden transition-all duration-300 lg:flex ${
+              isDesktopSidebarOpen ? "left-[432px] right-28" : "left-6 right-28"
+            } items-end justify-start`}
+          >
+            <div className="washi-surface border-washi-strong pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto rounded-full border px-2 py-1.5 shadow-sm no-scrollbar">
+              <button
+                type="button"
+                onClick={() => {
+                  setRegionFilter("all");
+                  setFocusRequest({ type: "japan", nonce: Date.now() });
+                }}
+                className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                  regionFilter === "all"
+                    ? "bg-[var(--sumi-ink)] text-[var(--washi-card)]"
+                    : "text-ink-muted hover:bg-[var(--washi-tint)]"
+                }`}
+              >
+                {t.allJapan}
+              </button>
+              {REGIONS.map((reg) => (
+                <button
+                  key={reg.id}
+                  type="button"
+                  onClick={() => {
+                    setRegionFilter(reg.id);
+                    setFocusRequest({
+                      type: "region",
+                      regionId: reg.id,
+                      nonce: Date.now(),
+                    });
+                  }}
+                  className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
+                    regionFilter === reg.id
+                      ? "bg-shuniku font-semibold text-[#FBF9F3]"
+                      : "text-ink-muted hover:bg-[var(--washi-tint)]"
+                  }`}
+                >
+                  {REGION_NAMES[locale][reg.id]}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="fixed right-3 top-[74px] z-20 flex flex-col gap-1.5 lg:right-5 lg:top-20 lg:gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                setMapTheme((m) => (m === "washi" ? "gsi-topo" : "washi"))
+              }
+              title={mapTheme === "washi" ? t.mapTopo : t.mapWashi}
+              className="washi-surface border-washi-strong text-ink inline-flex items-center justify-center gap-1.5 rounded-xl border p-2.5 text-[11px] font-semibold shadow-sm transition hover:border-[var(--shuniku)]/50 lg:px-3 lg:py-2"
+            >
+              <Layers className="text-aizome h-3.5 w-3.5" />
+              <span className="hidden lg:inline">
+                {mapTheme === "washi" ? t.mapTopo : t.mapWashi}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleLocateUser}
+              disabled={locating}
+              title={t.locateMe}
+              className="washi-surface border-washi-strong text-ink inline-flex items-center justify-center gap-1.5 rounded-xl border p-2.5 text-[11px] font-semibold shadow-sm transition hover:border-[var(--aizome)] lg:px-3 lg:py-2"
+            >
+              <LocateFixed
+                className={`h-3.5 w-3.5 ${
+                  locating ? "text-shuniku animate-spin" : "text-aizome"
+                }`}
+              />
+              <span className="hidden lg:inline">{t.locateMe}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setRegionFilter("all");
+                setFocusRequest({ type: "japan", nonce: Date.now() });
+              }}
+              title={t.resetJapan}
+              className="washi-surface border-washi-strong text-ink-muted inline-flex items-center justify-center gap-1.5 rounded-xl border p-2.5 text-[11px] font-semibold shadow-sm transition hover:text-ink lg:px-3 lg:py-2"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              <span className="hidden lg:inline">{t.resetJapan}</span>
+            </button>
+          </div>
+        </>
+      )}
+
+      {/* ==================================================================== */}
+      {/* MOBILE TOP FLOATING HEADER (RWD < 1024px)                           */}
+      {/* ==================================================================== */}
+      <div className="fixed inset-x-0 top-0 z-30 px-3 pt-2.5 lg:hidden">
+        <div className="washi-surface border-washi-strong flex items-center gap-1.5 rounded-2xl border px-2.5 py-2 shadow-md">
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab("map");
+              setSelectedCastle(null);
+            }}
+            className="bg-shuniku flex h-8 w-8 shrink-0 items-center justify-center rounded-lg font-editorial text-sm font-bold text-[#FBF9F3]"
+            aria-label={t.brandName}
+          >
+            城
+          </button>
+
+          {activeTab === "map" ? (
+            <div className="relative flex-1">
+              <Search className="text-ink-soft pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2" />
+              <input
+                type="text"
+                value={query}
+                onFocus={() => setMobileSheet("half")}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={t.searchPlaceholderMobile}
+                className="bg-washi-tint text-ink placeholder:text-ink-soft w-full rounded-xl py-1.5 pl-8 pr-7 text-xs focus:outline-none"
+              />
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => setQuery("")}
+                  className="text-ink-soft absolute right-2 top-1/2 -translate-y-1/2"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="min-w-0 flex-1 pl-1">
+              <p className="text-ink truncate font-editorial text-sm font-bold">
+                {t.brandName}
+              </p>
+              <p className="text-ink-soft font-tabular text-[10px]">
+                JST {jstNow ? jstNow.jstTimeText : "--:--"} · {stampedCount}/200
+              </p>
+            </div>
+          )}
+
+          {/* Quick Theme Toggle on Mobile */}
+          <button
+            type="button"
+            onClick={handleToggleTheme}
+            className="border-washi bg-washi-base flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border"
+            aria-label={themeMode === "dark" ? t.lightMode : t.darkMode}
+          >
+            {themeMode === "dark" ? (
+              <Sun className="h-3.5 w-3.5 text-[#E2A354]" />
+            ) : (
+              <Moon className="h-3.5 w-3.5 text-aizome" />
+            )}
+          </button>
+
+          {activeTab === "map" && (
+            <button
+              type="button"
+              onClick={() => setShowMobileFilterBar((v) => !v)}
+              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border transition ${
+                showMobileFilterBar || hasActiveFilters
+                  ? "border-[var(--shuniku)] bg-shuniku-tint text-shuniku"
+                  : "border-washi bg-washi-base text-ink-muted"
+              }`}
+              aria-label="Filters"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setAuthModalOpen(true)}
+            className="border-washi-strong bg-washi-base flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border"
+            aria-label={t.navAccount}
+          >
+            {user?.picture ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={user.picture}
+                alt={user.name}
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <GoogleMiniG />
+            )}
+          </button>
+        </div>
+
+        {/* Collapsible Mobile Quick Filter Ribbon */}
+        {activeTab === "map" && showMobileFilterBar && (
+          <div className="mt-2 flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+            {[
+              { label: t.filterAll200, active: seriesFilter === "all", onClick: () => setSeriesFilter("all") },
+              { label: t.filter100, active: seriesFilter === "100", onClick: () => setSeriesFilter("100") },
+              { label: t.filterZoku, active: seriesFilter === "zoku100", onClick: () => setSeriesFilter("zoku100") },
+              {
+                label: t.filterExisting12,
+                active: curatedTag === "現存12天守",
+                onClick: () =>
+                  setCuratedTag(curatedTag === "現存12天守" ? "all" : "現存12天守"),
+              },
+              {
+                label: t.filterOffsite,
+                active: curatedTag === "offsite",
+                onClick: () =>
+                  setCuratedTag(curatedTag === "offsite" ? "all" : "offsite"),
+              },
+              {
+                label: t.filterStamped,
+                active: statusFilter === "stamped",
+                onClick: () =>
+                  setStatusFilter(statusFilter === "stamped" ? "all" : "stamped"),
+              },
+            ].map((chip) => (
+              <button
+                key={chip.label}
+                type="button"
+                onClick={chip.onClick}
+                className={`shrink-0 rounded-full border px-3 py-1 text-[11px] font-semibold shadow-xs ${
+                  chip.active
+                    ? "border-[var(--shuniku)] bg-shuniku text-[#FBF9F3]"
+                    : "border-washi-strong bg-washi-card/95 text-ink-muted"
+                }`}
+              >
+                {chip.label}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* ==================================================================== */}
+      {/* MOBILE 3-DETENT BOTTOM SHEET (RWD < 1024px)                         */}
+      {/* ==================================================================== */}
+      {activeTab === "map" && (
+        <div
+          className={`washi-surface border-washi-strong fixed inset-x-0 bottom-[60px] z-20 flex flex-col overflow-hidden rounded-t-3xl border-t shadow-[0_-10px_36px_rgba(0,0,0,0.18)] transition-[height] duration-300 ease-out lg:hidden ${
+            mobileSheet === "full"
+              ? "h-[calc(100dvh-124px)]"
+              : mobileSheet === "half"
+                ? "h-[54dvh]"
+                : selectedCastle
+                  ? "h-[146px]"
+                  : "h-[64px]"
+          }`}
+        >
+          <button
+            type="button"
+            onClick={() =>
+              setMobileSheet((s) =>
+                s === "peek" ? "half" : s === "half" ? "full" : "peek"
+              )
+            }
+            className="border-washi flex shrink-0 flex-col items-center border-b px-4 pt-2 pb-2"
+            aria-label="Toggle bottom sheet"
+          >
+            <span className="h-1 w-10 rounded-full bg-[var(--washi-line-strong)]" />
+            <div className="mt-1.5 flex w-full items-center justify-between text-xs">
+              {selectedCastle ? (
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="text-shuniku font-tabular text-[11px] font-semibold">
+                    NO.{selectedCastle.code}
+                  </span>
+                  <span className="text-ink truncate font-editorial text-sm font-bold">
+                    {getCastleName(selectedCastle, locale)}
+                  </span>
+                  <span className="text-ink-soft text-[11px]">
+                    {getPrefectureName(selectedCastle.prefectureCode, locale)}
+                  </span>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <span className="text-ink font-editorial text-sm font-bold">
+                    {t.exploreCount(filteredCastles.length)}
+                  </span>
+                  <span className="bg-shuniku-tint text-shuniku rounded-full px-2 py-0.5 font-tabular text-[10px] font-semibold">
+                    {t.stampedShort} {stampedCount}
+                  </span>
+                </div>
+              )}
+              <span className="text-ink-soft inline-flex items-center gap-0.5 text-[11px]">
+                {mobileSheet === "full" ? (
+                  <>
+                    {t.collapseSheet}
+                    <ChevronDown className="h-3.5 w-3.5" />
+                  </>
+                ) : (
+                  <>
+                    {t.expandSheet}
+                    <ChevronUp className="h-3.5 w-3.5" />
+                  </>
+                )}
+              </span>
+            </div>
+          </button>
+
+          {mobileSheet === "peek" && selectedCastle ? (
+            <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+              <div className="min-w-0 flex-1">
+                <p className="text-ink-muted truncate text-xs font-medium">
+                  {t.stampLabelPrefix}
+                  {selectedCastle.stamps[0]
+                    ? getStampSpotName(selectedCastle.stamps[0], locale)
+                    : ""}
+                </p>
+                <p className="text-ink-soft mt-0.5 text-[10.5px]">
+                  {t.tapExpandHint}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCheckInModalCastle(selectedCastle)}
+                className="bg-shuniku inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold text-[#FBF9F3]"
+              >
+                <Stamp className="h-3.5 w-3.5" />
+                {checkIns[selectedCastle.id] ? t.stampedShort : t.quickStampBtn}
+              </button>
+            </div>
+          ) : (
+            <div className="min-h-0 flex-1">
+              {selectedCastle ? (
+                <CastleDetailCard
+                  castle={selectedCastle}
+                  locale={locale}
+                  checkIn={checkIns[selectedCastle.id]}
+                  isWishlisted={wishlistIds.has(selectedCastle.id)}
+                  activeStampIdx={activeStampIdx}
+                  onChangeStampIdx={(idx) => {
+                    setActiveStampIdx(idx);
+                    setFocusRequest({ type: "dual-pin", nonce: Date.now() });
+                  }}
+                  onBack={() => {
+                    setSelectedCastle(null);
+                    setMobileSheet("half");
+                  }}
+                  onOpenCheckIn={() => setCheckInModalCastle(selectedCastle)}
+                  onToggleWishlist={() => handleToggleWishlist(selectedCastle.id)}
+                  onFocusDualPin={() => {
+                    setMobileSheet("peek");
+                    setFocusRequest({ type: "dual-pin", nonce: Date.now() });
+                  }}
+                  onSelectNearbyCastle={handleSelectCastle}
+                  jstTick={jstTick}
+                />
+              ) : (
+                renderCastleList()
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ==================================================================== */}
+      {/* MOBILE FIXED BOTTOM NAVIGATION BAR (< 1024px)                       */}
+      {/* ==================================================================== */}
+      <nav
+        aria-label="Mobile Navigation"
+        className="washi-surface border-washi fixed inset-x-0 bottom-0 z-30 grid h-[60px] grid-cols-4 border-t lg:hidden"
+      >
+        {(
+          [
+            { id: "map", label: t.navMap, icon: MapIcon },
+            { id: "stampbook", label: t.navStampBook, icon: BookOpen },
+            { id: "conquest", label: t.navConquest, icon: Award },
+          ] as const
+        ).map((item) => {
+          const Icon = item.icon;
+          const active = activeTab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setActiveTab(item.id)}
+              className={`flex flex-col items-center justify-center gap-0.5 text-[10.5px] font-medium transition ${
+                active ? "text-shuniku font-bold" : "text-ink-muted"
+              }`}
+            >
+              <Icon className="h-4 w-4" />
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
+        <button
+          type="button"
+          onClick={() => setAuthModalOpen(true)}
+          className="text-ink-muted flex flex-col items-center justify-center gap-0.5 text-[10.5px] font-medium"
+        >
+          <UserIcon className="h-4 w-4" />
+          <span>{user ? t.navAccount : t.navLogin}</span>
+        </button>
+      </nav>
+
+      {/* MODALS */}
+      {checkInModalCastle && (
+        <CheckInModal
+          castle={checkInModalCastle}
+          locale={locale}
+          existing={checkIns[checkInModalCastle.id]}
+          onClose={() => setCheckInModalCastle(null)}
+          onSave={handleSaveCheckIn}
+          onDelete={handleDeleteCheckIn}
+        />
+      )}
+
+      <AuthModal
+        open={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
+        user={user}
+        firebaseReady={firebaseReady}
+        syncingCloud={syncingCloud}
+        stampedCount={stampedCount}
+        photoCount={totalPhotos}
+        locale={locale}
+        themeMode={themeMode}
+        onChangeLocale={handleChangeLocale}
+        onToggleTheme={handleToggleTheme}
+        onGoogleSignIn={handleGoogleSignIn}
+        onLogout={handleLogout}
+        onExportBackup={handleExportBackup}
+        onImportBackup={handleImportBackup}
+        onLoadDemoRecords={handleLoadDemoRecords}
+      />
+
+      {/* Editorial Toast Banner */}
+      {toast && (
+        <div className="pointer-events-none fixed bottom-20 left-1/2 z-[60] -translate-x-1/2 lg:bottom-8">
+          <div className="flex items-center gap-2 rounded-full border border-[#3B362F] bg-[#1A1916]/95 px-4 py-2 text-xs font-medium text-[#FBF9F3] shadow-lg backdrop-blur-sm dark:border-[#554E42] dark:bg-[#282520]/95">
+            <CastleSeal
+              castle={CASTLES[58]}
+              stamped
+              size={18}
+              className="shrink-0"
+            />
+            <span>{toast}</span>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

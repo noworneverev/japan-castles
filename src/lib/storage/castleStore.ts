@@ -1,0 +1,250 @@
+import { openDB, type IDBPDatabase } from "idb";
+import type { CheckInRecord, WishlistItem } from "@/types/castle";
+
+const DB_NAME = "meijo_techo_v1";
+const DB_VERSION = 1;
+const STORE_CHECKINS = "checkins";
+const STORE_WISHLIST = "wishlist";
+
+interface StoredCheckIn extends CheckInRecord {
+  key: string; // `${namespace}:${castleId}`
+  namespace: string;
+}
+
+interface StoredWishlist extends WishlistItem {
+  key: string; // `${namespace}:${castleId}`
+  namespace: string;
+}
+
+let dbPromise: Promise<IDBPDatabase> | null = null;
+
+function getDb() {
+  if (typeof window === "undefined") return null;
+  if (!dbPromise) {
+    dbPromise = openDB(DB_NAME, DB_VERSION, {
+      upgrade(db) {
+        if (!db.objectStoreNames.contains(STORE_CHECKINS)) {
+          const store = db.createObjectStore(STORE_CHECKINS, { keyPath: "key" });
+          store.createIndex("by_namespace", "namespace");
+        }
+        if (!db.objectStoreNames.contains(STORE_WISHLIST)) {
+          const store = db.createObjectStore(STORE_WISHLIST, { keyPath: "key" });
+          store.createIndex("by_namespace", "namespace");
+        }
+      },
+    });
+  }
+  return dbPromise;
+}
+
+export async function loadUserCheckIns(
+  namespace = "guest"
+): Promise<Record<number, CheckInRecord>> {
+  const db = await getDb();
+  if (!db) return {};
+  const rows = (await db.getAllFromIndex(
+    STORE_CHECKINS,
+    "by_namespace",
+    namespace
+  )) as StoredCheckIn[];
+  const out: Record<number, CheckInRecord> = {};
+  for (const row of rows) {
+    const { key: _k, namespace: _ns, ...record } = row;
+    void _k;
+    void _ns;
+    out[record.castleId] = record;
+  }
+  return out;
+}
+
+export async function saveUserCheckIn(
+  record: CheckInRecord,
+  namespace = "guest"
+): Promise<void> {
+  const db = await getDb();
+  if (!db) return;
+  const stored: StoredCheckIn = {
+    ...record,
+    namespace,
+    key: `${namespace}:${record.castleId}`,
+  };
+  await db.put(STORE_CHECKINS, stored);
+}
+
+export async function deleteUserCheckIn(
+  castleId: number,
+  namespace = "guest"
+): Promise<void> {
+  const db = await getDb();
+  if (!db) return;
+  await db.delete(STORE_CHECKINS, `${namespace}:${castleId}`);
+}
+
+export async function loadUserWishlist(
+  namespace = "guest"
+): Promise<Record<number, WishlistItem>> {
+  const db = await getDb();
+  if (!db) return {};
+  const rows = (await db.getAllFromIndex(
+    STORE_WISHLIST,
+    "by_namespace",
+    namespace
+  )) as StoredWishlist[];
+  const out: Record<number, WishlistItem> = {};
+  for (const row of rows) {
+    const { key: _k, namespace: _ns, ...item } = row;
+    void _k;
+    void _ns;
+    out[item.castleId] = item;
+  }
+  return out;
+}
+
+export async function toggleUserWishlist(
+  castleId: number,
+  exists: boolean,
+  namespace = "guest"
+): Promise<void> {
+  const db = await getDb();
+  if (!db) return;
+  const key = `${namespace}:${castleId}`;
+  if (exists) {
+    await db.delete(STORE_WISHLIST, key);
+  } else {
+    const item: StoredWishlist = {
+      key,
+      namespace,
+      castleId,
+      addedAt: new Date().toISOString().slice(0, 10),
+    };
+    await db.put(STORE_WISHLIST, item);
+  }
+}
+
+/**
+ * When a traveler signs in with Google, migrate any guest records seamlessly
+ * without overwriting already-synced records under their Google ID.
+ */
+export async function mergeGuestIntoNamespace(targetNamespace: string): Promise<void> {
+  if (targetNamespace === "guest") return;
+  const [guestCheckIns, targetCheckIns, guestWishlist, targetWishlist] = await Promise.all([
+    loadUserCheckIns("guest"),
+    loadUserCheckIns(targetNamespace),
+    loadUserWishlist("guest"),
+    loadUserWishlist(targetNamespace),
+  ]);
+
+  const db = await getDb();
+  if (!db) return;
+
+  for (const rec of Object.values(guestCheckIns)) {
+    if (!targetCheckIns[rec.castleId]) {
+      await saveUserCheckIn(rec, targetNamespace);
+    }
+  }
+  for (const w of Object.values(guestWishlist)) {
+    if (!targetWishlist[w.castleId]) {
+      await db.put(STORE_WISHLIST, {
+        ...w,
+        namespace: targetNamespace,
+        key: `${targetNamespace}:${w.castleId}`,
+      });
+    }
+  }
+}
+
+export interface JournalBackupPayload {
+  version: 1;
+  app: "meijo-techo";
+  exportedAt: string;
+  checkIns: CheckInRecord[];
+  wishlist: WishlistItem[];
+}
+
+export async function exportJournalBackup(
+  namespace = "guest"
+): Promise<JournalBackupPayload> {
+  const [checkIns, wishlist] = await Promise.all([
+    loadUserCheckIns(namespace),
+    loadUserWishlist(namespace),
+  ]);
+  return {
+    version: 1,
+    app: "meijo-techo",
+    exportedAt: new Date().toISOString(),
+    checkIns: Object.values(checkIns),
+    wishlist: Object.values(wishlist),
+  };
+}
+
+export async function importJournalBackup(
+  payload: JournalBackupPayload,
+  namespace = "guest"
+): Promise<{ importedCheckIns: number; importedWishlist: number }> {
+  const db = await getDb();
+  if (!db) return { importedCheckIns: 0, importedWishlist: 0 };
+
+  let importedCheckIns = 0;
+  let importedWishlist = 0;
+
+  if (Array.isArray(payload.checkIns)) {
+    for (const rec of payload.checkIns) {
+      if (typeof rec.castleId === "number" && rec.castleId >= 1 && rec.castleId <= 200) {
+        await saveUserCheckIn(rec, namespace);
+        importedCheckIns++;
+      }
+    }
+  }
+  if (Array.isArray(payload.wishlist)) {
+    for (const item of payload.wishlist) {
+      if (typeof item.castleId === "number" && item.castleId >= 1 && item.castleId <= 200) {
+        await db.put(STORE_WISHLIST, {
+          ...item,
+          namespace,
+          key: `${namespace}:${item.castleId}`,
+        });
+        importedWishlist++;
+      }
+    }
+  }
+  return { importedCheckIns, importedWishlist };
+}
+
+/**
+ * Compress uploaded photo client-side using Canvas so full travel albums
+ * store smoothly inside IndexedDB and upload rapidly to cloud storage later.
+ */
+export async function compressPhotoFile(file: File, maxDim = 1400): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("無法讀取圖片檔案"));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("不支援的圖片格式"));
+      img.onload = () => {
+        let { width, height } = img;
+        if (width > maxDim || height > maxDim) {
+          if (width >= height) {
+            height = Math.round((height * maxDim) / width);
+            width = maxDim;
+          } else {
+            width = Math.round((width * maxDim) / height);
+            height = maxDim;
+          }
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          resolve(String(reader.result));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        resolve(canvas.toDataURL("image/jpeg", 0.84));
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
+}
