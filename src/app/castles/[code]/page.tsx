@@ -4,7 +4,6 @@ import { notFound } from "next/navigation";
 import { CASTLES, getCastlesNearby } from "@/data/castles";
 import {
   buildGoogleMapsDirectionUrl,
-  buildGoogleMapsPlaceUrl,
   formatDistance,
 } from "@/lib/jstHours";
 import {
@@ -256,30 +255,33 @@ export default async function CastleGuidePage({
                   </div>
 
                   <div className="flex flex-wrap gap-2 pt-1">
-                    <a
-                      href={buildGoogleMapsDirectionUrl(spot.lat, spot.lng)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="rounded-lg bg-[var(--sumi-ink)] px-3.5 py-2 text-xs font-medium text-[var(--washi-card)] transition hover:opacity-90"
-                    >
-                      Google 導航至印章處
-                    </a>
-                    <a
-                      href={buildGoogleMapsPlaceUrl(spot.lat, spot.lng)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="border-washi-strong text-ink hover:bg-[var(--washi-tint)] rounded-lg border px-3.5 py-2 text-xs font-medium transition"
-                    >
-                      Google 地圖檢視
-                    </a>
-                    {spot.isOffsite && (
+                    {spot.isOffsite ? (
+                      <>
+                        <a
+                          href={buildGoogleMapsDirectionUrl(spot.lat, spot.lng)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="rounded-lg bg-[var(--sumi-ink)] px-3.5 py-2 text-xs font-medium text-[var(--washi-card)] transition hover:opacity-90"
+                        >
+                          印章處導航
+                        </a>
+                        <a
+                          href={buildGoogleMapsDirectionUrl(castle.lat, castle.lng)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="border-washi-strong text-ink hover:bg-[var(--washi-tint)] rounded-lg border px-3.5 py-2 text-xs font-medium transition"
+                        >
+                          城跡導航
+                        </a>
+                      </>
+                    ) : (
                       <a
-                        href={buildGoogleMapsDirectionUrl(castle.lat, castle.lng)}
+                        href={buildGoogleMapsDirectionUrl(spot.lat, spot.lng)}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="border-washi-strong text-ink-muted hover:text-ink rounded-lg border px-3.5 py-2 text-xs font-medium transition"
+                        className="rounded-lg bg-[var(--sumi-ink)] px-3.5 py-2 text-xs font-medium text-[var(--washi-card)] transition hover:opacity-90"
                       >
-                        城跡本體導航
+                        Google 地圖導航
                       </a>
                     )}
                   </div>

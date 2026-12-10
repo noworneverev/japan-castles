@@ -31,7 +31,6 @@ import {
 } from "@/lib/firebase/communitySync";
 import {
   buildGoogleMapsDirectionUrl,
-  buildGoogleMapsPlaceUrl,
   evaluateStampStatus,
   formatDistance,
 } from "@/lib/jstHours";
@@ -500,44 +499,46 @@ export function CastleDetailCard({
                   )}
                 </div>
 
-                {/* Clean Official Google Maps Links */}
-                <div className="grid grid-cols-2 gap-2 pt-1">
-                  <a
-                    href={buildGoogleMapsDirectionUrl(
-                      activeSpot.lat,
-                      activeSpot.lng
-                    )}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[var(--sumi-ink)] px-3 py-2 text-xs font-medium text-[var(--washi-card)] transition hover:opacity-90"
-                  >
-                    <Navigation className="h-3.5 w-3.5" />
-                    {t.navToStampBtn}
-                  </a>
-                  <a
-                    href={buildGoogleMapsPlaceUrl(activeSpot.lat, activeSpot.lng)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="border-washi-strong text-ink hover:bg-[var(--washi-tint)] inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition"
-                  >
-                    <ExternalLink className="h-3.5 w-3.5" />
-                    {t.googleMapsBtn}
-                  </a>
-                </div>
-
-                {activeSpot.isOffsite && (
-                  <a
-                    href={buildGoogleMapsDirectionUrl(castle.lat, castle.lng)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-ink-muted hover:text-ink inline-flex items-center gap-1.5 text-xs transition"
-                  >
-                    <MapPin className="h-3.5 w-3.5" />
-                    <span>{t.navToCastleBtn}</span>
-                    <span className="text-ink-soft font-tabular text-[10.5px]">
-                      ({castle.lat.toFixed(4)}, {castle.lng.toFixed(4)})
-                    </span>
-                  </a>
+                {/* Clean Google Maps Navigation: single button for on-site, dual buttons for off-site */}
+                {activeSpot.isOffsite ? (
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    <a
+                      href={buildGoogleMapsDirectionUrl(
+                        activeSpot.lat,
+                        activeSpot.lng
+                      )}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[var(--sumi-ink)] px-3 py-2 text-xs font-medium text-[var(--washi-card)] transition hover:opacity-90"
+                    >
+                      <Navigation className="h-3.5 w-3.5" />
+                      {t.navToStampBtn}
+                    </a>
+                    <a
+                      href={buildGoogleMapsDirectionUrl(castle.lat, castle.lng)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="border-washi-strong text-ink hover:bg-[var(--washi-tint)] inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition"
+                    >
+                      <MapPin className="h-3.5 w-3.5" />
+                      {t.navToCastleBtn}
+                    </a>
+                  </div>
+                ) : (
+                  <div className="pt-1">
+                    <a
+                      href={buildGoogleMapsDirectionUrl(
+                        activeSpot.lat,
+                        activeSpot.lng
+                      )}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-[var(--sumi-ink)] px-3 py-2 text-xs font-medium text-[var(--washi-card)] transition hover:opacity-90"
+                    >
+                      <Navigation className="h-3.5 w-3.5" />
+                      {t.navGoogleMapsBtn}
+                    </a>
+                  </div>
                 )}
               </div>
             )}

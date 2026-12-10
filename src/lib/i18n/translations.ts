@@ -134,7 +134,7 @@ export interface UiCopy {
   backupStampTab: (idx: number) => string;
   copyJpBtn: string;
   copiedBtn: string;
-  googleMapsBtn: string;
+  navGoogleMapsBtn: string;
   offsiteAlertTitle: string;
   offsiteAlertBody: (dist: string) => string;
   hours24h: string;
@@ -360,7 +360,7 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     backupStampTab: (i) => `替代點 ${i}`,
     copyJpBtn: "複製日文",
     copiedBtn: "已複製",
-    googleMapsBtn: "Google 地圖",
+    navGoogleMapsBtn: "Google 地圖導航",
     offsiteAlertTitle: "城外設置：",
     offsiteAlertBody: (d) => `距城跡約 ${d}`,
     hours24h: "24 小時開放",
@@ -587,7 +587,7 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     backupStampTab: (i) => `替代点 ${i}`,
     copyJpBtn: "复制日文",
     copiedBtn: "已复制",
-    googleMapsBtn: "Google 地图",
+    navGoogleMapsBtn: "Google 地图导航",
     offsiteAlertTitle: "城外设置：",
     offsiteAlertBody: (d) => `距城迹约 ${d}`,
     hours24h: "24 小时开放",
@@ -814,7 +814,7 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     backupStampTab: (i) => `代替 ${i}`,
     copyJpBtn: "名称コピー",
     copiedBtn: "コピー済",
-    googleMapsBtn: "Google マップ",
+    navGoogleMapsBtn: "Google マップで案内",
     offsiteAlertTitle: "城外設置：",
     offsiteAlertBody: (d) => `城跡から約 ${d}`,
     hours24h: "24時間押印可",
@@ -1041,7 +1041,7 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     backupStampTab: (i) => `대체 ${i}`,
     copyJpBtn: "일본어 복사",
     copiedBtn: "복사됨",
-    googleMapsBtn: "Google 지도",
+    navGoogleMapsBtn: "Google 지도 길안내",
     offsiteAlertTitle: "성 외곽: ",
     offsiteAlertBody: (d) => `성터에서 약 ${d}`,
     hours24h: "24시간 개방",
@@ -1268,7 +1268,7 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     backupStampTab: (i) => `Alt ${i}`,
     copyJpBtn: "Copy JP",
     copiedBtn: "Copied",
-    googleMapsBtn: "Google Maps",
+    navGoogleMapsBtn: "Directions in Google Maps",
     offsiteAlertTitle: "Off-site: ",
     offsiteAlertBody: (d) => `${d} from castle`,
     hours24h: "Open 24h",
