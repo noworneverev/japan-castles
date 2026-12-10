@@ -62,13 +62,7 @@ export function StampBookView({
               {t.stampbookTitle}
             </h1>
             <p className="text-ink-soft mt-1.5 text-[11.5px]">
-              {locale === "en"
-                ? "Default graphics are digital commemorative seals. Tap any castle to upload a scan of your real physical ink stamp."
-                : locale === "ja"
-                  ? "初期印影はデジタル記念印です。現地で押印した実物スタンプや御城印の写真も各枠に保存できます。"
-                  : locale === "ko"
-                    ? "기본 도장은 디지털 기념인이며, 현장에서 찍은 실물 스탬프 사진을 업로드해 교체할 수 있습니다."
-                    : "預設為數位紀念印，可於打卡時翻拍上傳現場蓋印的實體章或御城印。"}
+              {t.stampbookNote}
             </p>
           </div>
 

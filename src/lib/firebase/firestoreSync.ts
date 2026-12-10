@@ -3,9 +3,12 @@
 import {
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDocs,
+  onSnapshot,
   setDoc,
+  type Unsubscribe,
 } from "firebase/firestore";
 import type { CheckInPhoto, CheckInRecord, WishlistItem } from "@/types/castle";
 import { getFirebaseDb } from "./client";
@@ -16,8 +19,7 @@ function extractUid(userId: string): string {
 
 /**
  * Downscale a DataURL photo gently for Firestore Spark free-tier sync
- * so up to 6 travel photos comfortably fit inside a single <800KB document
- * without requiring paid Storage or credit-card upgrade.
+ * so up to 6 travel photos comfortably fit inside a single <800KB document.
  */
 async function shrinkPhotoForFirestore(dataUrl: string): Promise<string> {
   if (typeof window === "undefined" || dataUrl.length < 110_000) return dataUrl;
@@ -54,9 +56,9 @@ async function shrinkPhotoForFirestore(dataUrl: string): Promise<string> {
 export async function pushCheckInToFirestore(
   userId: string,
   record: CheckInRecord
-): Promise<boolean> {
+): Promise<{ ok: boolean; errorCode?: string }> {
   const db = getFirebaseDb();
-  if (!db || !userId || userId === "guest") return false;
+  if (!db || !userId || userId === "guest") return { ok: false };
   try {
     const uid = extractUid(userId);
     const syncedPhotos: CheckInPhoto[] = await Promise.all(
@@ -68,49 +70,83 @@ export async function pushCheckInToFirestore(
     const syncedStampPhoto = record.stampPhotoUrl
       ? await shrinkPhotoForFirestore(record.stampPhotoUrl)
       : undefined;
+
+    const payload: Record<string, unknown> = {
+      castleId: record.castleId,
+      stampedAt: record.stampedAt,
+      updatedAt: record.updatedAt,
+      stampSpotName: record.stampSpotName,
+      rating: record.rating,
+      note: record.note,
+      photos: syncedPhotos,
+      verifiedByGps: Boolean(record.verifiedByGps),
+      stampPhotoUrl: syncedStampPhoto ?? deleteField(),
+      weather: record.weather ?? deleteField(),
+      userDistanceM:
+        typeof record.userDistanceM === "number"
+          ? record.userDistanceM
+          : deleteField(),
+    };
+
     const ref = doc(db, "users", uid, "checkins", String(record.castleId));
-    await setDoc(
-      ref,
-      {
-        ...record,
-        photos: syncedPhotos,
-        ...(syncedStampPhoto ? { stampPhotoUrl: syncedStampPhoto } : {}),
-      },
-      { merge: true }
-    );
-    return true;
-  } catch {
-    return false;
+    await setDoc(ref, payload, { merge: true });
+    return { ok: true };
+  } catch (err: unknown) {
+    const errorCode = (err as { code?: string })?.code || "unknown";
+    return { ok: false, errorCode };
   }
 }
 
 export async function deleteCheckInFromFirestore(
   userId: string,
   castleId: number
-): Promise<boolean> {
+): Promise<{ ok: boolean; errorCode?: string }> {
   const db = getFirebaseDb();
-  if (!db || !userId || userId === "guest") return false;
+  if (!db || !userId || userId === "guest") return { ok: false };
   try {
     const uid = extractUid(userId);
     await deleteDoc(doc(db, "users", uid, "checkins", String(castleId)));
-    return true;
-  } catch {
-    return false;
+    return { ok: true };
+  } catch (err: unknown) {
+    const errorCode = (err as { code?: string })?.code || "unknown";
+    return { ok: false, errorCode };
   }
 }
 
 export async function pullCheckInsFromFirestore(
   userId: string
-): Promise<CheckInRecord[] | null> {
+): Promise<{ data: CheckInRecord[] | null; errorCode?: string }> {
   const db = getFirebaseDb();
-  if (!db || !userId || userId === "guest") return null;
+  if (!db || !userId || userId === "guest") return { data: null };
   try {
     const uid = extractUid(userId);
     const snap = await getDocs(collection(db, "users", uid, "checkins"));
-    return snap.docs.map((d) => d.data() as CheckInRecord);
-  } catch {
-    return null;
+    return { data: snap.docs.map((d) => d.data() as CheckInRecord) };
+  } catch (err: unknown) {
+    const errorCode = (err as { code?: string })?.code || "unknown";
+    return { data: null, errorCode };
   }
+}
+
+export function subscribeCheckInsFromFirestore(
+  userId: string,
+  onUpdate: (records: CheckInRecord[]) => void,
+  onError?: (errorCode: string) => void
+): Unsubscribe {
+  const db = getFirebaseDb();
+  if (!db || !userId || userId === "guest") return () => {};
+  const uid = extractUid(userId);
+  return onSnapshot(
+    collection(db, "users", uid, "checkins"),
+    (snap) => {
+      // Wait until server-confirmed or non-empty local snapshot to avoid wiping on offline init
+      if (snap.metadata.fromCache && snap.empty) return;
+      onUpdate(snap.docs.map((d) => d.data() as CheckInRecord));
+    },
+    (err) => {
+      onError?.(err.code || "unknown");
+    }
+  );
 }
 
 export async function syncWishlistItemToFirestore(
@@ -118,33 +154,58 @@ export async function syncWishlistItemToFirestore(
   castleId: number,
   remove: boolean,
   item?: WishlistItem
-): Promise<boolean> {
+): Promise<{ ok: boolean; errorCode?: string }> {
   const db = getFirebaseDb();
-  if (!db || !userId || userId === "guest") return false;
+  if (!db || !userId || userId === "guest") return { ok: false };
   try {
     const uid = extractUid(userId);
     const ref = doc(db, "users", uid, "wishlist", String(castleId));
     if (remove) {
       await deleteDoc(ref);
     } else {
-      await setDoc(ref, item || { castleId, addedAt: new Date().toISOString().slice(0, 10) });
+      await setDoc(
+        ref,
+        item || { castleId, addedAt: new Date().toISOString().slice(0, 10) }
+      );
     }
-    return true;
-  } catch {
-    return false;
+    return { ok: true };
+  } catch (err: unknown) {
+    const errorCode = (err as { code?: string })?.code || "unknown";
+    return { ok: false, errorCode };
   }
 }
 
 export async function pullWishlistFromFirestore(
   userId: string
-): Promise<WishlistItem[] | null> {
+): Promise<{ data: WishlistItem[] | null; errorCode?: string }> {
   const db = getFirebaseDb();
-  if (!db || !userId || userId === "guest") return null;
+  if (!db || !userId || userId === "guest") return { data: null };
   try {
     const uid = extractUid(userId);
     const snap = await getDocs(collection(db, "users", uid, "wishlist"));
-    return snap.docs.map((d) => d.data() as WishlistItem);
-  } catch {
-    return null;
+    return { data: snap.docs.map((d) => d.data() as WishlistItem) };
+  } catch (err: unknown) {
+    const errorCode = (err as { code?: string })?.code || "unknown";
+    return { data: null, errorCode };
   }
+}
+
+export function subscribeWishlistFromFirestore(
+  userId: string,
+  onUpdate: (items: WishlistItem[]) => void,
+  onError?: (errorCode: string) => void
+): Unsubscribe {
+  const db = getFirebaseDb();
+  if (!db || !userId || userId === "guest") return () => {};
+  const uid = extractUid(userId);
+  return onSnapshot(
+    collection(db, "users", uid, "wishlist"),
+    (snap) => {
+      if (snap.metadata.fromCache && snap.empty) return;
+      onUpdate(snap.docs.map((d) => d.data() as WishlistItem));
+    },
+    (err) => {
+      onError?.(err.code || "unknown");
+    }
+  );
 }

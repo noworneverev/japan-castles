@@ -12,9 +12,51 @@ export function PwaRegistrar() {
     const swUrl = `${basePath}/sw.js`;
     const scope = `${basePath}/`;
 
+    // Ignore initial first-visit claim; reload automatically on subsequent version upgrades
+    let hasActiveController = Boolean(navigator.serviceWorker.controller);
+    let reloaded = false;
+    let regRef: ServiceWorkerRegistration | null = null;
+
+    const onControllerChange = () => {
+      if (!hasActiveController) {
+        hasActiveController = true;
+        return;
+      }
+      if (reloaded) return;
+      reloaded = true;
+      window.location.reload();
+    };
+
+    const checkForUpdate = () => {
+      regRef?.update().catch(() => {});
+    };
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        checkForUpdate();
+      }
+    };
+
+    navigator.serviceWorker.addEventListener("controllerchange", onControllerChange);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("online", checkForUpdate);
+
     navigator.serviceWorker
-      .register(swUrl, { scope })
+      .register(swUrl, { scope, updateViaCache: "none" })
+      .then((reg) => {
+        regRef = reg;
+        reg.update().catch(() => {});
+      })
       .catch(() => {});
+
+    return () => {
+      navigator.serviceWorker.removeEventListener(
+        "controllerchange",
+        onControllerChange
+      );
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("online", checkForUpdate);
+    };
   }, []);
 
   return null;

@@ -3,10 +3,8 @@
 import React, { useMemo, useState } from "react";
 import {
   Download,
-  Award,
   Compass,
   Camera,
-  Sparkles,
   CheckCircle2,
   MapPin,
 } from "lucide-react";
@@ -36,19 +34,6 @@ interface ConquestDashboardProps {
   user: AuthUser | null;
   onJumpToRegionOnMap: (regionId: RegionId) => void;
   onSelectCastleOnMap: (castle: Castle) => void;
-  onLoadDemoRecords: () => Promise<void>;
-}
-
-function getConquestRank(count: number, locale: Locale) {
-  const r = UI_COPY[locale].ranks;
-  if (count >= 200) return r.r200;
-  if (count >= 150) return r.r150;
-  if (count >= 100) return r.r100;
-  if (count >= 60) return r.r60;
-  if (count >= 30) return r.r30;
-  if (count >= 10) return r.r10;
-  if (count >= 1) return r.r1;
-  return r.r0;
 }
 
 export function ConquestDashboard({
@@ -59,7 +44,6 @@ export function ConquestDashboard({
   user,
   onJumpToRegionOnMap,
   onSelectCastleOnMap,
-  onLoadDemoRecords,
 }: ConquestDashboardProps) {
   const t = UI_COPY[locale];
   const [exporting, setExporting] = useState(false);
@@ -131,12 +115,11 @@ export function ConquestDashboard({
       conqueredPrefs,
       fullyConqueredPrefs,
       recentStamped,
-      rank: getConquestRank(countAll, locale),
     };
   }, [castles, checkIns, locale]);
 
   /**
-   * High-res 1080x1350 editorial PNG poster adapting cleanly to current Locale AND Day/Sumi-Night Theme!
+   * High-res 1080x1350 editorial PNG log adapting to current Locale & Day/Dark theme.
    */
   const handleDownloadShareCard = async () => {
     setExporting(true);
@@ -154,7 +137,7 @@ export function ConquestDashboard({
         ? {
             bg: "#151411",
             card: "#1E1C18",
-            dot: "rgba(242, 237, 226, 0.04)",
+            dot: "rgba(242, 237, 226, 0.035)",
             border: "#4B453B",
             borderSoft: "#36322B",
             ink: "#F2EDE2",
@@ -167,7 +150,7 @@ export function ConquestDashboard({
         : {
             bg: "#F6F2E8",
             card: "#FBF9F3",
-            dot: "rgba(110, 96, 74, 0.05)",
+            dot: "rgba(110, 96, 74, 0.04)",
             border: "#C6BCAA",
             borderSoft: "#E2DAC8",
             ink: "#1A1916",
@@ -182,7 +165,7 @@ export function ConquestDashboard({
       ctx.fillRect(0, 0, W, H);
 
       ctx.fillStyle = pal.dot;
-      for (let i = 0; i < 1800; i++) {
+      for (let i = 0; i < 1600; i++) {
         ctx.fillRect((i * 197.3) % W, (i * 353.7) % H, 2, 2);
       }
 
@@ -193,21 +176,20 @@ export function ConquestDashboard({
       ctx.lineWidth = 1;
       ctx.strokeRect(56, 56, W - 112, H - 112);
 
-      ctx.fillStyle = pal.soft;
-      ctx.font = "600 20px monospace";
-      ctx.fillText("MEIJŌ TECHŌ · JAPAN 200 FAMOUS CASTLES LOG", 92, 114);
-
       const today = new Date(Date.now() + 9 * 60 * 60 * 1000)
         .toISOString()
         .slice(0, 10)
         .replace(/-/g, ".");
+      ctx.fillStyle = pal.soft;
+      ctx.font = "500 20px monospace";
+      ctx.fillText(t.brandSubtitle, 92, 114);
       ctx.textAlign = "right";
-      ctx.fillText(`JST ${today}`, W - 92, 114);
+      ctx.fillText(today, W - 92, 114);
       ctx.textAlign = "left";
 
       ctx.fillStyle = pal.ink;
-      ctx.font = locale === "en" ? "700 46px serif" : "700 58px serif";
-      ctx.fillText(t.shareCardTitle, 92, 194);
+      ctx.font = locale === "en" ? "700 48px serif" : "700 60px serif";
+      ctx.fillText(t.shareCardTitle, 92, 198);
 
       const handle = (
         customTitleName ||
@@ -215,25 +197,25 @@ export function ConquestDashboard({
         t.shareCardDefaultHandle
       ).trim();
       ctx.fillStyle = pal.muted;
-      ctx.font = "500 26px sans-serif";
-      ctx.fillText(`${handle}  |  ${t.shareCardRankPrefix}${stats.rank.title}`, 92, 248);
+      ctx.font = "500 25px sans-serif";
+      ctx.fillText(handle, 92, 248);
 
-      // Vermilion hanko seal
+      // Minimal vermilion hanko seal
       ctx.save();
-      ctx.translate(W - 168, 198);
-      ctx.rotate(-0.08);
+      ctx.translate(W - 160, 196);
+      ctx.rotate(-0.06);
       ctx.strokeStyle = pal.vermilion;
-      ctx.lineWidth = 5;
-      ctx.strokeRect(-56, -56, 112, 112);
+      ctx.lineWidth = 4.5;
+      ctx.strokeRect(-50, -50, 100, 100);
       ctx.lineWidth = 1.5;
-      ctx.strokeRect(-48, -48, 96, 96);
-      ctx.fillStyle = isDark ? "rgba(224, 86, 69, 0.12)" : "rgba(185, 55, 40, 0.07)";
-      ctx.fillRect(-48, -48, 96, 96);
+      ctx.strokeRect(-43, -43, 86, 86);
+      ctx.fillStyle = isDark ? "rgba(224, 86, 69, 0.10)" : "rgba(185, 55, 40, 0.06)";
+      ctx.fillRect(-43, -43, 86, 86);
       ctx.fillStyle = pal.vermilion;
       ctx.textAlign = "center";
-      ctx.font = "700 32px serif";
-      ctx.fillText("登城", 0, -8);
-      ctx.fillText("制霸", 0, 34);
+      ctx.font = "700 29px serif";
+      ctx.fillText("名城", 0, -6);
+      ctx.fillText("手帖", 0, 32);
       ctx.restore();
       ctx.textAlign = "left";
 
@@ -302,10 +284,11 @@ export function ConquestDashboard({
         ctx.textAlign = "left";
 
         ctx.fillStyle = pal.track;
-        ctx.fillRect(rx, ry + 16, barW, 14);
+        ctx.fillRect(rx, ry + 16, barW, 12);
         ctx.fillStyle = r.stamped === r.total && r.total > 0 ? pal.green : pal.vermilion;
-        const fillW = r.total > 0 ? Math.max(r.stamped > 0 ? 12 : 0, (r.stamped / r.total) * barW) : 0;
-        ctx.fillRect(rx, ry + 16, fillW, 14);
+        const fillW =
+          r.total > 0 ? Math.max(r.stamped > 0 ? 12 : 0, (r.stamped / r.total) * barW) : 0;
+        ctx.fillRect(rx, ry + 16, fillW, 12);
       });
 
       ctx.fillStyle = pal.ink;
@@ -314,7 +297,7 @@ export function ConquestDashboard({
 
       if (stats.recentStamped.length === 0) {
         ctx.fillStyle = pal.soft;
-        ctx.font = "500 23px sans-serif";
+        ctx.font = "500 22px sans-serif";
         ctx.fillText(t.shareCardRecentEmpty, 92, 1085);
       } else {
         stats.recentStamped.slice(0, 6).forEach(({ castle, record }, idx) => {
@@ -355,13 +338,13 @@ export function ConquestDashboard({
       ctx.fillText(t.shareCardFooter(stats.conqueredPrefs, stats.totalPhotos), 92, 1292);
       ctx.textAlign = "right";
       ctx.fillStyle = pal.soft;
-      ctx.font = "600 19px monospace";
-      ctx.fillText("名城手帖 MEIJŌ TECHŌ", W - 92, 1292);
+      ctx.font = "600 19px serif";
+      ctx.fillText(t.brandName, W - 92, 1292);
 
       const url = canvas.toDataURL("image/png");
       const a = document.createElement("a");
       a.href = url;
-      a.download = `meijo-techo-conquest-${stats.countAll}of200.png`;
+      a.download = `meijo-techo-${stats.countAll}of200.png`;
       a.click();
     } finally {
       setExporting(false);
@@ -371,74 +354,51 @@ export function ConquestDashboard({
   return (
     <div className="washi-paper h-full w-full overflow-y-auto pt-16 pb-24 lg:pt-20 lg:pb-12 washi-scroll">
       <div className="mx-auto max-w-6xl space-y-8 px-4 sm:px-6 lg:px-8">
-        {/* Minimal Masthead (Zero AI eyebrow / self-explanation fluff) */}
+        {/* Clean Editorial Header */}
         <header className="border-washi flex flex-col justify-between gap-4 border-b pb-5 md:flex-row md:items-end">
-          <div>
-            <h1 className="text-ink font-editorial text-2xl font-bold sm:text-3xl">
-              {t.conquestTitle}
-            </h1>
-          </div>
+          <h1 className="text-ink font-editorial text-2xl font-bold sm:text-3xl">
+            {t.conquestTitle}
+          </h1>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            {stats.countAll < 3 && (
-              <button
-                type="button"
-                onClick={onLoadDemoRecords}
-                className="border-washi-strong bg-washi-card text-ink-muted inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2.5 text-xs font-medium transition hover:border-[var(--shuniku)] hover:text-shuniku"
-              >
-                <Sparkles className="h-3.5 w-3.5" />
-                {t.loadDemoBtn}
-              </button>
-            )}
-            <button
-              type="button"
-              disabled={exporting}
-              onClick={handleDownloadShareCard}
-              className="bg-shuniku inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold tracking-wider text-[#FBF9F3] shadow-xs transition hover:bg-[var(--shuniku-dark)]"
-            >
-              <Download className="h-4 w-4" />
-              {exporting ? t.exportingCardBtn : t.exportCardBtn}
-            </button>
-          </div>
+          <button
+            type="button"
+            disabled={exporting}
+            onClick={handleDownloadShareCard}
+            className="bg-shuniku inline-flex items-center gap-2 self-start rounded-xl px-4 py-2.5 text-xs font-semibold tracking-wider text-[#FBF9F3] shadow-xs transition hover:bg-[var(--shuniku-dark)] md:self-auto"
+          >
+            <Download className="h-4 w-4" />
+            {exporting ? t.exportingCardBtn : t.exportCardBtn}
+          </button>
         </header>
 
-        {/* Primary Rank & KPI Overview */}
+        {/* Primary Progress & Metrics */}
         <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
           <div className="washi-surface border-washi flex flex-col justify-between rounded-2xl border p-6 lg:col-span-5">
-            <div className="flex items-start justify-between gap-3">
+            <div className="flex items-end justify-between gap-3">
               <div>
-                <span className="bg-shuniku-tint text-shuniku inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold">
-                  <Award className="h-3.5 w-3.5" />
-                  {t.currentRankLabel}
-                </span>
-                <h2 className="text-ink mt-3 font-editorial text-2xl font-bold sm:text-3xl">
-                  {stats.rank.title}
-                </h2>
-                <p className="text-ink-muted mt-1 text-xs">
-                  {stats.rank.subtitle}
+                <p className="text-ink-muted text-xs font-medium">
+                  {t.totalProgressLabel}
                 </p>
-              </div>
-              <div className="shrink-0 text-right">
-                <p className="text-shuniku font-tabular text-4xl font-bold">
+                <p className="text-shuniku mt-2 font-tabular text-5xl font-bold leading-none">
                   {stats.countAll}
-                  <span className="text-ink-soft text-base font-normal">/200</span>
-                </p>
-                <p className="text-ink-muted mt-0.5 font-tabular text-xs">
-                  {t.conquestRate(((stats.countAll / 200) * 100).toFixed(1))}
+                  <span className="text-ink-soft ml-1 text-lg font-normal">/ 200</span>
                 </p>
               </div>
+              <p className="text-ink font-tabular text-2xl font-semibold">
+                {t.conquestRate(((stats.countAll / 200) * 100).toFixed(1))}
+              </p>
             </div>
 
             <div className="mt-6">
-              <div className="bg-washi-tint h-2.5 w-full overflow-hidden rounded-full">
+              <div className="bg-washi-tint h-2 w-full overflow-hidden rounded-full">
                 <div
-                  className="bg-shuniku h-full rounded-full transition-all duration-700"
+                  className="bg-shuniku h-full rounded-full transition-all duration-500"
                   style={{
-                    width: `${Math.max(stats.countAll > 0 ? 2 : 0, (stats.countAll / 200) * 100)}%`,
+                    width: `${Math.max(stats.countAll > 0 ? 1.5 : 0, (stats.countAll / 200) * 100)}%`,
                   }}
                 />
               </div>
-              <div className="text-ink-muted mt-3 flex items-center justify-between text-[11px]">
+              <div className="text-ink-muted mt-3 flex items-center justify-between text-[11.5px]">
                 <span>{t.prefecturesVisited(stats.conqueredPrefs)}</span>
                 <span className="font-tabular font-semibold text-[var(--tokiwa)]">
                   {t.prefecturesFull(stats.fullyConqueredPrefs)}
@@ -446,7 +406,7 @@ export function ConquestDashboard({
               </div>
             </div>
 
-            <div className="border-washi mt-5 border-t pt-4">
+            <div className="border-washi mt-6 border-t pt-4">
               <label className="text-ink-muted block text-[11px] font-medium">
                 {t.cardSignatureLabel}
               </label>

@@ -80,6 +80,60 @@ export async function deleteUserCheckIn(
   await db.delete(STORE_CHECKINS, `${namespace}:${castleId}`);
 }
 
+export async function syncLocalCheckInsSnapshot(
+  records: CheckInRecord[],
+  namespace: string
+): Promise<void> {
+  const db = await getDb();
+  if (!db) return;
+  const tx = db.transaction(STORE_CHECKINS, "readwrite");
+  const index = tx.store.index("by_namespace");
+  const existingKeys = await index.getAllKeys(namespace);
+  const incomingIds = new Set(records.map((r) => `${namespace}:${r.castleId}`));
+
+  for (const key of existingKeys) {
+    if (!incomingIds.has(String(key))) {
+      await tx.store.delete(key);
+    }
+  }
+  for (const rec of records) {
+    const stored: StoredCheckIn = {
+      ...rec,
+      namespace,
+      key: `${namespace}:${rec.castleId}`,
+    };
+    await tx.store.put(stored);
+  }
+  await tx.done;
+}
+
+export async function syncLocalWishlistSnapshot(
+  items: WishlistItem[],
+  namespace: string
+): Promise<void> {
+  const db = await getDb();
+  if (!db) return;
+  const tx = db.transaction(STORE_WISHLIST, "readwrite");
+  const index = tx.store.index("by_namespace");
+  const existingKeys = await index.getAllKeys(namespace);
+  const incomingIds = new Set(items.map((w) => `${namespace}:${w.castleId}`));
+
+  for (const key of existingKeys) {
+    if (!incomingIds.has(String(key))) {
+      await tx.store.delete(key);
+    }
+  }
+  for (const item of items) {
+    const stored: StoredWishlist = {
+      ...item,
+      namespace,
+      key: `${namespace}:${item.castleId}`,
+    };
+    await tx.store.put(stored);
+  }
+  await tx.done;
+}
+
 export async function loadUserWishlist(
   namespace = "guest"
 ): Promise<Record<number, WishlistItem>> {

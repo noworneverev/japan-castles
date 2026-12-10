@@ -388,12 +388,12 @@ export function CastleDetailCard({
                     {copiedSpot ? (
                       <>
                         <Check className="h-3 w-3 text-[var(--tokiwa)]" />
-                        <span>{locale === "en" ? "Copied" : "已複製"}</span>
+                        <span>{t.copiedBtn}</span>
                       </>
                     ) : (
                       <>
                         <Copy className="h-3 w-3" />
-                        <span>{locale === "en" ? "Copy JP" : "複製日文"}</span>
+                        <span>{t.copyJpBtn}</span>
                       </>
                     )}
                   </button>
@@ -458,13 +458,7 @@ export function CastleDetailCard({
                     className="border-washi-strong text-ink hover:bg-[var(--washi-tint)] inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition"
                   >
                     <ExternalLink className="h-3.5 w-3.5" />
-                    {locale === "en"
-                      ? "Google Maps"
-                      : locale === "ja"
-                        ? "地図を開く"
-                        : locale === "ko"
-                          ? "지도 보기"
-                          : "Google 地圖"}
+                    {t.googleMapsBtn}
                   </a>
                 </div>
 

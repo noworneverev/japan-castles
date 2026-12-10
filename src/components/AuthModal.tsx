@@ -8,7 +8,7 @@ import {
   LogOut,
   CheckCircle2,
   ShieldCheck,
-  Sparkles,
+  AlertCircle,
   Sun,
   Moon,
   Globe,
@@ -22,6 +22,7 @@ interface AuthModalProps {
   user: AuthUser | null;
   firebaseReady: boolean;
   syncingCloud: boolean;
+  syncError: string | null;
   stampedCount: number;
   photoCount: number;
   locale: Locale;
@@ -32,7 +33,6 @@ interface AuthModalProps {
   onLogout: () => Promise<void>;
   onExportBackup: () => Promise<void>;
   onImportBackup: (file: File) => Promise<void>;
-  onLoadDemoRecords: () => Promise<void>;
 }
 
 function GoogleGIcon() {
@@ -64,6 +64,7 @@ export function AuthModal({
   user,
   firebaseReady,
   syncingCloud,
+  syncError,
   stampedCount,
   photoCount,
   locale,
@@ -74,7 +75,6 @@ export function AuthModal({
   onLogout,
   onExportBackup,
   onImportBackup,
-  onLoadDemoRecords,
 }: AuthModalProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [busy, setBusy] = useState(false);
@@ -99,13 +99,13 @@ export function AuthModal({
         setStatusMsg(
           locale === "en"
             ? "Google sign-in is not yet enabled in the project settings."
-            : "尚未於專案後台開啟 Google 登入開關，啟用後即可直接登入。"
+            : "尚未於後台開啟 Google 登入開關，啟用後即可登入。"
         );
       } else if (code === "auth/unauthorized-domain") {
         setStatusMsg(
           locale === "en"
             ? "This domain is not yet authorized for Google sign-in."
-            : "目前網域尚未加入授權清單，請於後台授權此網域後重試。"
+            : "目前網域尚未加入授權清單，請先於後台授權此網域。"
         );
       } else {
         setStatusMsg(t.cloudReadyNotice);
@@ -129,13 +129,6 @@ export function AuthModal({
       setBusy(false);
       e.target.value = "";
     }
-  };
-
-  const handleDemo = async () => {
-    setBusy(true);
-    await onLoadDemoRecords();
-    setStatusMsg(t.demoLoadedMsg);
-    setBusy(false);
   };
 
   return (
@@ -163,7 +156,6 @@ export function AuthModal({
         </div>
 
         <div className="max-h-[80dvh] space-y-5 overflow-y-auto px-6 py-5 washi-scroll">
-          {/* Signed-in Google Profile OR Consumer-Friendly Google Sign-In CTA */}
           {user ? (
             <div className="border-washi bg-washi-base rounded-xl border p-4">
               <div className="flex items-center gap-3.5">
@@ -187,10 +179,19 @@ export function AuthModal({
                     <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[var(--tokiwa)]" />
                   </div>
                   <p className="text-ink-muted truncate text-xs">{user.email}</p>
-                  <p className="mt-1 inline-flex items-center gap-1 text-[10.5px] text-[var(--tokiwa)]">
-                    <ShieldCheck className="h-3 w-3" />
-                    {syncingCloud ? t.syncingCloudLabel : t.accountSignedInBadge}
-                  </p>
+                  {syncError ? (
+                    <p className="mt-1 inline-flex items-center gap-1 text-[10.5px] text-[var(--kuchiba)]">
+                      <AlertCircle className="h-3 w-3 shrink-0" />
+                      <span>{t.accountSyncErrorBadge}</span>
+                    </p>
+                  ) : (
+                    <p className="mt-1 inline-flex items-center gap-1 text-[10.5px] text-[var(--tokiwa)]">
+                      <ShieldCheck className="h-3 w-3 shrink-0" />
+                      <span>
+                        {syncingCloud ? t.syncingCloudLabel : t.accountSignedInBadge}
+                      </span>
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -279,7 +280,7 @@ export function AuthModal({
             </div>
           </div>
 
-          {/* Portable Backup & Demo Loader */}
+          {/* Portable Backup */}
           <div className="border-washi space-y-2.5 border-t pt-4">
             <p className="text-ink-muted text-[11px] font-semibold tracking-wider">
               {t.backupSectionTitle}
@@ -316,18 +317,6 @@ export function AuthModal({
                 onChange={handleImportChange}
               />
             </div>
-
-            {stampedCount < 3 && (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={handleDemo}
-                className="border-washi-strong bg-washi-base/70 text-ink-muted flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed px-3 py-2.5 text-xs font-medium transition hover:border-[var(--shuniku)] hover:text-shuniku"
-              >
-                <Sparkles className="h-3.5 w-3.5" />
-                {t.demoBtnFull}
-              </button>
-            )}
 
             {statusMsg && (
               <p className="rounded-lg bg-[var(--tokiwa-tint)] px-3 py-2 text-xs text-[var(--tokiwa)]">

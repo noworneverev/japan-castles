@@ -1,5 +1,7 @@
-const APP_CACHE = "meijo-techo-shell-v1";
+const BUILD_VERSION = "__BUILD_VERSION__";
+const APP_CACHE = `meijo-techo-shell-${BUILD_VERSION}`;
 const MEDIA_CACHE = "meijo-techo-media-v1";
+const MAX_APP_ASSETS = 80;
 const MAX_MEDIA_ITEMS = 180;
 
 const PRECACHE_PATHS = [
@@ -68,11 +70,11 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Navigation requests: Network-first with offline fallback to cached app shell
+  // Navigation requests: Network-first bypassing HTTP cache so new releases apply immediately
   if (request.mode === "navigate") {
     const rootUrl = getScopeRootUrl();
     event.respondWith(
-      fetch(request)
+      fetch(new Request(request, { cache: "no-store" }))
         .then((res) => {
           if (res.ok) {
             const copy = res.clone();
@@ -103,7 +105,10 @@ self.addEventListener("fetch", (event) => {
           return fetch(request).then((res) => {
             if (res.ok && res.type === "basic") {
               const copy = res.clone();
-              caches.open(APP_CACHE).then((c) => c.put(request, copy));
+              caches.open(APP_CACHE).then((c) => {
+                c.put(request, copy);
+                trimCache(APP_CACHE, MAX_APP_ASSETS);
+              });
             }
             return res;
           });

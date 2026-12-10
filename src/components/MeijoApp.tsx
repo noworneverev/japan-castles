@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import {
   Map as MapIcon,
   BookOpen,
-  Award,
+  BarChart3,
   Search,
   X,
   LocateFixed,
@@ -43,6 +43,8 @@ import {
   loadUserWishlist,
   mergeGuestIntoNamespace,
   saveUserCheckIn,
+  syncLocalCheckInsSnapshot,
+  syncLocalWishlistSnapshot,
   toggleUserWishlist,
   type JournalBackupPayload,
 } from "@/lib/storage/castleStore";
@@ -57,6 +59,8 @@ import {
   pullCheckInsFromFirestore,
   pullWishlistFromFirestore,
   pushCheckInToFirestore,
+  subscribeCheckInsFromFirestore,
+  subscribeWishlistFromFirestore,
   syncWishlistItemToFirestore,
 } from "@/lib/firebase/firestoreSync";
 import { evaluateStampStatus, getJstParts } from "@/lib/jstHours";
@@ -71,7 +75,6 @@ import {
 import type { MapThemeMode } from "./CastleMap";
 import { CastleDetailCard } from "./CastleDetailCard";
 import { CastleImage } from "./CastleImage";
-import { CastleSeal } from "./CastleSeal";
 import { CheckInModal } from "./CheckInModal";
 import { StampBookView } from "./StampBookView";
 import { ConquestDashboard } from "./ConquestDashboard";
@@ -83,14 +86,9 @@ const CastleMap = dynamic(
     ssr: false,
     loading: () => (
       <div className="washi-paper flex h-full w-full items-center justify-center">
-        <div className="text-center">
-          <p className="text-ink font-editorial text-lg font-bold tracking-widest">
-            名城手帖
-          </p>
-          <p className="text-ink-soft mt-1 font-tabular text-xs">
-            Loading Japan 200 Castles Atlas…
-          </p>
-        </div>
+        <p className="text-ink-muted font-editorial text-base tracking-[0.25em]">
+          名城手帖
+        </p>
       </div>
     ),
   }
@@ -151,6 +149,7 @@ export function MeijoApp() {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [firebaseReady, setFirebaseReady] = useState(false);
   const [syncingCloud, setSyncingCloud] = useState(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
 
   const [checkIns, setCheckIns] = useState<Record<number, CheckInRecord>>({});
@@ -242,10 +241,14 @@ export function MeijoApp() {
 
   const storageNamespace = user?.id || "guest";
 
-  // Load local records & bidirectionally sync with Cloud Firestore when signed in
+  // Load local records & enable real-time bidirectional Cloud Firestore sync when signed in
   useEffect(() => {
     let active = true;
+    let unsubCheckIns: (() => void) | null = null;
+    let unsubWishlist: (() => void) | null = null;
+
     (async () => {
+      setSyncError(null);
       if (storageNamespace !== "guest") {
         await mergeGuestIntoNamespace(storageNamespace);
       }
@@ -260,49 +263,102 @@ export function MeijoApp() {
       if (storageNamespace !== "guest" && isFirebaseConfigured()) {
         setSyncingCloud(true);
         try {
-          const [remoteCheckIns, remoteWishlist] = await Promise.all([
+          const [remoteCheckInsRes, remoteWishlistRes] = await Promise.all([
             pullCheckInsFromFirestore(storageNamespace),
             pullWishlistFromFirestore(storageNamespace),
           ]);
           if (!active) return;
 
-          if (remoteCheckIns) {
+          if (remoteCheckInsRes.errorCode || remoteWishlistRes.errorCode) {
+            setSyncError(
+              remoteCheckInsRes.errorCode || remoteWishlistRes.errorCode || "sync-error"
+            );
+            return;
+          }
+
+          if (remoteCheckInsRes.data) {
             const merged = { ...localCheckIns };
-            const remoteById = new Map(remoteCheckIns.map((r) => [r.castleId, r]));
-            // Pull newer remote entries locally
-            for (const rec of remoteCheckIns) {
+            const remoteById = new Map(
+              remoteCheckInsRes.data.map((r) => [r.castleId, r])
+            );
+            for (const rec of remoteCheckInsRes.data) {
               if (!merged[rec.castleId] || rec.updatedAt > merged[rec.castleId].updatedAt) {
                 merged[rec.castleId] = rec;
-                await saveUserCheckIn(rec, storageNamespace);
               }
             }
-            // Push any local-only guest entries up to Firestore
             for (const rec of Object.values(localCheckIns)) {
               const r = remoteById.get(rec.castleId);
               if (!r || rec.updatedAt > r.updatedAt) {
                 await pushCheckInToFirestore(storageNamespace, rec);
               }
             }
-            setCheckIns(merged);
+            await syncLocalCheckInsSnapshot(Object.values(merged), storageNamespace);
+            if (active) setCheckIns(merged);
           }
 
-          if (remoteWishlist) {
+          if (remoteWishlistRes.data) {
             const mergedW = { ...localWishlist };
-            for (const w of remoteWishlist) {
+            const remoteWIds = new Set(remoteWishlistRes.data.map((w) => w.castleId));
+            for (const w of remoteWishlistRes.data) {
               if (!mergedW[w.castleId]) {
                 mergedW[w.castleId] = w;
-                await toggleUserWishlist(w.castleId, false, storageNamespace);
               }
             }
-            setWishlist(mergedW);
+            for (const w of Object.values(localWishlist)) {
+              if (!remoteWIds.has(w.castleId)) {
+                await syncWishlistItemToFirestore(storageNamespace, w.castleId, false, w);
+              }
+            }
+            await syncLocalWishlistSnapshot(Object.values(mergedW), storageNamespace);
+            if (active) setWishlist(mergedW);
           }
+
+          if (!active) return;
+
+          // Real-time cross-device listeners (adds, edits & deletions sync automatically)
+          unsubCheckIns = subscribeCheckInsFromFirestore(
+            storageNamespace,
+            (records) => {
+              if (!active) return;
+              const nextMap: Record<number, CheckInRecord> = {};
+              for (const rec of records) {
+                nextMap[rec.castleId] = rec;
+              }
+              setCheckIns(nextMap);
+              setSyncError(null);
+              syncLocalCheckInsSnapshot(records, storageNamespace).catch(() => {});
+            },
+            (errCode) => {
+              if (active) setSyncError(errCode);
+            }
+          );
+
+          unsubWishlist = subscribeWishlistFromFirestore(
+            storageNamespace,
+            (items) => {
+              if (!active) return;
+              const nextMap: Record<number, WishlistItem> = {};
+              for (const w of items) {
+                nextMap[w.castleId] = w;
+              }
+              setWishlist(nextMap);
+              setSyncError(null);
+              syncLocalWishlistSnapshot(items, storageNamespace).catch(() => {});
+            },
+            (errCode) => {
+              if (active) setSyncError(errCode);
+            }
+          );
         } finally {
           if (active) setSyncingCloud(false);
         }
       }
     })();
+
     return () => {
       active = false;
+      unsubCheckIns?.();
+      unsubWishlist?.();
     };
   }, [storageNamespace]);
 
@@ -389,7 +445,10 @@ export function MeijoApp() {
       await saveUserCheckIn(record, storageNamespace);
       setCheckIns((prev) => ({ ...prev, [record.castleId]: record }));
       if (storageNamespace !== "guest" && isFirebaseConfigured()) {
-        pushCheckInToFirestore(storageNamespace, record);
+        pushCheckInToFirestore(storageNamespace, record).then((res) => {
+          if (!res.ok && res.errorCode) setSyncError(res.errorCode);
+          else if (res.ok) setSyncError(null);
+        });
       }
       const c = CASTLE_BY_ID.get(record.castleId);
       if (c) showToast(t.toastSaved(c.code, getCastleName(c, locale)));
@@ -406,7 +465,10 @@ export function MeijoApp() {
         return next;
       });
       if (storageNamespace !== "guest" && isFirebaseConfigured()) {
-        deleteCheckInFromFirestore(storageNamespace, castleId);
+        deleteCheckInFromFirestore(storageNamespace, castleId).then((res) => {
+          if (!res.ok && res.errorCode) setSyncError(res.errorCode);
+          else if (res.ok) setSyncError(null);
+        });
       }
       showToast(t.toastRevoked);
     },
@@ -431,7 +493,12 @@ export function MeijoApp() {
         return next;
       });
       if (storageNamespace !== "guest" && isFirebaseConfigured()) {
-        syncWishlistItemToFirestore(storageNamespace, castleId, exists, newItem);
+        syncWishlistItemToFirestore(storageNamespace, castleId, exists, newItem).then(
+          (res) => {
+            if (!res.ok && res.errorCode) setSyncError(res.errorCode);
+            else if (res.ok) setSyncError(null);
+          }
+        );
       }
       showToast(exists ? t.toastWishRemoved : t.toastWishAdded);
     },
@@ -509,83 +576,19 @@ export function MeijoApp() {
     ]);
     setCheckIns(nextC);
     setWishlist(nextW);
-    showToast(t.backupImportedMsg);
-  };
 
-  const handleLoadDemoRecords = async () => {
-    const demoSeeds: CheckInRecord[] = [
-      {
-        castleId: 59,
-        stampedAt: "2026-04-06",
-        updatedAt: new Date().toISOString(),
-        stampSpotName: "姫路城管理事務所",
-        rating: 5,
-        weather: "sakura",
-        note: "清晨入城，白鷺城天守映襯滿開吉野櫻，大天守六層俯瞰播磨平原令人屏息。",
-        photos: [],
-        verifiedByGps: true,
-      },
-      {
-        castleId: 29,
-        stampedAt: "2026-05-12",
-        updatedAt: new Date().toISOString(),
-        stampSpotName: "松本城管理事務所",
-        rating: 5,
-        weather: "sunny",
-        note: "烏城黑漆外觀與遠方殘雪北阿爾卑斯形成絕佳對比，木造陡峭階梯充滿歷史實感。",
-        photos: [],
-        verifiedByGps: true,
-      },
-      {
-        castleId: 56,
-        stampedAt: "2026-10-28",
-        updatedAt: new Date().toISOString(),
-        stampSpotName: "情報館 天空の城",
-        rating: 5,
-        weather: "cloudy",
-        note: "破曉前從立雲峽遠望雲海中的竹田城跡，下山後在 JR 竹田站旁情報館順利蓋下朱印！",
-        photos: [],
-        verifiedByGps: true,
-      },
-      {
-        castleId: 2,
-        stampedAt: "2026-02-14",
-        updatedAt: new Date().toISOString(),
-        stampSpotName: "箱館奉行所付属建物 板庫入口",
-        rating: 4,
-        weather: "snow",
-        note: "登五稜郭塔俯瞰純白雪覆五芒星稜堡，冬日箱館奉行所靜謐雅緻。",
-        photos: [],
-      },
-      {
-        castleId: 142,
-        stampedAt: "2026-11-04",
-        updatedAt: new Date().toISOString(),
-        stampSpotName: "中津川市苗木遠山史料館",
-        rating: 5,
-        weather: "autumn",
-        note: "巨岩上的木構展望台望盡木曾川峽谷與楓紅，記得先在山腳遠山史料館領印。",
-        photos: [],
-        verifiedByGps: true,
-      },
-      {
-        castleId: 92,
-        stampedAt: "2026-03-22",
-        updatedAt: new Date().toISOString(),
-        stampSpotName: "熊本城二の丸広場",
-        rating: 5,
-        weather: "sunny",
-        note: "沿空中特別見學通路仰望震後重建中的武者返石垣與大小天守，震撼人心。",
-        photos: [],
-      },
-    ];
-
-    for (const rec of demoSeeds) {
-      await saveUserCheckIn(rec, storageNamespace);
+    // Sync restored backup records to Cloud Firestore when signed in
+    if (storageNamespace !== "guest" && isFirebaseConfigured()) {
+      await Promise.all([
+        ...Object.values(nextC).map((rec) =>
+          pushCheckInToFirestore(storageNamespace, rec)
+        ),
+        ...Object.values(nextW).map((w) =>
+          syncWishlistItemToFirestore(storageNamespace, w.castleId, false, w)
+        ),
+      ]);
     }
-    const next = await loadUserCheckIns(storageNamespace);
-    setCheckIns(next);
-    showToast(t.demoLoadedMsg);
+    showToast(t.backupImportedMsg);
   };
 
   const hasActiveFilters =
@@ -936,7 +939,6 @@ export function MeijoApp() {
             user={user}
             onJumpToRegionOnMap={handleJumpToRegion}
             onSelectCastleOnMap={handleSelectCastle}
-            onLoadDemoRecords={handleLoadDemoRecords}
           />
         </div>
       )}
@@ -995,7 +997,7 @@ export function MeijoApp() {
             [
               { id: "map", label: t.navMap, icon: MapIcon },
               { id: "stampbook", label: t.navStampBook, icon: BookOpen },
-              { id: "conquest", label: t.navConquest, icon: Award },
+              { id: "conquest", label: t.navConquest, icon: BarChart3 },
             ] as const
           ).map((tab) => {
             const Icon = tab.icon;
@@ -1395,14 +1397,28 @@ export function MeijoApp() {
               {
                 label: t.filterExisting12,
                 active: curatedTag === "現存12天守",
-                onClick: () =>
-                  setCuratedTag(curatedTag === "現存12天守" ? "all" : "現存12天守"),
+                onClick: () => {
+                  const next = curatedTag === "現存12天守" ? "all" : "現存12天守";
+                  setCuratedTag(next);
+                  setSelectedCastle(null);
+                  setFocusRequest({
+                    type: next === "all" ? "japan" : "fit-filtered",
+                    nonce: Date.now(),
+                  });
+                },
               },
               {
                 label: t.filterOffsite,
                 active: curatedTag === "offsite",
-                onClick: () =>
-                  setCuratedTag(curatedTag === "offsite" ? "all" : "offsite"),
+                onClick: () => {
+                  const next = curatedTag === "offsite" ? "all" : "offsite";
+                  setCuratedTag(next);
+                  setSelectedCastle(null);
+                  setFocusRequest({
+                    type: next === "all" ? "japan" : "fit-filtered",
+                    nonce: Date.now(),
+                  });
+                },
               },
               {
                 label: t.filterStamped,
@@ -1560,7 +1576,7 @@ export function MeijoApp() {
           [
             { id: "map", label: t.navMap, icon: MapIcon },
             { id: "stampbook", label: t.navStampBook, icon: BookOpen },
-            { id: "conquest", label: t.navConquest, icon: Award },
+            { id: "conquest", label: t.navConquest, icon: BarChart3 },
           ] as const
         ).map((item) => {
           const Icon = item.icon;
@@ -1607,6 +1623,7 @@ export function MeijoApp() {
         user={user}
         firebaseReady={firebaseReady}
         syncingCloud={syncingCloud}
+        syncError={syncError}
         stampedCount={stampedCount}
         photoCount={totalPhotos}
         locale={locale}
@@ -1617,19 +1634,13 @@ export function MeijoApp() {
         onLogout={handleLogout}
         onExportBackup={handleExportBackup}
         onImportBackup={handleImportBackup}
-        onLoadDemoRecords={handleLoadDemoRecords}
       />
 
-      {/* Editorial Toast Banner */}
+      {/* Minimal Toast Banner */}
       {toast && (
         <div className="pointer-events-none fixed bottom-20 left-1/2 z-[60] -translate-x-1/2 lg:bottom-8">
           <div className="flex items-center gap-2 rounded-full border border-[#3B362F] bg-[#1A1916]/95 px-4 py-2 text-xs font-medium text-[#FBF9F3] shadow-lg backdrop-blur-sm dark:border-[#554E42] dark:bg-[#282520]/95">
-            <CastleSeal
-              castle={CASTLES[58]}
-              stamped
-              size={18}
-              className="shrink-0"
-            />
+            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--shuniku)]" />
             <span>{toast}</span>
           </div>
         </div>

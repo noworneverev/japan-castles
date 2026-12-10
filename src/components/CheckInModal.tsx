@@ -186,7 +186,7 @@ export function CheckInModal({
     await onSave(record);
     setTimeout(() => {
       onClose();
-    }, 980);
+    }, 650);
   };
 
   return (
@@ -261,21 +261,7 @@ export function CheckInModal({
                 onClick={() => stampScanRef.current?.click()}
                 className="border-washi-strong bg-washi-card text-ink-muted hover:border-[var(--shuniku)] hover:text-shuniku rounded-md border px-2 py-0.5 text-[10px] font-medium transition"
               >
-                {stampPhotoUrl
-                  ? locale === "en"
-                    ? "Change Stamp"
-                    : locale === "ja"
-                      ? "印影を変更"
-                      : locale === "ko"
-                        ? "스탬프 변경"
-                        : "更換實體印"
-                  : locale === "en"
-                    ? "Scan Real Stamp"
-                    : locale === "ja"
-                      ? "実物スタンプ撮影"
-                      : locale === "ko"
-                        ? "실물 스탬프 촬영"
-                        : "翻拍實體印章"}
+                {stampPhotoUrl ? t.changeStampBtn : t.scanStampBtn}
               </button>
               {stampPhotoUrl && (
                 <button
@@ -283,7 +269,7 @@ export function CheckInModal({
                   onClick={() => setStampPhotoUrl(undefined)}
                   className="text-ink-soft text-[9.5px] hover:text-shuniku"
                 >
-                  {locale === "en" ? "Use digital seal" : locale === "ja" ? "デジタル印に戻す" : "改回數位印"}
+                  {t.resetDigitalSealBtn}
                 </button>
               )}
               <input
