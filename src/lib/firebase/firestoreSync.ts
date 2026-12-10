@@ -17,6 +17,11 @@ import type {
   WishlistItem,
 } from "@/types/castle";
 import { getFirebaseDb } from "./client";
+import {
+  sanitizeCheckInRecord,
+  sanitizeShortText,
+  sanitizeWishlistItem,
+} from "@/lib/security";
 
 function extractUid(userId: string): string {
   return userId.startsWith("fb_") ? userId.slice(3) : userId;
@@ -86,21 +91,23 @@ export async function pushCheckInToFirestore(
       castleId: record.castleId,
       stampedAt: record.stampedAt,
       updatedAt: record.updatedAt,
-      stampSpotName: record.stampSpotName,
+      stampSpotName: record.stampSpotName
+        ? sanitizeShortText(record.stampSpotName, 120)
+        : deleteField(),
       rating: record.rating,
-      note: record.note,
+      note: sanitizeShortText(record.note || "", 2000),
       photos: syncedPhotos,
       gojoin: syncedGojoin.length > 0 ? syncedGojoin : deleteField(),
       fieldTags:
         record.fieldTags && record.fieldTags.length > 0
-          ? record.fieldTags
+          ? record.fieldTags.slice(0, 6)
           : deleteField(),
       verifiedByGps: Boolean(record.verifiedByGps),
       stampPhotoUrl: syncedStampPhoto ?? deleteField(),
       weather: record.weather ?? deleteField(),
       userDistanceM:
         typeof record.userDistanceM === "number"
-          ? record.userDistanceM
+          ? Math.min(20_000_000, Math.max(0, Math.round(record.userDistanceM)))
           : deleteField(),
     };
 
@@ -137,7 +144,10 @@ export async function pullCheckInsFromFirestore(
   try {
     const uid = extractUid(userId);
     const snap = await getDocs(collection(db, "users", uid, "checkins"));
-    return { data: snap.docs.map((d) => d.data() as CheckInRecord) };
+    const data = snap.docs
+      .map((d) => sanitizeCheckInRecord(d.data()))
+      .filter((r): r is CheckInRecord => Boolean(r));
+    return { data };
   } catch (err: unknown) {
     const errorCode = (err as { code?: string })?.code || "unknown";
     return { data: null, errorCode };
@@ -157,7 +167,10 @@ export function subscribeCheckInsFromFirestore(
     (snap) => {
       // Wait until server-confirmed or non-empty local snapshot to avoid wiping on offline init
       if (snap.metadata.fromCache && snap.empty) return;
-      onUpdate(snap.docs.map((d) => d.data() as CheckInRecord));
+      const sanitized = snap.docs
+        .map((d) => sanitizeCheckInRecord(d.data()))
+        .filter((r): r is CheckInRecord => Boolean(r));
+      onUpdate(sanitized);
     },
     (err) => {
       onError?.(err.code || "unknown");
@@ -179,10 +192,15 @@ export async function syncWishlistItemToFirestore(
     if (remove) {
       await deleteDoc(ref);
     } else {
-      await setDoc(
-        ref,
-        item || { castleId, addedAt: new Date().toISOString().slice(0, 10) }
-      );
+      const cleanNote = item?.plannedNote
+        ? sanitizeShortText(item.plannedNote, 200)
+        : undefined;
+      const wishlistPayload: Record<string, unknown> = {
+        castleId,
+        addedAt: item?.addedAt || new Date().toISOString().slice(0, 10),
+        ...(cleanNote ? { plannedNote: cleanNote } : {}),
+      };
+      await setDoc(ref, wishlistPayload);
     }
     return { ok: true };
   } catch (err: unknown) {
@@ -199,7 +217,10 @@ export async function pullWishlistFromFirestore(
   try {
     const uid = extractUid(userId);
     const snap = await getDocs(collection(db, "users", uid, "wishlist"));
-    return { data: snap.docs.map((d) => d.data() as WishlistItem) };
+    const data = snap.docs
+      .map((d) => sanitizeWishlistItem(d.data()))
+      .filter((w): w is WishlistItem => Boolean(w));
+    return { data };
   } catch (err: unknown) {
     const errorCode = (err as { code?: string })?.code || "unknown";
     return { data: null, errorCode };
@@ -218,7 +239,10 @@ export function subscribeWishlistFromFirestore(
     collection(db, "users", uid, "wishlist"),
     (snap) => {
       if (snap.metadata.fromCache && snap.empty) return;
-      onUpdate(snap.docs.map((d) => d.data() as WishlistItem));
+      const sanitized = snap.docs
+        .map((d) => sanitizeWishlistItem(d.data()))
+        .filter((w): w is WishlistItem => Boolean(w));
+      onUpdate(sanitized);
     },
     (err) => {
       onError?.(err.code || "unknown");

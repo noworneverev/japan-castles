@@ -12,6 +12,26 @@ const PRECACHE_PATHS = [
   "./icons/icon-512.png",
 ];
 
+const BYPASS_HOSTS = [
+  "firebaseapp.com",
+  "firebaseio.com",
+  "googleapis.com",
+  "gstatic.com",
+  "accounts.google.com",
+  "google-analytics.com",
+];
+
+const MEDIA_HOSTS = [
+  "cyberjapandata.gsi.go.jp",
+  "openfreemap.org",
+  "wikimedia.org",
+];
+
+function isAllowedHost(hostname, domains) {
+  const host = String(hostname || "").toLowerCase();
+  return domains.some((domain) => host === domain || host.endsWith(`.${domain}`));
+}
+
 function getScopeRootUrl() {
   return new URL("./", self.registration.scope).href;
 }
@@ -56,28 +76,32 @@ self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET") return;
 
-  const url = new URL(request.url);
+  let url;
+  try {
+    url = new URL(request.url);
+  } catch {
+    return;
+  }
+
+  // Only handle HTTP(S) requests; ignore chrome-extension://, data:, blob:, etc.
+  if (url.protocol !== "https:" && url.protocol !== "http:") return;
 
   // Never intercept the service worker script itself or Firebase/Google Auth/Firestore APIs
   if (
     url.pathname.endsWith("/sw.js") ||
-    url.hostname.includes("firebaseapp.com") ||
-    url.hostname.includes("googleapis.com") ||
-    url.hostname.includes("gstatic.com") ||
-    url.hostname.includes("accounts.google.com") ||
-    url.hostname.includes("google-analytics.com")
+    isAllowedHost(url.hostname, BYPASS_HOSTS)
   ) {
     return;
   }
 
-  // Navigation requests: Network-first bypassing HTTP cache so new releases apply immediately
-  if (request.mode === "navigate") {
+  // Navigation requests (same-origin only): Network-first bypassing HTTP cache
+  if (request.mode === "navigate" && url.origin === self.location.origin) {
     const rootUrl = getScopeRootUrl();
     const isRootNav = url.pathname === new URL(rootUrl).pathname;
     event.respondWith(
       fetch(new Request(request, { cache: "no-store" }))
         .then((res) => {
-          if (res.ok) {
+          if (res.ok && res.type === "basic") {
             const copy = res.clone();
             caches.open(APP_CACHE).then((c) => {
               c.put(isRootNav ? rootUrl : request, copy);
@@ -140,12 +164,8 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Map tiles & Wikimedia castle images: Stale-while-revalidate for offline mountain viewing
-  if (
-    url.hostname.includes("cyberjapandata.gsi.go.jp") ||
-    url.hostname.includes("openfreemap.org") ||
-    url.hostname.includes("wikimedia.org")
-  ) {
+  // Map tiles & Wikimedia castle images: Strict HTTPS + exact domain allowlist
+  if (url.protocol === "https:" && isAllowedHost(url.hostname, MEDIA_HOSTS)) {
     event.respondWith(
       caches.open(MEDIA_CACHE).then((cache) =>
         cache.match(request).then((cached) => {

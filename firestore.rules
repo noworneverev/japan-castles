@@ -1,0 +1,180 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- Shared Zero-Trust Validators ----------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidCastleId(v) {
+      return v is int && v >= 1 && v <= 200;
+    }
+
+    function isShortStr(v, maxLen) {
+      return v is string && v.size() <= maxLen;
+    }
+
+    function isNonEmptyStr(v, maxLen) {
+      return v is string && v.size() >= 1 && v.size() <= maxLen;
+    }
+
+    function isSafeHttpsUrl(s, maxLen) {
+      return s is string && s.size() >= 10 && s.size() <= maxLen && s[0:8] == 'https://';
+    }
+
+    function isSafeImageStr(s, maxLen) {
+      return s is string && s.size() <= maxLen && (
+        (s.size() >= 10 && s[0:8] == 'https://') ||
+        (s.size() >= 24 && s[0:23] == 'data:image/jpeg;base64,') ||
+        (s.size() >= 23 && s[0:22] == 'data:image/jpg;base64,') ||
+        (s.size() >= 23 && s[0:22] == 'data:image/png;base64,') ||
+        (s.size() >= 24 && s[0:23] == 'data:image/webp;base64,')
+      );
+    }
+
+    function isOptionalWeather(data) {
+      return !('weather' in data) || (
+        data.weather is string &&
+        data.weather in ['sunny', 'cloudy', 'rainy', 'sakura', 'autumn', 'snow']
+      );
+    }
+
+    // ---------- 1. Private User Check-Ins (max 200, strictly 1 per castleId) ----------
+    function isValidPrivateCheckIn(castleId, data) {
+      return data.keys().hasOnly([
+        'castleId', 'stampedAt', 'updatedAt', 'stampSpotName', 'rating',
+        'note', 'photos', 'gojoin', 'fieldTags', 'verifiedByGps',
+        'stampPhotoUrl', 'weather', 'userDistanceM'
+      ])
+      && isValidCastleId(data.castleId)
+      && string(data.castleId) == castleId
+      && isNonEmptyStr(data.stampedAt, 32)
+      && isNonEmptyStr(data.updatedAt, 40)
+      && data.rating is int && data.rating >= 1 && data.rating <= 5
+      && isShortStr(data.note, 2500)
+      && data.photos is list && data.photos.size() <= 6
+      && (!('gojoin' in data) || (data.gojoin is list && data.gojoin.size() <= 4))
+      && (!('fieldTags' in data) || (data.fieldTags is list && data.fieldTags.size() <= 6))
+      && (!('stampSpotName' in data) || isShortStr(data.stampSpotName, 120))
+      && (!('verifiedByGps' in data) || data.verifiedByGps is bool)
+      && (!('stampPhotoUrl' in data) || isSafeImageStr(data.stampPhotoUrl, 300000))
+      && isOptionalWeather(data)
+      && (!('userDistanceM' in data) || (
+        data.userDistanceM is number && data.userDistanceM >= 0 && data.userDistanceM <= 20000000
+      ));
+    }
+
+    match /users/{uid}/checkins/{castleId} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && isValidPrivateCheckIn(castleId, request.resource.data);
+    }
+
+    // ---------- 2. Private User Wishlist (max 200, strictly 1 per castleId) ----------
+    match /users/{uid}/wishlist/{castleId} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['castleId', 'addedAt', 'plannedNote'])
+        && isValidCastleId(request.resource.data.castleId)
+        && string(request.resource.data.castleId) == castleId
+        && isNonEmptyStr(request.resource.data.addedAt, 32)
+        && (!('plannedNote' in request.resource.data) || isShortStr(request.resource.data.plannedNote, 200));
+    }
+
+    // ---------- 3. Private User Community Settings ----------
+    match /users/{uid}/settings/community {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['isPublic', 'displayName', 'updatedAt'])
+        && request.resource.data.isPublic is bool
+        && isNonEmptyStr(request.resource.data.displayName, 40)
+        && (!('updatedAt' in request.resource.data) || isShortStr(request.resource.data.updatedAt, 40));
+    }
+
+    // ---------- 4. Public Leaderboard Profiles (anti-spoofing bounds) ----------
+    function isValidPublicProfile(uid, data) {
+      return data.keys().hasOnly([
+        'uid', 'displayName', 'photoURL', 'totalCastles', 'count100',
+        'countZoku', 'existing12', 'national5', 'prefecturesCount',
+        'recentCastleIds', 'updatedAt'
+      ])
+      && data.uid == uid
+      && isNonEmptyStr(data.displayName, 40)
+      && (!('photoURL' in data) || isSafeHttpsUrl(data.photoURL, 2048))
+      && data.count100 is int && data.count100 >= 0 && data.count100 <= 100
+      && data.countZoku is int && data.countZoku >= 0 && data.countZoku <= 100
+      && data.totalCastles is int && data.totalCastles == data.count100 + data.countZoku
+      && data.existing12 is int && data.existing12 >= 0 && data.existing12 <= 12 && data.existing12 <= data.totalCastles
+      && data.national5 is int && data.national5 >= 0 && data.national5 <= 5 && data.national5 <= data.existing12
+      && data.prefecturesCount is int && data.prefecturesCount >= 0 && data.prefecturesCount <= 47
+      && data.recentCastleIds is list && data.recentCastleIds.size() <= 6
+      && isNonEmptyStr(data.updatedAt, 40);
+    }
+
+    match /public_profiles/{uid} {
+      allow read: if true;
+      allow delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && isValidPublicProfile(uid, request.resource.data);
+    }
+
+    // ---------- 5. Public Community Feed & Likes (anti-spam docId lock & anti-stuffing) ----------
+    function isValidPublicCheckIn(docId, data) {
+      return data.keys().hasOnly([
+        'id', 'uid', 'authorName', 'authorPhoto', 'castleId', 'stampedAt',
+        'updatedAt', 'weather', 'rating', 'note', 'coverPhoto',
+        'verifiedByGps', 'fieldTags', 'likes'
+      ])
+      && data.uid == request.auth.uid
+      && isValidCastleId(data.castleId)
+      && docId == request.auth.uid + '_' + string(data.castleId)
+      && data.id == docId
+      && isNonEmptyStr(data.authorName, 40)
+      && (!('authorPhoto' in data) || isSafeHttpsUrl(data.authorPhoto, 2048))
+      && isNonEmptyStr(data.stampedAt, 32)
+      && isNonEmptyStr(data.updatedAt, 40)
+      && isOptionalWeather(data)
+      && data.rating is int && data.rating >= 1 && data.rating <= 5
+      && isShortStr(data.note, 2000)
+      && (!('coverPhoto' in data) || isSafeImageStr(data.coverPhoto, 200000))
+      && (!('verifiedByGps' in data) || data.verifiedByGps is bool)
+      && (!('fieldTags' in data) || (data.fieldTags is list && data.fieldTags.size() <= 6));
+    }
+
+    function isOwnerCheckInUpdate(docId) {
+      return resource.data.uid == request.auth.uid
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.castleId == resource.data.castleId
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['likes'])
+        && isValidPublicCheckIn(docId, request.resource.data);
+    }
+
+    function isValidLikeToggle() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes'])
+        && request.resource.data.likes is map
+        && request.resource.data.likes.diff(resource.data.get('likes', {})).affectedKeys().hasOnly([request.auth.uid])
+        && (
+          !(request.auth.uid in request.resource.data.likes) ||
+          request.resource.data.likes[request.auth.uid] == true
+        );
+    }
+
+    match /public_checkins/{docId} {
+      allow read: if true;
+      allow create: if isSignedIn()
+        && isValidPublicCheckIn(docId, request.resource.data)
+        && request.resource.data.likes is map
+        && request.resource.data.likes.size() == 0;
+      allow update: if isSignedIn() && (isOwnerCheckInUpdate(docId) || isValidLikeToggle());
+      allow delete: if isSignedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    // ---------- 6. Default Deny Everything Else ----------
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

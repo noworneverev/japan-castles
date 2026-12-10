@@ -11,6 +11,7 @@ import {
   getCanonicalUrl,
   OG_IMAGE_URL,
 } from "@/lib/seo";
+import { serializeJsonLd } from "@/lib/security";
 
 export const dynamicParams = false;
 
@@ -112,7 +113,7 @@ export default async function CastleGuidePage({
     <div className="washi-paper min-h-screen text-ink">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
 
       {/* Sticky Minimal Top Bar */}

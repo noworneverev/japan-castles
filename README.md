@@ -23,18 +23,7 @@ npm run dev
 
 1. 前往 [Firebase Console](https://console.firebase.google.com/) 建立專案（維持免費 Spark 方案）。
 2. 左側 **Authentication → Sign-in method** 啟用 **Google** 登入（本機測試預設已允許 `localhost`，正式上線時將網域加入「已授權網域」即可）。
-3. 左側 **Firestore Database → 建立資料庫**（推薦選 `asia-northeast1` 東京機房，台灣與日本存取最快），並於「規則（Rules）」貼上以下安全規則確保每位旅客僅能讀寫自己的手帖：
-
-```js
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    match /users/{userId}/{document=**} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
-    }
-  }
-}
-```
+3. 左側 **Firestore Database → 建立資料庫**（推薦選 `asia-northeast1` 東京機房，台灣與日本存取最快），並於「規則（Rules）」貼上本專案 [firestore.rules](firestore.rules) 的完整零信任安全規則（詳見下方「安全規則與防護」）。
 
 4. 至 **專案設定 → 新增網頁應用程式 (`</>`)**，複製 6 行設定填入 `.env.local`（參考 `.env.example`）並重啟伺服器，即可立即啟用正式 Google 登入與跨裝置雲端同步。
 
@@ -47,37 +36,15 @@ service cloud.firestore {
    - **Settings → Secrets and variables → Actions** 加入 6 個 Firebase 設定（`NEXT_PUBLIC_FIREBASE_API_KEY`、`NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`、`NEXT_PUBLIC_FIREBASE_PROJECT_ID`、`NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET`、`NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID`、`NEXT_PUBLIC_FIREBASE_APP_ID`）。
 2. **Firebase 授權網域**：
    - 於 Firebase Console → **Authentication → Settings → 已授權網域（Authorized domains）** 新增 `noworneverev.github.io`，線上版 Google 登入即可正常彈窗授權。
-3. **Cloud Firestore 安全規則（支援跨裝置同步、排行榜、城友動態與按讚）**：
-   - 於 Firebase Console → **Firestore Database → Rules** 套用以下規則：
+3. **Cloud Firestore 零信任防濫用安全規則（完整版見 [firestore.rules](firestore.rules)）**：
+   - 於 Firebase Console → **Firestore Database → Rules** 貼上 [firestore.rules](firestore.rules) 內容並按「發布（Publish）」。規則包含：
+     - 明確限定私有集合路徑（`checkins/{castleId}`、`wishlist/{castleId}`、`settings/community`）與預設全面拒絕（Default Deny）
+     - `public_profiles` 排行榜防灌水數值上限驗證（`totalCastles == count100 + countZoku`、`national5 <= existing12 <= 12`）
+     - `public_checkins` 強制 `docId == uid + '_' + castleId` 防洗版灌爆配額、作者更新禁改 `likes`、按讚僅允許寫入 `true` 或刪除自己的 key（防塞入垃圾字串）
+     - 嚴格限制欄位白名單、字串長度與圖片前綴（僅允許 `https://` 或 JPEG/PNG/WebP Base64，拒絕 SVG/HTML/JS URI）
 
-```text
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    match /users/{uid}/{document=**} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
-    }
-
-    match /public_profiles/{uid} {
-      allow read: if true;
-      allow write: if request.auth != null && request.auth.uid == uid;
-    }
-
-    match /public_checkins/{docId} {
-      allow read: if true;
-      allow create: if request.auth != null
-                    && request.resource.data.uid == request.auth.uid;
-      allow delete: if request.auth != null
-                    && resource.data.uid == request.auth.uid;
-      allow update: if request.auth != null && (
-        (resource.data.uid == request.auth.uid && request.resource.data.uid == request.auth.uid) ||
-        (
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes']) &&
-          request.resource.data.get('likes', {}).diff(resource.data.get('likes', {})).affectedKeys().hasOnly([request.auth.uid])
-        )
-      );
-    }
-  }
-}
-```
+4. **Google Cloud / Firebase 最高等級防護建議**：
+   - **限制 API Key 來源網域**：至 Google Cloud Console → APIs & Services → Credentials → 點開瀏覽器用 API Key → Application restrictions 勾選 **Websites**，僅允許 `https://noworneverev.github.io/*`（及本機測試用 `http://localhost:3000/*`），並於 API restrictions 僅勾選 Identity Toolkit API、Token Service API、Cloud Firestore API。
+   - **啟用 Firebase App Check**：於 Firebase Console → App Check 綁定 reCAPTCHA v3（免費），針對 Cloud Firestore 啟用強制驗證（Enforce）以阻擋無頭爬蟲與腳本洗配額。
+   - **啟用 Dependabot 與預算警示**：本專案已內建 [.github/dependabot.yml](.github/dependabot.yml) 每週自動檢查套件與 CI 弱點；若日後升級 Blaze 方案，建議於 Google Cloud Billing 設定低額度 Budget Alert。
 

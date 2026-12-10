@@ -82,7 +82,8 @@ import {
   getJstParts,
   isStampOpenNow,
 } from "@/lib/jstHours";
-import { LOCALES, REGION_NAMES, UI_COPY } from "@/lib/i18n/translations";
+import { UI_COPY, LOCALES, REGION_NAMES } from "@/lib/i18n/translations";
+import { MAX_BACKUP_FILE_BYTES } from "@/lib/security";
 import {
   getCastleName,
   getCastleTypeLabel,
@@ -790,6 +791,9 @@ export function MeijoApp() {
   };
 
   const handleImportBackup = async (file: File) => {
+    if (file.size > MAX_BACKUP_FILE_BYTES) {
+      throw new Error("Backup file too large");
+    }
     const text = await file.text();
     const parsed = JSON.parse(text) as JournalBackupPayload;
     if (parsed.app !== "meijo-techo") {

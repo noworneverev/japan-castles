@@ -6,6 +6,7 @@ import {
   getCanonicalUrl,
   OG_IMAGE_URL,
 } from "@/lib/seo";
+import { serializeJsonLd } from "@/lib/security";
 
 export const metadata: Metadata = {
   title: "日本100名城・續100名城 200座完整總覽與印章位置",
@@ -30,7 +31,7 @@ export default function CastlesDirectoryPage() {
     <div className="washi-paper min-h-screen text-ink">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
 
       <header className="border-washi bg-washi-card/90 sticky top-0 z-20 border-b backdrop-blur-md">

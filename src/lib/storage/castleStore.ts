@@ -1,5 +1,10 @@
 import { openDB, type IDBPDatabase } from "idb";
 import type { CheckInRecord, WishlistItem } from "@/types/castle";
+import {
+  MAX_IMAGE_UPLOAD_BYTES,
+  sanitizeCheckInRecord,
+  sanitizeWishlistItem,
+} from "@/lib/security";
 
 const DB_NAME = "meijo_techo_v1";
 const DB_VERSION = 1;
@@ -242,16 +247,18 @@ export async function importJournalBackup(
   let importedWishlist = 0;
 
   if (Array.isArray(payload.checkIns)) {
-    for (const rec of payload.checkIns) {
-      if (typeof rec.castleId === "number" && rec.castleId >= 1 && rec.castleId <= 200) {
+    for (const rawRec of payload.checkIns.slice(0, 200)) {
+      const rec = sanitizeCheckInRecord(rawRec);
+      if (rec) {
         await saveUserCheckIn(rec, namespace);
         importedCheckIns++;
       }
     }
   }
   if (Array.isArray(payload.wishlist)) {
-    for (const item of payload.wishlist) {
-      if (typeof item.castleId === "number" && item.castleId >= 1 && item.castleId <= 200) {
+    for (const rawItem of payload.wishlist.slice(0, 200)) {
+      const item = sanitizeWishlistItem(rawItem);
+      if (item) {
         await db.put(STORE_WISHLIST, {
           ...item,
           namespace,
@@ -264,11 +271,20 @@ export async function importJournalBackup(
   return { importedCheckIns, importedWishlist };
 }
 
+const ALLOWED_IMAGE_MIME_RE = /^image\/(jpeg|jpg|png|webp|heic|heif|avif)$/i;
+
 /**
  * Compress uploaded photo client-side using Canvas so full travel albums
- * store smoothly inside IndexedDB and upload rapidly to cloud storage later.
+ * store smoothly inside IndexedDB and strictly re-encode as safe raster JPEG
+ * (strips EXIF GPS metadata and prevents polyglot/SVG payloads).
  */
 export async function compressPhotoFile(file: File, maxDim = 1400): Promise<string> {
+  if (file.size > MAX_IMAGE_UPLOAD_BYTES) {
+    throw new Error("圖片檔案過大（上限 12MB）");
+  }
+  if (file.type && !ALLOWED_IMAGE_MIME_RE.test(file.type)) {
+    throw new Error("不支援的圖片格式（僅支援 JPG / PNG / WebP / HEIC）");
+  }
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error("無法讀取圖片檔案"));

@@ -7,6 +7,23 @@ const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
 const googleVerification =
   process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION?.trim() || undefined;
 
+// Strict Content Security Policy compatible with Next.js static export,
+// MapLibre WebGL workers, GSI/OpenFreeMap tiles, Wikimedia photos, and Firebase Auth/Firestore.
+const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  "base-uri 'self'",
+  "object-src 'none'",
+  "form-action 'self'",
+  "script-src 'self' 'unsafe-inline' https://apis.google.com https://accounts.google.com https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' data: https://fonts.gstatic.com",
+  "img-src 'self' data: blob: https://upload.wikimedia.org https://thumb.wikimedia.org https://cyberjapandata.gsi.go.jp https://*.openfreemap.org https://*.googleusercontent.com",
+  "connect-src 'self' blob: https://cyberjapandata.gsi.go.jp https://*.openfreemap.org https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com wss://*.firebaseio.com https://upload.wikimedia.org https://thumb.wikimedia.org https://accounts.google.com",
+  "worker-src 'self' blob:",
+  "child-src 'self' blob:",
+  "frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://www.google.com/recaptcha/ https://recaptcha.google.com/",
+].join("; ");
+
 export const metadata: Metadata = {
   metadataBase: new URL(`${SITE_URL}/`),
   title: {
@@ -107,6 +124,11 @@ export default function RootLayout({
   return (
     <html lang="zh-Hant" suppressHydrationWarning>
       <head>
+        <meta
+          httpEquiv="Content-Security-Policy"
+          content={CONTENT_SECURITY_POLICY}
+        />
+        <meta name="referrer" content="strict-origin-when-cross-origin" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link
           rel="preconnect"

@@ -17,6 +17,7 @@ import {
   getPrefectureName,
 } from "@/lib/i18n/castleText";
 import { UI_COPY } from "@/lib/i18n/translations";
+import { escapeHtml } from "@/lib/security";
 
 export type MapThemeMode = "washi" | "gsi-topo";
 
@@ -329,7 +330,7 @@ function buildMapStyle(
           minzoom: 2,
           maxzoom: 18,
           attribution:
-            '&copy; <a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noreferrer">国土地理院 地理院タイル</a>',
+            '&copy; <a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener noreferrer">国土地理院 地理院タイル</a>',
         },
         "gsi-hillshade": {
           type: "raster",
@@ -385,7 +386,7 @@ function buildMapStyle(
         minzoom: 2,
         maxzoom: 5,
         attribution:
-          '&copy; <a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noreferrer">国土地理院 地理院タイル</a>',
+          '&copy; <a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener noreferrer">国土地理院 地理院タイル</a>',
       },
       "gsi-pale": {
         type: "raster",
@@ -978,6 +979,15 @@ export function CastleMap({
       const seriesLabel =
         castle.series === "100" ? copy.series100Label : copy.seriesZokuLabel;
 
+      const safeCode = escapeHtml(castle.code);
+      const safeSeries = escapeHtml(seriesLabel);
+      const safeStamped = escapeHtml(copy.stampedShort);
+      const safeName = escapeHtml(getCastleName(castle, loc));
+      const safeMeta = escapeHtml(
+        `${getPrefectureName(castle.prefectureCode, loc)} · ${getCastleTypeLabel(castle.castleType, loc)}`
+      );
+      const safeOffsite = escapeHtml(copy.offsiteBadge);
+
       const html = `
         <div style="padding:9px 12px; min-width:168px;">
           <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:2px;">
@@ -990,31 +1000,31 @@ export function CastleMap({
                   ? "#38BDF8"
                   : "#0E7490"
             }; font-weight:600;">
-              NO.${castle.code} · ${seriesLabel}
+              NO.${safeCode} · ${safeSeries}
             </span>
             ${
               isStamped
                 ? `<span style="font-size:10px; color:${
                     isDark ? "#E65947" : "#C43426"
-                  }; font-weight:700;">● ${copy.stampedShort}</span>`
+                  }; font-weight:700;">● ${safeStamped}</span>`
                 : ""
             }
           </div>
           <div style="font-family:var(--font-mincho),serif; font-size:15px; font-weight:700; color:${
             isDark ? "#F2EDE2" : "#1A1916"
           }; line-height:1.25;">
-            ${getCastleName(castle, loc)}
+            ${safeName}
           </div>
           <div style="margin-top:3px; font-size:11px; color:${
             isDark ? "#ABA394" : "#5B564C"
           };">
-            ${getPrefectureName(castle.prefectureCode, loc)} · ${getCastleTypeLabel(castle.castleType, loc)}
+            ${safeMeta}
           </div>
           ${
             hasOffsite
               ? `<div style="margin-top:4px; font-size:10px; color:${
                   isDark ? "#E2A354" : "#A86A1E"
-                };">${copy.offsiteBadge}</div>`
+                };">${safeOffsite}</div>`
               : ""
           }
         </div>

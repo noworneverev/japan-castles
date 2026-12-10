@@ -24,6 +24,12 @@ import type {
   PublicProfile,
 } from "@/types/castle";
 import { getFirebaseDb } from "./client";
+import {
+  sanitizeImageUrl,
+  sanitizePublicCheckIn,
+  sanitizePublicProfile,
+  sanitizeShortText,
+} from "@/lib/security";
 
 export function extractRawUid(userId: string): string {
   return userId.startsWith("fb_") ? userId.slice(3) : userId;
@@ -100,8 +106,8 @@ export async function saveCommunitySettings(
     await setDoc(
       doc(db, "users", uid, "settings", "community"),
       {
-        isPublic: settings.isPublic,
-        displayName: settings.displayName.trim() || "Traveler",
+        isPublic: Boolean(settings.isPublic),
+        displayName: sanitizeShortText(settings.displayName, 40).trim() || "Traveler",
         updatedAt: new Date().toISOString(),
       },
       { merge: true }
@@ -149,16 +155,19 @@ export async function publishPublicProfile(
       .slice(0, 6)
       .map((r) => r.castleId);
 
+    const safeDisplayName = sanitizeShortText(displayName, 40).trim() || "Traveler";
+    const safePhoto = sanitizeImageUrl(photoURL, 0);
+
     const payload: Record<string, unknown> = {
       uid,
-      displayName: displayName.trim() || "Traveler",
-      photoURL: photoURL ?? deleteField(),
-      totalCastles: records.length,
-      count100,
-      countZoku,
-      existing12,
-      national5,
-      prefecturesCount: prefSet.size,
+      displayName: safeDisplayName,
+      photoURL: safePhoto ?? deleteField(),
+      totalCastles: Math.min(200, count100 + countZoku),
+      count100: Math.min(100, count100),
+      countZoku: Math.min(100, countZoku),
+      existing12: Math.min(12, existing12),
+      national5: Math.min(5, national5),
+      prefecturesCount: Math.min(47, prefSet.size),
       recentCastleIds,
       updatedAt: new Date().toISOString(),
     };
@@ -184,40 +193,39 @@ export async function publishPublicCheckIn(
     const ref = doc(db, "public_checkins", docId);
 
     const rawCover = record.photos?.[0]?.dataUrl;
-    const coverPhoto = rawCover ? await shrinkCoverForFeed(rawCover) : undefined;
+    const shrunkCover = rawCover ? await shrinkCoverForFeed(rawCover) : undefined;
+    const coverPhoto = sanitizeImageUrl(shrunkCover, 180_000);
+    const safeAuthorName = sanitizeShortText(displayName, 40).trim() || "Traveler";
+    const safeAuthorPhoto = sanitizeImageUrl(photoURL, 0);
 
-    // Preserve existing likes when updating an already-published entry
-    let existingLikes: Record<string, boolean> = {};
+    // Determine whether this public doc already exists so we initialize likes:{} ONLY on create
+    // and never touch the likes map during owner updates (matches strict Firestore Rules).
+    let existsAlready = false;
     try {
       const prev = await getDoc(ref);
-      if (prev.exists()) {
-        const prevData = prev.data() as Partial<PublicCheckIn>;
-        if (prevData.likes && typeof prevData.likes === "object") {
-          existingLikes = prevData.likes;
-        }
-      }
+      existsAlready = prev.exists();
     } catch {
-      // Proceed cleanly on create
+      existsAlready = false;
     }
 
     const payload: Record<string, unknown> = {
       id: docId,
       uid,
-      authorName: displayName.trim() || "Traveler",
-      authorPhoto: photoURL ?? deleteField(),
+      authorName: safeAuthorName,
+      authorPhoto: safeAuthorPhoto ?? deleteField(),
       castleId: record.castleId,
       stampedAt: record.stampedAt,
       updatedAt: record.updatedAt,
       weather: record.weather ?? deleteField(),
       rating: record.rating,
-      note: record.note || "",
+      note: sanitizeShortText(record.note || "", 2000),
       coverPhoto: coverPhoto ?? deleteField(),
       verifiedByGps: Boolean(record.verifiedByGps),
       fieldTags:
         record.fieldTags && record.fieldTags.length > 0
-          ? record.fieldTags
+          ? record.fieldTags.slice(0, 6)
           : deleteField(),
-      likes: existingLikes,
+      ...(existsAlready ? {} : { likes: {} }),
     };
 
     await setDoc(ref, payload, { merge: true });
@@ -302,8 +310,8 @@ export function subscribeLeaderboard(
     q,
     (snap) => {
       const list = snap.docs
-        .map((d) => d.data() as PublicProfile)
-        .filter((p) => p.totalCastles > 0);
+        .map((d) => sanitizePublicProfile(d.data()))
+        .filter((p): p is PublicProfile => Boolean(p && p.totalCastles > 0));
       onUpdate(list);
     },
     (err) => {
@@ -329,14 +337,9 @@ export function subscribeCommunityFeed(
   return onSnapshot(
     q,
     (snap) => {
-      const list = snap.docs.map((d) => {
-        const data = d.data() as Partial<PublicCheckIn>;
-        return {
-          ...(data as PublicCheckIn),
-          id: data.id || d.id,
-          likes: data.likes && typeof data.likes === "object" ? data.likes : {},
-        };
-      });
+      const list = snap.docs
+        .map((d) => sanitizePublicCheckIn(d.data(), d.id))
+        .filter((item): item is PublicCheckIn => Boolean(item));
       onUpdate(list);
     },
     (err) => {
@@ -365,14 +368,8 @@ export function subscribeCastleCommunityCheckIns(
     q,
     (snap) => {
       const list = snap.docs
-        .map((d) => {
-          const data = d.data() as Partial<PublicCheckIn>;
-          return {
-            ...(data as PublicCheckIn),
-            id: data.id || d.id,
-            likes: data.likes && typeof data.likes === "object" ? data.likes : {},
-          };
-        })
+        .map((d) => sanitizePublicCheckIn(d.data(), d.id))
+        .filter((item): item is PublicCheckIn => Boolean(item))
         .sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
       onUpdate(list);
     },
@@ -395,14 +392,8 @@ export async function fetchTravelerPublicCheckIns(
     );
     const snap = await getDocs(q);
     return snap.docs
-      .map((d) => {
-        const data = d.data() as Partial<PublicCheckIn>;
-        return {
-          ...(data as PublicCheckIn),
-          id: data.id || d.id,
-          likes: data.likes && typeof data.likes === "object" ? data.likes : {},
-        };
-      })
+      .map((d) => sanitizePublicCheckIn(d.data(), d.id))
+      .filter((item): item is PublicCheckIn => Boolean(item))
       .sort((a, b) => (b.stampedAt || "").localeCompare(a.stampedAt || ""));
   } catch {
     return [];
