@@ -15,8 +15,18 @@ import {
   Flower2,
   Leaf,
   Snowflake,
+  ScrollText,
+  Tag,
 } from "lucide-react";
-import type { Castle, CheckInPhoto, CheckInRecord, Locale } from "@/types/castle";
+import type {
+  Castle,
+  CheckInPhoto,
+  CheckInRecord,
+  FieldTagId,
+  GojoinEdition,
+  GojoinEntry,
+  Locale,
+} from "@/types/castle";
 import { CastleSeal } from "./CastleSeal";
 import { compressPhotoFile } from "@/lib/storage/castleStore";
 import { haversineKm } from "@/data/castles";
@@ -43,6 +53,23 @@ const WEATHER_ICONS: {
   { id: "sakura", icon: Flower2 },
   { id: "autumn", icon: Leaf },
   { id: "snow", icon: Snowflake },
+];
+
+const FIELD_TAG_IDS: FieldTagId[] = [
+  "gojoin-available",
+  "free-stamp",
+  "easy-parking",
+  "hiking-shoes",
+  "ink-faint",
+  "bus-sparse",
+];
+
+const GOJOIN_EDITIONS: GojoinEdition[] = [
+  "standard",
+  "seasonal",
+  "limited",
+  "night",
+  "special",
 ];
 
 function getTodayJstIso(): string {
@@ -80,6 +107,11 @@ export function CheckInModal({
   );
   const [note, setNote] = useState(existing?.note || "");
   const [photos, setPhotos] = useState<CheckInPhoto[]>(existing?.photos || []);
+  const [gojoin, setGojoin] = useState<GojoinEntry[]>(existing?.gojoin || []);
+  const [fieldTags, setFieldTags] = useState<FieldTagId[]>(
+    existing?.fieldTags || []
+  );
+  const gojoinRef = useRef<HTMLInputElement | null>(null);
   const [verifiedByGps, setVerifiedByGps] = useState(
     Boolean(existing?.verifiedByGps)
   );
@@ -135,6 +167,35 @@ export function CheckInModal({
     }
   };
 
+  const handleGojoinSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    if (!files.length) return;
+    setUploading(true);
+    try {
+      const added: GojoinEntry[] = [];
+      for (const file of files.slice(0, 4 - gojoin.length)) {
+        const dataUrl = await compressPhotoFile(file, 1100);
+        added.push({
+          id: `gj_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          dataUrl,
+          edition: "standard",
+          acquiredAt: stampedAt,
+          title: "",
+        });
+      }
+      setGojoin((prev) => [...prev, ...added]);
+    } finally {
+      setUploading(false);
+      e.target.value = "";
+    }
+  };
+
+  const toggleFieldTag = (tagId: FieldTagId) => {
+    setFieldTags((prev) =>
+      prev.includes(tagId) ? prev.filter((id) => id !== tagId) : [...prev, tagId]
+    );
+  };
+
   const handleGpsVerify = () => {
     if (!navigator.geolocation) {
       setGpsStatus(t.gpsUnsupported);
@@ -182,6 +243,8 @@ export function CheckInModal({
       updatedAt: new Date().toISOString(),
       stampSpotName,
       stampPhotoUrl,
+      gojoin: gojoin.length > 0 ? gojoin : undefined,
+      fieldTags: fieldTags.length > 0 ? fieldTags : undefined,
       rating,
       weather,
       note: note.trim(),
@@ -414,6 +477,131 @@ export function CheckInModal({
               className="hidden"
               onChange={handlePhotoSelect}
             />
+          </div>
+
+          {/* Digital Gojoin (御城印) Collection */}
+          <div>
+            <div className="flex items-center justify-between">
+              <label className="text-ink flex items-center gap-1.5 text-xs font-semibold">
+                <ScrollText className="text-shuniku h-3.5 w-3.5" />
+                {t.gojoinUploadLabel}
+              </label>
+              <span className="text-ink-soft font-tabular text-[11px]">
+                {gojoin.length}/4
+              </span>
+            </div>
+
+            <div className="mt-2 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+              {gojoin.map((gj) => (
+                <div
+                  key={gj.id}
+                  className="border-washi bg-washi-base flex flex-col overflow-hidden rounded-xl border"
+                >
+                  <div className="bg-washi-tint relative aspect-[2/3] overflow-hidden">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={gj.dataUrl}
+                      alt={`${displayName} Gojoin`}
+                      className="h-full w-full object-cover"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setGojoin((prev) => prev.filter((item) => item.id !== gj.id))
+                      }
+                      className="absolute right-1.5 top-1.5 rounded-full bg-black/70 p-1 text-white hover:bg-[#B93728]"
+                      aria-label="Remove Gojoin"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </div>
+                  <div className="space-y-1.5 p-2">
+                    <select
+                      value={gj.edition}
+                      onChange={(e) => {
+                        const nextEd = e.target.value as GojoinEdition;
+                        setGojoin((prev) =>
+                          prev.map((item) =>
+                            item.id === gj.id ? { ...item, edition: nextEd } : item
+                          )
+                        );
+                      }}
+                      className="border-washi bg-washi-card text-ink w-full rounded-md border px-1.5 py-1 text-[16px] sm:text-[11px] focus:border-[var(--shuniku)] focus:outline-none"
+                    >
+                      {GOJOIN_EDITIONS.map((ed) => (
+                        <option key={ed} value={ed}>
+                          {t.gojoinEditions[ed]}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      type="text"
+                      maxLength={20}
+                      value={gj.title || ""}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setGojoin((prev) =>
+                          prev.map((item) =>
+                            item.id === gj.id ? { ...item, title: val } : item
+                          )
+                        );
+                      }}
+                      placeholder={t.gojoinTitlePlaceholder}
+                      className="border-washi bg-washi-card text-ink placeholder:text-ink-soft w-full rounded-md border px-2 py-1 text-[16px] sm:text-[11px] focus:border-[var(--shuniku)] focus:outline-none"
+                    />
+                  </div>
+                </div>
+              ))}
+
+              {gojoin.length < 4 && (
+                <button
+                  type="button"
+                  disabled={uploading}
+                  onClick={() => gojoinRef.current?.click()}
+                  className="border-washi-strong bg-washi-base text-ink-muted flex aspect-[2/3] flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed p-3 text-center transition hover:border-[var(--shuniku)] hover:text-shuniku"
+                >
+                  <ScrollText className="h-4 w-4" />
+                  <span className="text-[11px] font-medium">
+                    {uploading ? t.processingPhoto : t.gojoinAddBtn}
+                  </span>
+                </button>
+              )}
+            </div>
+            <input
+              ref={gojoinRef}
+              type="file"
+              accept="image/*"
+              multiple
+              className="hidden"
+              onChange={handleGojoinSelect}
+            />
+          </div>
+
+          {/* One-Tap Practical On-Site Field Tags */}
+          <div>
+            <label className="text-ink flex items-center gap-1.5 text-xs font-semibold">
+              <Tag className="text-shuniku h-3.5 w-3.5" />
+              {t.fieldTagsLabel}
+            </label>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {FIELD_TAG_IDS.map((tagId) => {
+                const active = fieldTags.includes(tagId);
+                return (
+                  <button
+                    key={tagId}
+                    type="button"
+                    onClick={() => toggleFieldTag(tagId)}
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
+                      active
+                        ? "border-[var(--shuniku)] bg-shuniku-tint text-shuniku"
+                        : "border-washi bg-washi-card text-ink-muted hover:text-ink"
+                    }`}
+                  >
+                    {t.fieldTags[tagId]}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {/* Season/Weather + Rating */}

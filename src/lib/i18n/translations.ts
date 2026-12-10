@@ -1,4 +1,9 @@
-import type { Locale, RegionId } from "@/types/castle";
+import type {
+  FieldTagId,
+  GojoinEdition,
+  Locale,
+  RegionId,
+} from "@/types/castle";
 
 export const LOCALES: { id: Locale; short: string; native: string }[] = [
   { id: "zh-TW", short: "繁", native: "繁體中文" },
@@ -101,6 +106,7 @@ export interface UiCopy {
   filterNational5: string;
   filterWorldHeritage: string;
   filterOffsite: string;
+  filterOpenNow: string;
   showingCount: (n: number) => string;
   sortByDist: string;
   sortByNo: string;
@@ -281,6 +287,35 @@ export interface UiCopy {
   toastPrivacyPublic: string;
   toastPrivacyPrivate: string;
   toastNicknameUpdated: string;
+  // Killer Features: Field Tags, Gojoin Collection, Prefecture Map, Trip Planner
+  fieldTagsLabel: string;
+  fieldTags: Record<FieldTagId, string>;
+  stampbookModeStamp: string;
+  stampbookModeGojoin: string;
+  gojoinUploadLabel: string;
+  gojoinAddBtn: string;
+  gojoinEmptyTitle: string;
+  gojoinEmptyDesc: string;
+  gojoinTitlePlaceholder: string;
+  gojoinEditions: Record<GojoinEdition, string>;
+  gojoinCountLabel: (n: number) => string;
+  prefMapHint: string;
+  tripBtnLabel: (n: number) => string;
+  tripAddBtn: string;
+  tripAddedBtn: string;
+  tripTitle: string;
+  tripDateLabel: string;
+  tripOptimizeBtn: string;
+  tripClearBtn: string;
+  tripOpenGoogleRouteBtn: string;
+  tripEmptyTitle: string;
+  tripEmptyDesc: string;
+  tripSummaryLine: (stops: number, km: number) => string;
+  tripWarningsCount: (n: number) => string;
+  tripAllClear: string;
+  tripOptimizedToast: string;
+  tripAddedToast: (name: string) => string;
+  tripRemovedToast: (name: string) => string;
   // Share Card PNG
   shareCardTitle: string;
   shareCardDefaultHandle: string;
@@ -329,6 +364,7 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     filterNational5: "國寶5城",
     filterWorldHeritage: "世界遺產",
     filterOffsite: "城外印章",
+    filterOpenNow: "現在可蓋章",
     showingCount: (n) => `${n} 座`,
     sortByDist: "依距離",
     sortByNo: "依編號",
@@ -509,6 +545,47 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     toastPrivacyPublic: "已設為公開，參與排行與城友動態",
     toastPrivacyPrivate: "已設為私密並移除公開紀錄",
     toastNicknameUpdated: "已更新公開暱稱",
+    fieldTagsLabel: "現場情報標籤（選填）",
+    fieldTags: {
+      "gojoin-available": "有賣御城印",
+      "ink-faint": "印章墨水偏淡",
+      "easy-parking": "停車方便",
+      "hiking-shoes": "山路需防滑鞋",
+      "free-stamp": "免門票可蓋章",
+      "bus-sparse": "巴士班次較少",
+    },
+    stampbookModeStamp: "百名城印章",
+    stampbookModeGojoin: "御城印帳",
+    gojoinUploadLabel: "御城印收藏（最多 4 張）",
+    gojoinAddBtn: "新增御城印",
+    gojoinEmptyTitle: "尚未收藏御城印",
+    gojoinEmptyDesc: "在任一座名城打卡時上傳御城印照片，即可在此以直式和紙冊整理並對照版本。",
+    gojoinTitlePlaceholder: "版本備註（例：櫻花限定）",
+    gojoinEditions: {
+      standard: "通常版",
+      seasonal: "季節限定",
+      limited: "數量限定",
+      night: "夜城版",
+      special: "特別版",
+    },
+    gojoinCountLabel: (n) => `御城印 ${n} 枚`,
+    prefMapHint: "點擊都道府縣跳至地圖",
+    tripBtnLabel: (n) => (n > 0 ? `行程 (${n})` : "行程路線"),
+    tripAddBtn: "加入行程",
+    tripAddedBtn: "已在行程",
+    tripTitle: "遠征行程規劃",
+    tripDateLabel: "出發日期（自動檢查公休）",
+    tripOptimizeBtn: "一鍵順路排序",
+    tripClearBtn: "清空",
+    tripOpenGoogleRouteBtn: "Google Maps 多點導航",
+    tripEmptyTitle: "尚未加入行程城堡",
+    tripEmptyDesc: "點任一座名城按「加入行程」，即可自動檢查公休日、順路排程並匯出多點導航。",
+    tripSummaryLine: (s, km) => `${s} 座名城 · 直線總距約 ${km} km`,
+    tripWarningsCount: (n) => `${n} 處需留意公休／冬季`,
+    tripAllClear: "選定日期無公休警戒",
+    tripOptimizedToast: "已依最短距離順路排序",
+    tripAddedToast: (name) => `已將 ${name} 加入行程`,
+    tripRemovedToast: (name) => `已從行程移除 ${name}`,
     shareCardTitle: "名城手帖",
     shareCardDefaultHandle: "旅人紀錄",
     shareCardTotalLabel: "登城數",
@@ -556,6 +633,7 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     filterNational5: "国宝5城",
     filterWorldHeritage: "世界遗产",
     filterOffsite: "城外印章",
+    filterOpenNow: "现在可盖章",
     showingCount: (n) => `${n} 座`,
     sortByDist: "按距离",
     sortByNo: "按编号",
@@ -736,6 +814,47 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     toastPrivacyPublic: "已设为公开，参与排行与城友动态",
     toastPrivacyPrivate: "已设为私密并移除公开记录",
     toastNicknameUpdated: "已更新公开昵称",
+    fieldTagsLabel: "现场情报标签（选填）",
+    fieldTags: {
+      "gojoin-available": "有售御城印",
+      "ink-faint": "印章墨水偏淡",
+      "easy-parking": "停车方便",
+      "hiking-shoes": "山路需防滑鞋",
+      "free-stamp": "免门票可盖章",
+      "bus-sparse": "巴士班次较少",
+    },
+    stampbookModeStamp: "百名城印章",
+    stampbookModeGojoin: "御城印账",
+    gojoinUploadLabel: "御城印收藏（最多 4 张）",
+    gojoinAddBtn: "新增御城印",
+    gojoinEmptyTitle: "尚未收藏御城印",
+    gojoinEmptyDesc: "在任一座名城打卡时上传御城印照片，即可在此以竖版和纸册整理并对照版本。",
+    gojoinTitlePlaceholder: "版本备注（例：樱花限定）",
+    gojoinEditions: {
+      standard: "通常版",
+      seasonal: "季节限定",
+      limited: "数量限定",
+      night: "夜城版",
+      special: "特别版",
+    },
+    gojoinCountLabel: (n) => `御城印 ${n} 枚`,
+    prefMapHint: "点击都道府县跳至地图",
+    tripBtnLabel: (n) => (n > 0 ? `行程 (${n})` : "行程路线"),
+    tripAddBtn: "加入行程",
+    tripAddedBtn: "已在行程",
+    tripTitle: "远征行程规划",
+    tripDateLabel: "出发日期（自动检查公休）",
+    tripOptimizeBtn: "一键顺路排序",
+    tripClearBtn: "清空",
+    tripOpenGoogleRouteBtn: "Google Maps 多点导航",
+    tripEmptyTitle: "尚未加入行程城堡",
+    tripEmptyDesc: "点任一座名城按「加入行程」，即可自动检查公休日、顺路排程并导出多点导航。",
+    tripSummaryLine: (s, km) => `${s} 座名城 · 直线总距约 ${km} km`,
+    tripWarningsCount: (n) => `${n} 处需留意公休／冬季`,
+    tripAllClear: "选定日期无公休警戒",
+    tripOptimizedToast: "已按最短距离顺路排序",
+    tripAddedToast: (name) => `已将 ${name} 加入行程`,
+    tripRemovedToast: (name) => `已从行程移除 ${name}`,
     shareCardTitle: "名城手帖",
     shareCardDefaultHandle: "旅人记录",
     shareCardTotalLabel: "登城数",
@@ -783,6 +902,7 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     filterNational5: "国宝5城",
     filterWorldHeritage: "世界遺産",
     filterOffsite: "城外スタンプ",
+    filterOpenNow: "現在押印可",
     showingCount: (n) => `${n} 城`,
     sortByDist: "近い順",
     sortByNo: "番号順",
@@ -963,6 +1083,47 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     toastPrivacyPublic: "公開設定に変更しました",
     toastPrivacyPrivate: "非公開に変更し公開記録を削除しました",
     toastNicknameUpdated: "公開ニックネームを更新しました",
+    fieldTagsLabel: "現地メモタグ（任意）",
+    fieldTags: {
+      "gojoin-available": "御城印あり",
+      "ink-faint": "インク薄め",
+      "easy-parking": "駐車場あり",
+      "hiking-shoes": "山道・歩きやすい靴推奨",
+      "free-stamp": "無料エリア押印可",
+      "bus-sparse": "バス本数少なめ",
+    },
+    stampbookModeStamp: "100名城スタンプ",
+    stampbookModeGojoin: "御城印帳",
+    gojoinUploadLabel: "御城印コレクション（最大4枚）",
+    gojoinAddBtn: "御城印を追加",
+    gojoinEmptyTitle: "まだ御城印が登録されていません",
+    gojoinEmptyDesc: "登城記録から御城印の写真を登録すると、通常版・限定版ごとに和紙帳形式で整理できます。",
+    gojoinTitlePlaceholder: "版メモ（例：桜限定）",
+    gojoinEditions: {
+      standard: "通常版",
+      seasonal: "季節限定",
+      limited: "数量限定",
+      night: "夜城版",
+      special: "特別版",
+    },
+    gojoinCountLabel: (n) => `御城印 ${n} 枚`,
+    prefMapHint: "都道府県をタップで地図へ",
+    tripBtnLabel: (n) => (n > 0 ? `ルート (${n})` : "遠征ルート"),
+    tripAddBtn: "ルート追加",
+    tripAddedBtn: "ルート済",
+    tripTitle: "遠征ルート計画",
+    tripDateLabel: "訪問予定日（休館日チェック）",
+    tripOptimizeBtn: "効率順に並替え",
+    tripClearBtn: "クリア",
+    tripOpenGoogleRouteBtn: "Google マップで連続案内",
+    tripEmptyTitle: "ルートに城が追加されていません",
+    tripEmptyDesc: "各城の詳細画面から「ルート追加」すると、休館日チェックと効率的な順番への並替えができます。",
+    tripSummaryLine: (s, km) => `${s} 城 · 直線総距離 約 ${km} km`,
+    tripWarningsCount: (n) => `${n} 件の休館・冬期注意あり`,
+    tripAllClear: "予定日の休館注意はありません",
+    tripOptimizedToast: "最短ルート順に並べ替えました",
+    tripAddedToast: (name) => `${name} をルートに追加しました`,
+    tripRemovedToast: (name) => `${name} をルートから外しました`,
     shareCardTitle: "名城手帖",
     shareCardDefaultHandle: "登城記録",
     shareCardTotalLabel: "登城数",
@@ -1010,6 +1171,7 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     filterNational5: "국보 5성",
     filterWorldHeritage: "세계유산",
     filterOffsite: "성 외곽 스탬프",
+    filterOpenNow: "지금 가능",
     showingCount: (n) => `${n}곳`,
     sortByDist: "거리순",
     sortByNo: "번호순",
@@ -1190,6 +1352,47 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     toastPrivacyPublic: "공개로 전환되었습니다",
     toastPrivacyPrivate: "비공개로 전환하고 공개 기록을 삭제했습니다",
     toastNicknameUpdated: "공개 닉네임을 저장했습니다",
+    fieldTagsLabel: "현장 정보 태그 (선택)",
+    fieldTags: {
+      "gojoin-available": "고조인 판매",
+      "ink-faint": "스탬프 잉크 흐림",
+      "easy-parking": "주차 편리",
+      "hiking-shoes": "등산화 권장",
+      "free-stamp": "무료 구역 날인",
+      "bus-sparse": "버스 배차 적음",
+    },
+    stampbookModeStamp: "100명성 스탬프",
+    stampbookModeGojoin: "고조인(御城印)첩",
+    gojoinUploadLabel: "고조인 컬렉션 (최대 4장)",
+    gojoinAddBtn: "고조인 추가",
+    gojoinEmptyTitle: "저장된 고조인이 없습니다",
+    gojoinEmptyDesc: "방문 기록에서 고조인(御城印) 사진을 올리면 버전별로 깔끔하게 모아볼 수 있습니다.",
+    gojoinTitlePlaceholder: "버전 메모 (예: 벚꽃 한정)",
+    gojoinEditions: {
+      standard: "일반판",
+      seasonal: "시즌 한정",
+      limited: "수량 한정",
+      night: "야간판",
+      special: "특별판",
+    },
+    gojoinCountLabel: (n) => `고조인 ${n}장`,
+    prefMapHint: "도도부현 클릭 시 지도로 이동",
+    tripBtnLabel: (n) => (n > 0 ? `일정 (${n})` : "여행 루트"),
+    tripAddBtn: "일정 추가",
+    tripAddedBtn: "일정에 포함됨",
+    tripTitle: "명성 투어 루트 플래너",
+    tripDateLabel: "방문 예정일 (휴관 자동 확인)",
+    tripOptimizeBtn: "최적 동선 정렬",
+    tripClearBtn: "비우기",
+    tripOpenGoogleRouteBtn: "Google 지도 다중 경로",
+    tripEmptyTitle: "일정에 추가된 성이 없습니다",
+    tripEmptyDesc: "각 성 상세에서 '일정 추가'를 누르면 휴관일 확인, 동선 최적화, Google 지도 다중 경로를 바로 이용할 수 있습니다.",
+    tripSummaryLine: (s, km) => `${s}곳 · 직선 총거리 약 ${km} km`,
+    tripWarningsCount: (n) => `휴관·동절기 주의 ${n}건`,
+    tripAllClear: "선택한 날짜에 휴관 주의 없음",
+    tripOptimizedToast: "최단 동선으로 정렬했습니다",
+    tripAddedToast: (name) => `${name}을(를) 일정에 추가했습니다`,
+    tripRemovedToast: (name) => `${name}을(를) 일정에서 제거했습니다`,
     shareCardTitle: "명성수첩",
     shareCardDefaultHandle: "여행 기록",
     shareCardTotalLabel: "방문 성 수",
@@ -1237,6 +1440,7 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     filterNational5: "5 National Treasures",
     filterWorldHeritage: "UNESCO",
     filterOffsite: "Off-Site Stamp",
+    filterOpenNow: "Open Now",
     showingCount: (n) => `${n} castles`,
     sortByDist: "Nearest",
     sortByNo: "By #",
@@ -1417,6 +1621,47 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     toastPrivacyPublic: "Profile set to public",
     toastPrivacyPrivate: "Profile set to private & public entries removed",
     toastNicknameUpdated: "Public nickname updated",
+    fieldTagsLabel: "On-site notes (optional)",
+    fieldTags: {
+      "gojoin-available": "Gojoin sold",
+      "ink-faint": "Faint stamp ink",
+      "easy-parking": "Easy parking",
+      "hiking-shoes": "Hiking shoes needed",
+      "free-stamp": "Free stamp access",
+      "bus-sparse": "Infrequent buses",
+    },
+    stampbookModeStamp: "100 Castle Stamps",
+    stampbookModeGojoin: "Gojoin Album",
+    gojoinUploadLabel: "Gojoin Collection (up to 4)",
+    gojoinAddBtn: "Add Gojoin",
+    gojoinEmptyTitle: "No Gojoin collected yet",
+    gojoinEmptyDesc: "Upload vertical Gojoin calligraphy cards when checking in to organize standard & seasonal editions here.",
+    gojoinTitlePlaceholder: "Edition note (e.g. Sakura)",
+    gojoinEditions: {
+      standard: "Standard",
+      seasonal: "Seasonal",
+      limited: "Limited",
+      night: "Night",
+      special: "Special",
+    },
+    gojoinCountLabel: (n) => `${n} Gojoin`,
+    prefMapHint: "Click any prefecture to explore",
+    tripBtnLabel: (n) => (n > 0 ? `Route (${n})` : "Trip Route"),
+    tripAddBtn: "Add to Route",
+    tripAddedBtn: "In Route",
+    tripTitle: "Castle Trip Planner",
+    tripDateLabel: "Planned Date (checks closures)",
+    tripOptimizeBtn: "Optimize Order",
+    tripClearBtn: "Clear",
+    tripOpenGoogleRouteBtn: "Open Multi-Stop Google Maps",
+    tripEmptyTitle: "No castles in your route yet",
+    tripEmptyDesc: "Add castles from the map to check weekday closures, optimize stop order, and launch multi-stop navigation.",
+    tripSummaryLine: (s, km) => `${s} stops · ~${km} km straight-line`,
+    tripWarningsCount: (n) => `${n} closure / winter alert${n > 1 ? "s" : ""}`,
+    tripAllClear: "No closure warnings on selected date",
+    tripOptimizedToast: "Route optimized by shortest distance",
+    tripAddedToast: (name) => `Added ${name} to route`,
+    tripRemovedToast: (name) => `Removed ${name} from route`,
     shareCardTitle: "Meijō Techō",
     shareCardDefaultHandle: "Castle Log",
     shareCardTotalLabel: "VISITED",

@@ -15,11 +15,13 @@ import {
   Copy,
   Check,
   Heart,
+  Route,
 } from "lucide-react";
 import type {
   AuthUser,
   Castle,
   CheckInRecord,
+  FieldTagId,
   Locale,
   PublicCheckIn,
 } from "@/types/castle";
@@ -55,11 +57,13 @@ interface CastleDetailCardProps {
   user: AuthUser | null;
   checkIn?: CheckInRecord;
   isWishlisted: boolean;
+  isInTrip: boolean;
   activeStampIdx: number;
   onChangeStampIdx: (idx: number) => void;
   onBack: () => void;
   onOpenCheckIn: () => void;
   onToggleWishlist: () => void;
+  onToggleTrip: () => void;
   onFocusDualPin: () => void;
   onSelectNearbyCastle: (castle: Castle) => void;
   onOpenAuthModal: () => void;
@@ -73,11 +77,13 @@ export function CastleDetailCard({
   user,
   checkIn,
   isWishlisted,
+  isInTrip,
   activeStampIdx,
   onChangeStampIdx,
   onBack,
   onOpenCheckIn,
   onToggleWishlist,
+  onToggleTrip,
   onFocusDualPin,
   onSelectNearbyCastle,
   onOpenAuthModal,
@@ -148,6 +154,15 @@ export function CastleDetailCard({
   );
 
   const nearbyCastles = useMemo(() => getCastlesNearby(castle, 4), [castle]);
+  const aggregatedFieldTags = useMemo(() => {
+    const counts = new Map<FieldTagId, number>();
+    for (const entry of communityEntries) {
+      for (const tag of entry.fieldTags || []) {
+        counts.set(tag, (counts.get(tag) || 0) + 1);
+      }
+    }
+    return [...counts.entries()].sort((a, b) => b[1] - a[1]);
+  }, [communityEntries]);
   const userCoverPhoto = checkIn?.photos?.[0]?.dataUrl;
   const displayName = getCastleName(castle, locale);
   const prefName = getPrefectureName(castle.prefectureCode, locale);
@@ -243,22 +258,37 @@ export function CastleDetailCard({
           {t.backToList}
         </button>
 
-        <button
-          type="button"
-          onClick={onToggleWishlist}
-          className={`inline-flex items-center gap-1 text-xs font-medium transition ${
-            isWishlisted
-              ? "text-[var(--kuchiba)]"
-              : "text-ink-muted hover:text-ink"
-          }`}
-        >
-          <Bookmark
-            className={`h-3.5 w-3.5 ${
-              isWishlisted ? "fill-[var(--kuchiba)] text-[var(--kuchiba)]" : ""
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={onToggleTrip}
+            className={`inline-flex items-center gap-1 text-xs font-medium transition ${
+              isInTrip
+                ? "text-shuniku"
+                : "text-ink-muted hover:text-ink"
             }`}
-          />
-          {isWishlisted ? t.wishlisted : t.addWishlist}
-        </button>
+          >
+            <Route className="h-3.5 w-3.5" />
+            {isInTrip ? t.tripAddedBtn : t.tripAddBtn}
+          </button>
+
+          <button
+            type="button"
+            onClick={onToggleWishlist}
+            className={`inline-flex items-center gap-1 text-xs font-medium transition ${
+              isWishlisted
+                ? "text-[var(--kuchiba)]"
+                : "text-ink-muted hover:text-ink"
+            }`}
+          >
+            <Bookmark
+              className={`h-3.5 w-3.5 ${
+                isWishlisted ? "fill-[var(--kuchiba)] text-[var(--kuchiba)]" : ""
+              }`}
+            />
+            {isWishlisted ? t.wishlisted : t.addWishlist}
+          </button>
+        </div>
       </div>
 
       {/* Scrollable Clean Editorial Body */}
@@ -544,8 +574,11 @@ export function CastleDetailCard({
             )}
           </section>
 
-          {/* Traveler's Own Photos & Notes */}
-          {checkIn && (checkIn.note || checkIn.photos.length > 0) && (
+          {/* Traveler's Own Photos, Gojoin & Notes */}
+          {checkIn &&
+            (checkIn.note ||
+              checkIn.photos.length > 0 ||
+              (checkIn.gojoin && checkIn.gojoin.length > 0)) && (
             <section className="border-washi mt-5 space-y-3 border-t pt-5">
               <div className="flex items-center justify-between">
                 <h2 className="text-ink font-editorial text-sm font-bold">
@@ -575,6 +608,29 @@ export function CastleDetailCard({
                         alt={`${displayName} ${idx + 1}`}
                         className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                       />
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {checkIn.gojoin && checkIn.gojoin.length > 0 && (
+                <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+                  {checkIn.gojoin.map((gj) => (
+                    <button
+                      key={gj.id}
+                      type="button"
+                      onClick={() => setLightboxUrl(gj.dataUrl)}
+                      className="border-washi bg-washi-tint relative h-24 w-16 shrink-0 overflow-hidden rounded-lg border"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={gj.dataUrl}
+                        alt={t.gojoinEditions[gj.edition]}
+                        className="h-full w-full object-cover"
+                      />
+                      <span className="absolute inset-x-0 bottom-0 truncate bg-[#1A1916]/75 px-1 py-0.5 text-[8.5px] text-[#FBF9F3]">
+                        {gj.title?.trim() || t.gojoinEditions[gj.edition]}
+                      </span>
                     </button>
                   ))}
                 </div>
@@ -640,6 +696,23 @@ export function CastleDetailCard({
             <h2 className="text-ink font-editorial text-sm font-bold">
               {t.castleCommunityTitle(communityEntries.length)}
             </h2>
+
+            {aggregatedFieldTags.length > 0 && (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {aggregatedFieldTags.map(([tagId, cnt]) => (
+                  <span
+                    key={tagId}
+                    className="border-washi bg-washi-base text-ink-muted inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10.5px] font-medium"
+                  >
+                    <span>{t.fieldTags[tagId]}</span>
+                    <span className="text-shuniku font-tabular font-semibold">
+                      {cnt}
+                    </span>
+                  </span>
+                ))}
+              </div>
+            )}
+
             {communityEntries.length === 0 ? (
               <p className="text-ink-soft mt-2 text-xs leading-relaxed">
                 {t.castleCommunityEmpty}
@@ -706,6 +779,19 @@ export function CastleDetailCard({
                         <p className="text-ink-body text-xs leading-relaxed">
                           {entry.note}
                         </p>
+                      )}
+
+                      {entry.fieldTags && entry.fieldTags.length > 0 && (
+                        <div className="flex flex-wrap gap-1">
+                          {entry.fieldTags.map((tagId) => (
+                            <span
+                              key={tagId}
+                              className="bg-washi-tint text-ink-muted rounded px-1.5 py-0.5 text-[9.5px]"
+                            >
+                              {t.fieldTags[tagId]}
+                            </span>
+                          ))}
+                        </div>
                       )}
 
                       {entry.coverPhoto && (

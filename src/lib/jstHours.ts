@@ -189,6 +189,89 @@ export function evaluateStampStatus(
 }
 
 /**
+ * Fast check for the "Open Now (JST)" live map filter.
+ */
+export function isStampOpenNow(spot: StampSpot, now: Date = new Date()): boolean {
+  const res = evaluateStampStatus(spot, "en", now);
+  return (
+    res.kind === "open" ||
+    res.kind === "always-open" ||
+    res.kind === "closing-soon"
+  );
+}
+
+export interface PlannedDateCheck {
+  kind: "ok" | "closed-day" | "winter-warn";
+  weekdayLabel: string;
+  warning?: string;
+}
+
+/**
+ * Evaluate whether a stamp spot has a weekday closure or winter closure warning
+ * on a planned trip date (YYYY-MM-DD).
+ */
+export function evaluateStampForDate(
+  spot: StampSpot,
+  isoDate: string,
+  locale: Locale = "zh-TW"
+): PlannedDateCheck {
+  const parts = isoDate.split("-").map((n) => parseInt(n, 10));
+  const y = parts[0] || 2026;
+  const m = parts[1] || 1;
+  const d = parts[2] || 1;
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  const weekday = dt.getUTCDay();
+  const wd = WEEKDAYS_BY_LOCALE[locale][weekday];
+
+  if (spot.is24h) {
+    return { kind: "ok", weekdayLabel: wd };
+  }
+
+  if (spot.winterClosed && (m === 12 || m <= 3)) {
+    const msgs: Record<Locale, string> = {
+      "zh-TW": `冬季（${m}月）可能休館或積雪封山`,
+      "zh-CN": `冬季（${m}月）可能休馆或积雪封山`,
+      ja: `冬期（${m}月）は休館・積雪の可能性`,
+      ko: `동절기(${m}월) 휴관·적설 가능성`,
+      en: `Possible winter closure (month ${m})`,
+    };
+    return { kind: "winter-warn", weekdayLabel: wd, warning: msgs[locale] };
+  }
+
+  if (spot.closedWeekdays.includes(weekday)) {
+    const msgs: Record<Locale, string> = {
+      "zh-TW": `週${wd}可能公休，建議調換日期或確認替代點`,
+      "zh-CN": `周${wd}可能公休，建议调换日期或确认替代点`,
+      ja: `${wd}曜日は休館日の可能性あり`,
+      ko: `${wd}요일 휴관 가능성 — 일정 조정 권장`,
+      en: `Typically closed on ${wd} — verify backup spot`,
+    };
+    return { kind: "closed-day", weekdayLabel: wd, warning: msgs[locale] };
+  }
+
+  return { kind: "ok", weekdayLabel: wd };
+}
+
+/**
+ * Official Google Maps multi-stop route URL (up to 9 waypoints + origin + destination).
+ */
+export function buildGoogleMapsMultiStopUrl(
+  points: { lat: number; lng: number }[]
+): string {
+  if (points.length === 0) return "https://www.google.com/maps";
+  if (points.length === 1) {
+    return buildGoogleMapsDirectionUrl(points[0].lat, points[0].lng);
+  }
+  const first = points[0];
+  const last = points[points.length - 1];
+  const middle = points.slice(1, -1).slice(0, 8);
+  const base = `https://www.google.com/maps/dir/?api=1&origin=${first.lat},${first.lng}&destination=${last.lat},${last.lng}`;
+  if (middle.length === 0) return base;
+  const wp = middle.map((p) => `${p.lat},${p.lng}`).join("|");
+  return `${base}&waypoints=${encodeURIComponent(wp)}`;
+}
+
+/**
  * Official Google Maps Directions URL using exact decimal coordinates.
  * Avoids invalid `Name@lat,lng` syntax and avoids forcing walking mode across oceans.
  */

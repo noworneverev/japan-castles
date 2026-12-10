@@ -10,7 +10,12 @@ import {
   setDoc,
   type Unsubscribe,
 } from "firebase/firestore";
-import type { CheckInPhoto, CheckInRecord, WishlistItem } from "@/types/castle";
+import type {
+  CheckInPhoto,
+  CheckInRecord,
+  GojoinEntry,
+  WishlistItem,
+} from "@/types/castle";
 import { getFirebaseDb } from "./client";
 
 function extractUid(userId: string): string {
@@ -67,6 +72,12 @@ export async function pushCheckInToFirestore(
         dataUrl: await shrinkPhotoForFirestore(p.dataUrl),
       }))
     );
+    const syncedGojoin: GojoinEntry[] = await Promise.all(
+      (record.gojoin || []).slice(0, 4).map(async (g) => ({
+        ...g,
+        dataUrl: await shrinkPhotoForFirestore(g.dataUrl),
+      }))
+    );
     const syncedStampPhoto = record.stampPhotoUrl
       ? await shrinkPhotoForFirestore(record.stampPhotoUrl)
       : undefined;
@@ -79,6 +90,11 @@ export async function pushCheckInToFirestore(
       rating: record.rating,
       note: record.note,
       photos: syncedPhotos,
+      gojoin: syncedGojoin.length > 0 ? syncedGojoin : deleteField(),
+      fieldTags:
+        record.fieldTags && record.fieldTags.length > 0
+          ? record.fieldTags
+          : deleteField(),
       verifiedByGps: Boolean(record.verifiedByGps),
       stampPhotoUrl: syncedStampPhoto ?? deleteField(),
       weather: record.weather ?? deleteField(),

@@ -474,6 +474,19 @@ export function CommunityView({
                           </p>
                         )}
 
+                        {entry.fieldTags && entry.fieldTags.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5">
+                            {entry.fieldTags.map((tagId) => (
+                              <span
+                                key={tagId}
+                                className="border-washi bg-washi-base text-ink-muted rounded-full border px-2 py-0.5 text-[10.5px] font-medium"
+                              >
+                                {t.fieldTags[tagId]}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+
                         {entry.coverPhoto && (
                           <button
                             type="button"

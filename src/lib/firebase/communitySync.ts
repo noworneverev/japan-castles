@@ -213,6 +213,10 @@ export async function publishPublicCheckIn(
       note: record.note || "",
       coverPhoto: coverPhoto ?? deleteField(),
       verifiedByGps: Boolean(record.verifiedByGps),
+      fieldTags:
+        record.fieldTags && record.fieldTags.length > 0
+          ? record.fieldTags
+          : deleteField(),
       likes: existingLikes,
     };
 

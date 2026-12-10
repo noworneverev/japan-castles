@@ -92,6 +92,34 @@ export interface CheckInPhoto {
   takenAt: string;
 }
 
+export type FieldTagId =
+  | "gojoin-available"
+  | "ink-faint"
+  | "easy-parking"
+  | "hiking-shoes"
+  | "free-stamp"
+  | "bus-sparse";
+
+export type GojoinEdition =
+  | "standard"
+  | "seasonal"
+  | "limited"
+  | "night"
+  | "special";
+
+export interface GojoinEntry {
+  id: string;
+  dataUrl: string;
+  edition: GojoinEdition;
+  acquiredAt: string;
+  title?: string;
+}
+
+export interface TripPlan {
+  date: string; // YYYY-MM-DD
+  castleIds: number[];
+}
+
 export interface CheckInRecord {
   castleId: number;
   stampedAt: string;
@@ -99,6 +127,10 @@ export interface CheckInRecord {
   stampSpotName?: string;
   /** Optional photo/scan of the traveler's real physical 100 Famous Castles ink stamp or Gojoin */
   stampPhotoUrl?: string;
+  /** Digital Gojoin (御城印) collection for this castle (supports multiple editions) */
+  gojoin?: GojoinEntry[];
+  /** Quick one-tap on-site field notes shared with fellow travelers */
+  fieldTags?: FieldTagId[];
   rating: 1 | 2 | 3 | 4 | 5;
   weather?: "sunny" | "cloudy" | "rainy" | "sakura" | "autumn" | "snow";
   note: string;
@@ -153,5 +185,6 @@ export interface PublicCheckIn {
   note: string;
   coverPhoto?: string;
   verifiedByGps?: boolean;
+  fieldTags?: FieldTagId[];
   likes: Record<string, boolean>;
 }

@@ -1,8 +1,22 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
-import { MapPin, Search, CheckCircle2, Camera, Stamp } from "lucide-react";
-import type { Castle, CheckInRecord, Locale, RegionId } from "@/types/castle";
+import React, { useEffect, useMemo, useState } from "react";
+import {
+  MapPin,
+  Search,
+  CheckCircle2,
+  Camera,
+  Stamp,
+  ScrollText,
+  X,
+} from "lucide-react";
+import type {
+  Castle,
+  CheckInRecord,
+  GojoinEntry,
+  Locale,
+  RegionId,
+} from "@/types/castle";
 import { REGIONS } from "@/data/castles";
 import { REGION_NAMES, UI_COPY } from "@/lib/i18n/translations";
 import {
@@ -28,10 +42,48 @@ export function StampBookView({
   onOpenCheckIn,
 }: StampBookViewProps) {
   const t = UI_COPY[locale];
+  const [viewMode, setViewMode] = useState<"stamps" | "gojoin">("stamps");
   const [seriesTab, setSeriesTab] = useState<"all" | "100" | "zoku100">("all");
   const [statusTab, setStatusTab] = useState<"all" | "stamped" | "unstamped">("all");
   const [regionFilter, setRegionFilter] = useState<RegionId | "all">("all");
   const [query, setQuery] = useState("");
+  const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!lightboxUrl) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setLightboxUrl(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [lightboxUrl]);
+
+  const gojoinGallery = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const items: { castle: Castle; entry: GojoinEntry }[] = [];
+    for (const c of castles) {
+      if (seriesTab !== "all" && c.series !== seriesTab) continue;
+      if (regionFilter !== "all" && c.regionId !== regionFilter) continue;
+      const rec = checkIns[c.id];
+      if (!rec?.gojoin || rec.gojoin.length === 0) continue;
+      if (q) {
+        const hay = `${c.code} ${c.nameZh} ${c.nameZhCn || ""} ${c.nameJa} ${c.nameKo || ""} ${c.nameEn || ""} ${getPrefectureName(c.prefectureCode, locale)}`.toLowerCase();
+        if (!hay.includes(q)) continue;
+      }
+      for (const entry of rec.gojoin) {
+        items.push({ castle: c, entry });
+      }
+    }
+    return items.sort((a, b) =>
+      (b.entry.acquiredAt || "").localeCompare(a.entry.acquiredAt || "")
+    );
+  }, [castles, checkIns, seriesTab, regionFilter, query, locale]);
+
+  const totalGojoinCount = useMemo(
+    () =>
+      Object.values(checkIns).reduce((sum, r) => sum + (r.gojoin?.length || 0), 0),
+    [checkIns]
+  );
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -58,9 +110,40 @@ export function StampBookView({
         {/* Minimal Header (Zero AI eyebrow / marketing pitch) */}
         <header className="border-washi flex flex-col justify-between gap-4 border-b pb-5 md:flex-row md:items-end">
           <div>
-            <h1 className="text-ink font-editorial text-2xl font-bold sm:text-3xl">
-              {t.stampbookTitle}
-            </h1>
+            <div className="flex flex-wrap items-center gap-3">
+              <h1 className="text-ink font-editorial text-2xl font-bold sm:text-3xl">
+                {t.stampbookTitle}
+              </h1>
+              <div className="bg-washi-tint inline-flex rounded-full p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setViewMode("stamps")}
+                  className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
+                    viewMode === "stamps"
+                      ? "bg-[var(--sumi-ink)] text-[var(--washi-card)]"
+                      : "text-ink-muted hover:text-ink"
+                  }`}
+                >
+                  {t.stampbookModeStamp}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode("gojoin")}
+                  className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold transition ${
+                    viewMode === "gojoin"
+                      ? "bg-shuniku text-[#FBF9F3]"
+                      : "text-ink-muted hover:text-ink"
+                  }`}
+                >
+                  <span>{t.stampbookModeGojoin}</span>
+                  {totalGojoinCount > 0 && (
+                    <span className="font-tabular text-[10.5px] opacity-85">
+                      ({totalGojoinCount})
+                    </span>
+                  )}
+                </button>
+              </div>
+            </div>
             <p className="text-ink-soft mt-1.5 text-[11.5px]">
               {t.stampbookNote}
             </p>
@@ -173,8 +256,72 @@ export function StampBookView({
           ))}
         </div>
 
-        {/* Stamp Notebook Grid */}
-        {filtered.length === 0 ? (
+        {/* Digital Gojoin Album OR Stamp Notebook Grid */}
+        {viewMode === "gojoin" ? (
+          gojoinGallery.length === 0 ? (
+            <div className="washi-surface border-washi mt-10 rounded-2xl border py-14 px-6 text-center">
+              <ScrollText className="text-ink-soft mx-auto h-7 w-7 opacity-60" />
+              <p className="text-ink mt-3 font-editorial text-lg font-bold">
+                {t.gojoinEmptyTitle}
+              </p>
+              <p className="text-ink-muted mx-auto mt-1.5 max-w-md text-xs leading-relaxed">
+                {t.gojoinEmptyDesc}
+              </p>
+            </div>
+          ) : (
+            <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+              {gojoinGallery.map(({ castle, entry }) => (
+                <article
+                  key={entry.id}
+                  className="washi-surface border-washi group flex flex-col overflow-hidden rounded-2xl border transition hover:border-[var(--shuniku)]/50"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setLightboxUrl(entry.dataUrl)}
+                    className="bg-washi-tint relative aspect-[2/3] w-full overflow-hidden"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={entry.dataUrl}
+                      alt={`${getCastleName(castle, locale)} ${t.gojoinEditions[entry.edition]}`}
+                      loading="lazy"
+                      className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
+                    />
+                    <span className="absolute left-2 top-2 rounded-md bg-[#1A1916]/80 px-2 py-0.5 text-[10px] font-medium text-[#FBF9F3] backdrop-blur-xs">
+                      {entry.title?.trim() || t.gojoinEditions[entry.edition]}
+                    </span>
+                  </button>
+                  <div className="flex flex-1 flex-col justify-between p-3">
+                    <div>
+                      <p className="text-ink-soft font-tabular text-[10px]">
+                        NO.{castle.code} · {entry.acquiredAt}
+                      </p>
+                      <h3 className="text-ink mt-0.5 truncate font-editorial text-sm font-bold">
+                        {getCastleName(castle, locale)}
+                      </h3>
+                    </div>
+                    <div className="border-washi mt-2.5 grid grid-cols-2 gap-1.5 border-t pt-2">
+                      <button
+                        type="button"
+                        onClick={() => onSelectOnMap(castle)}
+                        className="bg-washi-base text-ink-muted hover:text-ink rounded-lg py-1 text-[10.5px] font-medium transition"
+                      >
+                        {t.cardMapBtn}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onOpenCheckIn(castle)}
+                        className="bg-shuniku-tint text-shuniku hover:bg-shuniku hover:text-[#FBF9F3] rounded-lg py-1 text-[10.5px] font-semibold transition"
+                      >
+                        {t.cardNoteBtn}
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )
+        ) : filtered.length === 0 ? (
           <div className="border-washi-strong bg-washi-card/70 mt-12 rounded-2xl border border-dashed p-12 text-center">
             <p className="text-ink font-editorial text-lg font-semibold">
               {t.stampbookEmptyTitle}
@@ -207,6 +354,15 @@ export function StampBookView({
                       NO.{castle.code}
                     </span>
                     <div className="flex items-center gap-1">
+                      {rec?.gojoin && rec.gojoin.length > 0 && (
+                        <span
+                          className="bg-shuniku-tint text-shuniku inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 font-tabular text-[9.5px] font-semibold"
+                          title={t.gojoinCountLabel(rec.gojoin.length)}
+                        >
+                          <ScrollText className="h-2.5 w-2.5" />
+                          {rec.gojoin.length}
+                        </span>
+                      )}
                       {rec?.photos && rec.photos.length > 0 && (
                         <span className="bg-washi-tint text-ink-muted inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 font-tabular text-[9.5px]">
                           <Camera className="h-2.5 w-2.5" />
@@ -272,6 +428,28 @@ export function StampBookView({
           </div>
         )}
       </div>
+
+      {lightboxUrl && (
+        <div
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/88 p-4 backdrop-blur-sm"
+          onClick={() => setLightboxUrl(null)}
+        >
+          <button
+            type="button"
+            onClick={() => setLightboxUrl(null)}
+            className="absolute right-4 top-4 rounded-full bg-white/15 p-2 text-white hover:bg-white/25"
+            aria-label="Close"
+          >
+            <X className="h-5 w-5" />
+          </button>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={lightboxUrl}
+            alt="Gojoin"
+            className="max-h-[88dvh] max-w-[92vw] rounded-lg object-contain shadow-2xl"
+          />
+        </div>
+      )}
     </div>
   );
 }

@@ -9,7 +9,7 @@ import type {
   RegionId,
   ThemeMode,
 } from "@/types/castle";
-import { JAPAN_DEFAULT_VIEW, REGIONS } from "@/data/castles";
+import { CASTLE_BY_ID, JAPAN_DEFAULT_VIEW, REGIONS } from "@/data/castles";
 import { formatDistance } from "@/lib/jstHours";
 import {
   getCastleName,
@@ -31,11 +31,19 @@ interface CastleMapProps {
   locale: Locale;
   userCoords: { lat: number; lng: number } | null;
   focusRequest: {
-    type: "castle" | "dual-pin" | "region" | "japan" | "user" | "fit-filtered";
+    type:
+      | "castle"
+      | "dual-pin"
+      | "region"
+      | "japan"
+      | "user"
+      | "fit-filtered"
+      | "fit-trip";
     castleId?: number;
     regionId?: RegionId;
     nonce: number;
   } | null;
+  tripCastleIds?: number[];
   onSelectCastle: (castle: Castle, source?: "map" | "list") => void;
   onMapEmptyClick?: () => void;
   isDesktopSidebarOpen: boolean;
@@ -254,6 +262,48 @@ function createStampSpotSprite(
   };
 }
 
+function createTripStopBadgeSprite(
+  orderNum: number,
+  isDark: boolean
+): { width: number; height: number; data: Uint8Array } {
+  const dpr = 2;
+  const size = 28;
+  const canvas = document.createElement("canvas");
+  canvas.width = size * dpr;
+  canvas.height = size * dpr;
+  const ctx = canvas.getContext("2d")!;
+  ctx.scale(dpr, dpr);
+
+  ctx.save();
+  ctx.shadowColor = "rgba(0,0,0,0.34)";
+  ctx.shadowBlur = 4;
+  ctx.shadowOffsetY = 1.5;
+  ctx.fillStyle = isDark ? "#7AA2C7" : "#29425B";
+  ctx.beginPath();
+  ctx.arc(size / 2, size / 2, 11, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  ctx.strokeStyle = "#FFFFFF";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(size / 2, size / 2, 11, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.fillStyle = "#FFFFFF";
+  ctx.font = "700 12px 'JetBrains Mono', monospace";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(String(orderNum), size / 2, size / 2 + 0.5);
+
+  const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  return {
+    width: canvas.width,
+    height: canvas.height,
+    data: new Uint8Array(imgData.data.buffer),
+  };
+}
+
 function buildMapStyle(
   mapTheme: MapThemeMode,
   themeMode: ThemeMode
@@ -446,6 +496,7 @@ export function CastleMap({
   locale,
   userCoords,
   focusRequest,
+  tripCastleIds = [],
   onSelectCastle,
   onMapEmptyClick,
   isDesktopSidebarOpen,
@@ -540,11 +591,39 @@ export function CastleMap({
     };
 
     ensureSrc("castles-src", castlesData);
+    ensureSrc("trip-route-line-src", emptyFC);
+    ensureSrc("trip-route-stops-src", emptyFC);
     ensureSrc("dual-pin-line-src", arcData);
     ensureSrc("filtered-labels-src", emptyFC);
     ensureSrc("selected-pin-src", emptyFC);
     ensureSrc("stamp-pin-src", emptyFC);
     ensureSrc("user-loc-src", emptyFC);
+
+    if (!map.getLayer("trip-route-line-casing")) {
+      map.addLayer({
+        id: "trip-route-line-casing",
+        type: "line",
+        source: "trip-route-line-src",
+        paint: {
+          "line-color": isDark ? "#151411" : "#FFFFFF",
+          "line-width": 6,
+          "line-opacity": 0.9,
+        },
+      });
+    }
+
+    if (!map.getLayer("trip-route-line")) {
+      map.addLayer({
+        id: "trip-route-line",
+        type: "line",
+        source: "trip-route-line-src",
+        paint: {
+          "line-color": isDark ? "#7AA2C7" : "#29425B",
+          "line-width": 3,
+          "line-dasharray": [3, 2],
+        },
+      });
+    }
 
     if (!map.getLayer("dual-pin-line-casing")) {
       map.addLayer({
@@ -784,6 +863,21 @@ export function CastleMap({
           "icon-image": ["get", "imgKey"],
           "icon-anchor": "top",
           "icon-offset": [0, 12],
+          "icon-allow-overlap": true,
+          "icon-ignore-placement": true,
+        },
+      });
+    }
+
+    // Numbered Trip Planner Stop Badges (60fps WebGL)
+    if (!map.getLayer("trip-route-stops-layer")) {
+      map.addLayer({
+        id: "trip-route-stops-layer",
+        type: "symbol",
+        source: "trip-route-stops-src",
+        layout: {
+          "icon-image": ["get", "imgKey"],
+          "icon-anchor": "center",
           "icon-allow-overlap": true,
           "icon-ignore-placement": true,
         },
@@ -1096,6 +1190,47 @@ export function CastleMap({
       features: userFeatures,
     });
 
+    // 7. Trip Planner Route Polyline & Numbered Stop Badges (60fps WebGL)
+    const tripStops = tripCastleIds
+      .map((id) => CASTLE_BY_ID.get(id))
+      .filter((c): c is Castle => Boolean(c));
+    const routeLineFeatures: GeoJSON.Feature[] =
+      tripStops.length >= 2
+        ? [
+            {
+              type: "Feature",
+              geometry: {
+                type: "LineString",
+                coordinates: tripStops.map((c) => [c.lng, c.lat]),
+              },
+              properties: {},
+            },
+          ]
+        : [];
+    (map.getSource("trip-route-line-src") as maplibregl.GeoJSONSource | undefined)?.setData({
+      type: "FeatureCollection",
+      features: routeLineFeatures,
+    });
+
+    const stopBadgeFeatures: GeoJSON.Feature[] = tripStops.map((c, idx) => {
+      const num = idx + 1;
+      const bKey = `trip-stop-${num}-${themeMode}`;
+      if (!map.hasImage(bKey)) {
+        const sp = createTripStopBadgeSprite(num, isDark);
+        map.addImage(bKey, sp, { pixelRatio: 2 });
+        addedSpritesRef.current.add(bKey);
+      }
+      return {
+        type: "Feature",
+        geometry: { type: "Point", coordinates: [c.lng, c.lat] },
+        properties: { id: c.id, imgKey: bKey },
+      };
+    });
+    (map.getSource("trip-route-stops-src") as maplibregl.GeoJSONSource | undefined)?.setData({
+      type: "FeatureCollection",
+      features: stopBadgeFeatures,
+    });
+
     map.triggerRepaint();
   }, [
     castles,
@@ -1104,6 +1239,7 @@ export function CastleMap({
     selectedCastle,
     activeStampIdx,
     userCoords,
+    tripCastleIds,
     locale,
     themeMode,
     styleSeq,
@@ -1159,6 +1295,34 @@ export function CastleMap({
             right: padding.right + 36,
           },
           maxZoom: 11,
+          duration: 850,
+        });
+      }
+      return;
+    }
+
+    if (focusRequest.type === "fit-trip") {
+      const stops = tripCastleIds
+        .map((id) => CASTLE_BY_ID.get(id))
+        .filter((c): c is Castle => Boolean(c));
+      if (stops.length === 1) {
+        map.flyTo({
+          center: [stops[0].lng, stops[0].lat],
+          zoom: 11.5,
+          padding,
+          duration: 800,
+        });
+      } else if (stops.length > 1) {
+        const bounds = new maplibregl.LngLatBounds();
+        for (const c of stops) bounds.extend([c.lng, c.lat]);
+        map.fitBounds(bounds, {
+          padding: {
+            top: padding.top + 40,
+            bottom: padding.bottom + 40,
+            left: padding.left + 40,
+            right: padding.right + 40,
+          },
+          maxZoom: 12,
           duration: 850,
         });
       }

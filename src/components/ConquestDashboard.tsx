@@ -22,9 +22,9 @@ import {
   getCastleName,
   getCastleTypeLabel,
   getPrefectureName,
-  getPrefectureShort,
 } from "@/lib/i18n/castleText";
 import { CastleSeal } from "./CastleSeal";
+import { JAPAN_PREF_TILES, JapanPrefectureMap } from "./JapanPrefectureMap";
 
 interface ConquestDashboardProps {
   castles: Castle[];
@@ -33,6 +33,7 @@ interface ConquestDashboardProps {
   checkIns: Record<number, CheckInRecord>;
   user: AuthUser | null;
   onJumpToRegionOnMap: (regionId: RegionId) => void;
+  onJumpToPrefectureOnMap: (prefCode: string) => void;
   onSelectCastleOnMap: (castle: Castle) => void;
 }
 
@@ -43,6 +44,7 @@ export function ConquestDashboard({
   checkIns,
   user,
   onJumpToRegionOnMap,
+  onJumpToPrefectureOnMap,
   onSelectCastleOnMap,
 }: ConquestDashboardProps) {
   const t = UI_COPY[locale];
@@ -263,32 +265,65 @@ export function ConquestDashboard({
       });
 
       ctx.fillStyle = pal.ink;
-      ctx.font = "700 28px serif";
-      ctx.fillText(t.shareCardRegionTitle, 92, 600);
+      ctx.font = "700 26px serif";
+      ctx.fillText(t.prefSectionTitle, 92, 588);
+
+      // Draw crisp 47-prefecture Japan silhouette choropleth right onto the PNG poster!
+      const prefMapByCode = new Map(stats.prefStats.map((p) => [p.code, p]));
+      const tileCell = 23;
+      const tileGap = 3;
+      const mapStartX = 92;
+      const mapStartY = 612;
+      for (const tile of JAPAN_PREF_TILES) {
+        const st = prefMapByCode.get(tile.code);
+        const isFull = Boolean(st && st.total > 0 && st.stamped === st.total);
+        const isPartial = Boolean(st && st.stamped > 0 && !isFull);
+        const tx = mapStartX + tile.col * (tileCell + tileGap);
+        const ty = mapStartY + tile.row * (tileCell + tileGap);
+        const tw = tile.w * tileCell + (tile.w - 1) * tileGap;
+        const th = tile.h * tileCell + (tile.h - 1) * tileGap;
+
+        ctx.fillStyle = isFull
+          ? pal.vermilion
+          : isPartial
+            ? isDark
+              ? "rgba(224, 86, 69, 0.34)"
+              : "rgba(185, 55, 40, 0.24)"
+            : pal.track;
+        ctx.fillRect(tx, ty, tw, th);
+        if (isPartial || isFull) {
+          ctx.strokeStyle = pal.vermilion;
+          ctx.lineWidth = 1;
+          ctx.strokeRect(tx, ty, tw, th);
+        }
+      }
+
+      // 8-Region compact progress bars beside the Japan map
+      ctx.fillStyle = pal.ink;
+      ctx.font = "700 26px serif";
+      ctx.fillText(t.shareCardRegionTitle, 536, 588);
 
       stats.regionStats.forEach((r, idx) => {
-        const col = idx % 2;
-        const row = Math.floor(idx / 2);
-        const rx = 92 + col * 468;
-        const ry = 648 + row * 84;
-        const barW = 428;
+        const rx = 536;
+        const ry = 632 + idx * 41;
+        const barW = 452;
 
         ctx.fillStyle = pal.ink;
-        ctx.font = "600 21px sans-serif";
+        ctx.font = "600 18px sans-serif";
         ctx.fillText(r.label, rx, ry);
 
         ctx.textAlign = "right";
         ctx.fillStyle = pal.muted;
-        ctx.font = "600 21px monospace";
+        ctx.font = "600 18px monospace";
         ctx.fillText(`${r.stamped} / ${r.total}`, rx + barW, ry);
         ctx.textAlign = "left";
 
         ctx.fillStyle = pal.track;
-        ctx.fillRect(rx, ry + 16, barW, 12);
+        ctx.fillRect(rx, ry + 10, barW, 8);
         ctx.fillStyle = r.stamped === r.total && r.total > 0 ? pal.green : pal.vermilion;
         const fillW =
-          r.total > 0 ? Math.max(r.stamped > 0 ? 12 : 0, (r.stamped / r.total) * barW) : 0;
-        ctx.fillRect(rx, ry + 16, fillW, 12);
+          r.total > 0 ? Math.max(r.stamped > 0 ? 8 : 0, (r.stamped / r.total) * barW) : 0;
+        ctx.fillRect(rx, ry + 10, fillW, 8);
       });
 
       ctx.fillStyle = pal.ink;
@@ -506,19 +541,22 @@ export function ConquestDashboard({
           </div>
         </section>
 
-        {/* 47 Prefectures Grid */}
-        <section className="washi-surface border-washi rounded-2xl border p-6">
+        {/* 47 Prefectures Interactive Japan Choropleth Map */}
+        <section className="washi-surface border-washi rounded-2xl border p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-ink font-editorial text-lg font-bold">
-              {t.prefSectionTitle}
-            </h2>
+            <div>
+              <h2 className="text-ink font-editorial text-lg font-bold">
+                {t.prefSectionTitle}
+              </h2>
+              <p className="text-ink-soft mt-0.5 text-[11px]">{t.prefMapHint}</p>
+            </div>
             <div className="text-ink-muted flex items-center gap-3 text-[11px]">
               <span className="inline-flex items-center gap-1">
                 <span className="border-washi bg-washi-base h-2.5 w-2.5 rounded-xs border" />
                 {t.prefLegendNone}
               </span>
               <span className="inline-flex items-center gap-1">
-                <span className="bg-shuniku-tint border-[var(--shuniku)]/40 h-2.5 w-2.5 rounded-xs border" />
+                <span className="bg-shuniku-tint border-[var(--shuniku)]/55 h-2.5 w-2.5 rounded-xs border" />
                 {t.prefLegendPartial}
               </span>
               <span className="inline-flex items-center gap-1">
@@ -528,36 +566,12 @@ export function ConquestDashboard({
             </div>
           </div>
 
-          <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10">
-            {stats.prefStats.map((p) => {
-              const isFull = p.stamped === p.total && p.total > 0;
-              const isPartial = p.stamped > 0 && !isFull;
-              return (
-                <button
-                  key={p.code}
-                  type="button"
-                  onClick={() => onJumpToRegionOnMap(p.regionId)}
-                  className={`rounded-xl border px-2 py-2 text-center transition hover:scale-[1.03] ${
-                    isFull
-                      ? "border-[var(--shuniku)] bg-shuniku text-[#FBF9F3]"
-                      : isPartial
-                        ? "border-[var(--shuniku)]/45 bg-shuniku-tint text-shuniku"
-                        : "border-washi bg-washi-base/75 text-ink-muted hover:border-[var(--washi-line-strong)]"
-                  }`}
-                >
-                  <p className="truncate text-[11px] font-semibold">
-                    {getPrefectureShort(p.code, locale)}
-                  </p>
-                  <p
-                    className={`mt-0.5 font-tabular text-[10px] ${
-                      isFull ? "text-[#FBF9F3]/85" : "opacity-75"
-                    }`}
-                  >
-                    {p.stamped}/{p.total}
-                  </p>
-                </button>
-              );
-            })}
+          <div className="mt-4">
+            <JapanPrefectureMap
+              prefStats={stats.prefStats}
+              locale={locale}
+              onSelectPrefecture={onJumpToPrefectureOnMap}
+            />
           </div>
         </section>
 

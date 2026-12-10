@@ -26,6 +26,7 @@ import {
   Sun,
   Moon,
   Globe,
+  Route,
 } from "lucide-react";
 import type {
   AuthUser,
@@ -35,6 +36,7 @@ import type {
   Locale,
   RegionId,
   ThemeMode,
+  TripPlan,
   WishlistItem,
 } from "@/types/castle";
 import { CASTLES, CASTLE_BY_ID, REGIONS, haversineKm } from "@/data/castles";
@@ -75,7 +77,11 @@ import {
   republishAllPublicData,
   saveCommunitySettings,
 } from "@/lib/firebase/communitySync";
-import { evaluateStampStatus, getJstParts } from "@/lib/jstHours";
+import {
+  evaluateStampStatus,
+  getJstParts,
+  isStampOpenNow,
+} from "@/lib/jstHours";
 import { LOCALES, REGION_NAMES, UI_COPY } from "@/lib/i18n/translations";
 import {
   getCastleName,
@@ -92,6 +98,10 @@ import { StampBookView } from "./StampBookView";
 import { ConquestDashboard } from "./ConquestDashboard";
 import { CommunityView } from "./CommunityView";
 import { AuthModal } from "./AuthModal";
+import {
+  TripPlannerModal,
+  optimizeCastleRouteOrder,
+} from "./TripPlannerModal";
 
 const CastleMap = dynamic(
   () => import("./CastleMap").then((mod) => mod.CastleMap),
@@ -141,8 +151,17 @@ export function MeijoApp() {
   const [seriesFilter, setSeriesFilter] = useState<SeriesFilter>("all");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [curatedTag, setCuratedTag] = useState<CuratedTag>("all");
+  const [openNowOnly, setOpenNowOnly] = useState(false);
   const [regionFilter, setRegionFilter] = useState<RegionId | "all">("all");
+  const [prefectureFilter, setPrefectureFilter] = useState<string | "all">("all");
   const [sortByDistance, setSortByDistance] = useState(false);
+
+  // Trip Route Planner
+  const [tripPlan, setTripPlan] = useState<TripPlan>({
+    date: "2026-04-01",
+    castleIds: [],
+  });
+  const [tripModalOpen, setTripModalOpen] = useState(false);
 
   // Map & Responsive chrome
   const [mapTheme, setMapTheme] = useState<MapThemeMode>("washi");
@@ -153,7 +172,14 @@ export function MeijoApp() {
   const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [locating, setLocating] = useState(false);
   const [focusRequest, setFocusRequest] = useState<{
-    type: "castle" | "dual-pin" | "region" | "japan" | "user" | "fit-filtered";
+    type:
+      | "castle"
+      | "dual-pin"
+      | "region"
+      | "japan"
+      | "user"
+      | "fit-filtered"
+      | "fit-trip";
     castleId?: number;
     regionId?: RegionId;
     nonce: number;
@@ -193,6 +219,27 @@ export function MeijoApp() {
         setLocale(savedLocale);
       }
       setFirebaseReady(isFirebaseConfigured());
+
+      // Hydrate Trip Planner from localStorage (default date = tomorrow JST)
+      const tomorrowJst = new Date(Date.now() + 33 * 60 * 60 * 1000)
+        .toISOString()
+        .slice(0, 10);
+      try {
+        const savedTripRaw = window.localStorage.getItem("meijo_trip_plan");
+        if (savedTripRaw) {
+          const parsed = JSON.parse(savedTripRaw) as Partial<TripPlan>;
+          setTripPlan({
+            date: parsed.date || tomorrowJst,
+            castleIds: Array.isArray(parsed.castleIds)
+              ? parsed.castleIds.filter((id) => typeof id === "number")
+              : [],
+          });
+        } else {
+          setTripPlan({ date: tomorrowJst, castleIds: [] });
+        }
+      } catch {
+        setTripPlan({ date: tomorrowJst, castleIds: [] });
+      }
 
       // Deep-link support from static SEO castle pages (e.g. /?castle=59)
       const castleParam = new URLSearchParams(window.location.search).get("castle");
@@ -424,17 +471,37 @@ export function MeijoApp() {
     [wishlist]
   );
 
+  const tripIdsSet = useMemo(
+    () => new Set(tripPlan.castleIds),
+    [tripPlan.castleIds]
+  );
+
+  const persistTripPlan = useCallback((next: TripPlan) => {
+    setTripPlan(next);
+    try {
+      window.localStorage.setItem("meijo_trip_plan", JSON.stringify(next));
+    } catch {}
+  }, []);
+
   // Filtered + Sorted castles (matches across all 5 languages!)
   const filteredCastles = useMemo(() => {
     const q = query.trim().toLowerCase();
+    const nowDate = new Date();
     const list = CASTLES.filter((c) => {
       if (seriesFilter !== "all" && c.series !== seriesFilter) return false;
       if (regionFilter !== "all" && c.regionId !== regionFilter) return false;
+      if (prefectureFilter !== "all" && c.prefectureCode !== prefectureFilter) {
+        return false;
+      }
 
       const isStamped = Boolean(checkIns[c.id]);
       if (statusFilter === "stamped" && !isStamped) return false;
       if (statusFilter === "unstamped" && isStamped) return false;
       if (statusFilter === "wishlist" && !wishlistIds.has(c.id)) return false;
+
+      if (openNowOnly && (!c.stamps[0] || !isStampOpenNow(c.stamps[0], nowDate))) {
+        return false;
+      }
 
       if (curatedTag === "offsite") {
         if (!c.stamps.some((s) => s.isOffsite)) return false;
@@ -460,12 +527,16 @@ export function MeijoApp() {
       );
     }
     return list;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     query,
     seriesFilter,
     regionFilter,
+    prefectureFilter,
     statusFilter,
     curatedTag,
+    openNowOnly,
+    jstTick,
     checkIns,
     wishlistIds,
     sortByDistance,
@@ -612,10 +683,42 @@ export function MeijoApp() {
   };
 
   const handleJumpToRegion = (regionId: RegionId) => {
+    setPrefectureFilter("all");
     setRegionFilter(regionId);
     setActiveTab("map");
     setSelectedCastle(null);
     setFocusRequest({ type: "region", regionId, nonce: Date.now() });
+  };
+
+  const handleJumpToPrefecture = (prefCode: string) => {
+    setRegionFilter("all");
+    setPrefectureFilter(prefCode);
+    setActiveTab("map");
+    setSelectedCastle(null);
+    setFocusRequest({ type: "fit-filtered", nonce: Date.now() });
+  };
+
+  const handleToggleTripCastle = useCallback(
+    (castleId: number) => {
+      const c = CASTLE_BY_ID.get(castleId);
+      const exists = tripPlan.castleIds.includes(castleId);
+      const nextIds = exists
+        ? tripPlan.castleIds.filter((id) => id !== castleId)
+        : [...tripPlan.castleIds, castleId];
+      persistTripPlan({ ...tripPlan, castleIds: nextIds });
+      if (c) {
+        const name = getCastleName(c, locale);
+        showToast(exists ? t.tripRemovedToast(name) : t.tripAddedToast(name));
+      }
+    },
+    [tripPlan, persistTripPlan, locale, showToast, t]
+  );
+
+  const handleOptimizeTrip = () => {
+    const optimized = optimizeCastleRouteOrder(tripPlan.castleIds, userCoords);
+    persistTripPlan({ ...tripPlan, castleIds: optimized });
+    setFocusRequest({ type: "fit-trip", nonce: Date.now() });
+    showToast(t.tripOptimizedToast);
   };
 
   const handleGoogleSignIn = async () => {
@@ -727,14 +830,18 @@ export function MeijoApp() {
     seriesFilter !== "all" ||
     statusFilter !== "all" ||
     curatedTag !== "all" ||
+    openNowOnly ||
     regionFilter !== "all" ||
+    prefectureFilter !== "all" ||
     query.trim().length > 0;
 
   const clearAllFilters = () => {
     setSeriesFilter("all");
     setStatusFilter("all");
     setCuratedTag("all");
+    setOpenNowOnly(false);
     setRegionFilter("all");
+    setPrefectureFilter("all");
     setQuery("");
   };
 
@@ -820,8 +927,24 @@ export function MeijoApp() {
           </div>
         </div>
 
-        {/* Toggleable Architectural Filter Chips (Click once to filter, click again to clear) */}
+        {/* Toggleable Architectural & Live Open-Now Filter Chips */}
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          <button
+            type="button"
+            onClick={() => {
+              const next = !openNowOnly;
+              setOpenNowOnly(next);
+              setSelectedCastle(null);
+            }}
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10.5px] font-medium transition ${
+              openNowOnly
+                ? "border-[var(--tokiwa)] bg-[var(--tokiwa-tint)] text-[var(--tokiwa)]"
+                : "border-washi text-ink-muted bg-transparent hover:border-[var(--washi-line-strong)] hover:text-ink"
+            }`}
+          >
+            <span className="h-1.5 w-1.5 rounded-full bg-[var(--tokiwa)]" />
+            {t.filterOpenNow}
+          </button>
           {(
             [
               { id: "現存12天守", label: t.filterExisting12 },
@@ -866,6 +989,11 @@ export function MeijoApp() {
             {regionFilter !== "all" && (
               <span className="text-shuniku ml-1">
                 · {REGION_NAMES[locale][regionFilter]}
+              </span>
+            )}
+            {prefectureFilter !== "all" && (
+              <span className="text-shuniku ml-1">
+                · {getPrefectureName(prefectureFilter, locale)}
               </span>
             )}
           </span>
@@ -1059,6 +1187,7 @@ export function MeijoApp() {
           locale={locale}
           userCoords={userCoords}
           focusRequest={focusRequest}
+          tripCastleIds={tripPlan.castleIds}
           onSelectCastle={handleSelectCastle}
           onMapEmptyClick={handleMapEmptyClick}
           isDesktopSidebarOpen={isDesktopSidebarOpen}
@@ -1087,6 +1216,7 @@ export function MeijoApp() {
             checkIns={checkIns}
             user={user}
             onJumpToRegionOnMap={handleJumpToRegion}
+            onJumpToPrefectureOnMap={handleJumpToPrefecture}
             onSelectCastleOnMap={handleSelectCastle}
           />
         </div>
@@ -1302,6 +1432,7 @@ export function MeijoApp() {
                   user={user}
                   checkIn={checkIns[selectedCastle.id]}
                   isWishlisted={wishlistIds.has(selectedCastle.id)}
+                  isInTrip={tripIdsSet.has(selectedCastle.id)}
                   activeStampIdx={activeStampIdx}
                   onChangeStampIdx={(idx) => {
                     setActiveStampIdx(idx);
@@ -1310,6 +1441,7 @@ export function MeijoApp() {
                   onBack={() => setSelectedCastle(null)}
                   onOpenCheckIn={() => setCheckInModalCastle(selectedCastle)}
                   onToggleWishlist={() => handleToggleWishlist(selectedCastle.id)}
+                  onToggleTrip={() => handleToggleTripCastle(selectedCastle.id)}
                   onFocusDualPin={() =>
                     setFocusRequest({ type: "dual-pin", nonce: Date.now() })
                   }
@@ -1376,6 +1508,7 @@ export function MeijoApp() {
                 type="button"
                 onClick={() => {
                   setRegionFilter("all");
+                  setPrefectureFilter("all");
                   setFocusRequest({ type: "japan", nonce: Date.now() });
                 }}
                 className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
@@ -1391,6 +1524,7 @@ export function MeijoApp() {
                   key={reg.id}
                   type="button"
                   onClick={() => {
+                    setPrefectureFilter("all");
                     setRegionFilter(reg.id);
                     setFocusRequest({
                       type: "region",
@@ -1450,6 +1584,7 @@ export function MeijoApp() {
               type="button"
               onClick={() => {
                 setRegionFilter("all");
+                setPrefectureFilter("all");
                 setFocusRequest({ type: "japan", nonce: Date.now() });
               }}
               title={t.resetJapan}
@@ -1457,6 +1592,32 @@ export function MeijoApp() {
             >
               <RotateCcw className="h-4 w-4 lg:h-3.5 lg:w-3.5" />
               <span className="hidden lg:inline">{t.resetJapan}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setTripModalOpen(true);
+                if (tripPlan.castleIds.length > 0) {
+                  setFocusRequest({ type: "fit-trip", nonce: Date.now() });
+                }
+              }}
+              title={t.tripBtnLabel(tripPlan.castleIds.length)}
+              className={`relative inline-flex h-10 w-10 items-center justify-center gap-1.5 rounded-xl border text-[11px] font-semibold shadow-sm transition lg:h-auto lg:w-auto lg:px-3 lg:py-2 ${
+                tripPlan.castleIds.length > 0
+                  ? "border-[var(--shuniku)] bg-shuniku text-[#FBF9F3] hover:bg-[var(--shuniku-dark)]"
+                  : "washi-surface border-washi-strong text-ink hover:border-[var(--shuniku)]/50"
+              }`}
+            >
+              <Route className="h-4 w-4 lg:h-3.5 lg:w-3.5" />
+              <span className="hidden lg:inline">
+                {t.tripBtnLabel(tripPlan.castleIds.length)}
+              </span>
+              {tripPlan.castleIds.length > 0 && (
+                <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[var(--sumi-ink)] px-1 font-tabular text-[9.5px] font-bold text-[var(--washi-card)] lg:hidden">
+                  {tripPlan.castleIds.length}
+                </span>
+              )}
             </button>
           </div>
         </>
@@ -1565,6 +1726,11 @@ export function MeijoApp() {
         {activeTab === "map" && showMobileFilterBar && (
           <div className="mx-auto mt-2 flex max-w-2xl items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
             {[
+              {
+                label: t.filterOpenNow,
+                active: openNowOnly,
+                onClick: () => setOpenNowOnly((v) => !v),
+              },
               { label: t.filterAll200, active: seriesFilter === "all", onClick: () => setSeriesFilter("all") },
               { label: t.filter100, active: seriesFilter === "100", onClick: () => setSeriesFilter("100") },
               { label: t.filterZoku, active: seriesFilter === "zoku100", onClick: () => setSeriesFilter("zoku100") },
@@ -1769,6 +1935,7 @@ export function MeijoApp() {
                   user={user}
                   checkIn={checkIns[selectedCastle.id]}
                   isWishlisted={wishlistIds.has(selectedCastle.id)}
+                  isInTrip={tripIdsSet.has(selectedCastle.id)}
                   activeStampIdx={activeStampIdx}
                   onChangeStampIdx={(idx) => {
                     setActiveStampIdx(idx);
@@ -1780,6 +1947,7 @@ export function MeijoApp() {
                   }}
                   onOpenCheckIn={() => setCheckInModalCastle(selectedCastle)}
                   onToggleWishlist={() => handleToggleWishlist(selectedCastle.id)}
+                  onToggleTrip={() => handleToggleTripCastle(selectedCastle.id)}
                   onFocusDualPin={() => {
                     setMobileSheet("collapsed");
                     setFocusRequest({ type: "dual-pin", nonce: Date.now() });
@@ -1870,6 +2038,20 @@ export function MeijoApp() {
         onUpdatePublicNickname={handleUpdatePublicNickname}
         onExportBackup={handleExportBackup}
         onImportBackup={handleImportBackup}
+      />
+
+      <TripPlannerModal
+        open={tripModalOpen}
+        onClose={() => setTripModalOpen(false)}
+        tripPlan={tripPlan}
+        locale={locale}
+        userCoords={userCoords}
+        onChangeDate={(isoDate) => persistTripPlan({ ...tripPlan, date: isoDate })}
+        onReorderIds={(nextIds) => persistTripPlan({ ...tripPlan, castleIds: nextIds })}
+        onRemoveCastle={(cid) => handleToggleTripCastle(cid)}
+        onClearAll={() => persistTripPlan({ ...tripPlan, castleIds: [] })}
+        onSelectCastleOnMap={(c) => handleSelectCastle(c, "list")}
+        onOptimize={handleOptimizeTrip}
       />
 
       {/* Minimal Toast Banner */}
