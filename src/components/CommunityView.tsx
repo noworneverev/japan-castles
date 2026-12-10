@@ -1,0 +1,846 @@
+"use client";
+
+import React, { useEffect, useMemo, useState } from "react";
+import {
+  Heart,
+  MapPin,
+  Star,
+  CheckCircle2,
+  X,
+  Lock,
+  Globe,
+  AlertCircle,
+  ChevronRight,
+} from "lucide-react";
+import { CASTLE_BY_ID } from "@/data/castles";
+import type {
+  AuthUser,
+  Castle,
+  CommunitySettings,
+  Locale,
+  PublicCheckIn,
+  PublicProfile,
+} from "@/types/castle";
+import { UI_COPY } from "@/lib/i18n/translations";
+import { getCastleName, getPrefectureName } from "@/lib/i18n/castleText";
+import {
+  extractRawUid,
+  fetchTravelerPublicCheckIns,
+  subscribeCommunityFeed,
+  subscribeLeaderboard,
+  togglePublicCheckInLike,
+} from "@/lib/firebase/communitySync";
+
+interface CommunityViewProps {
+  locale: Locale;
+  user: AuthUser | null;
+  communitySettings: CommunitySettings;
+  onSelectCastleOnMap: (castle: Castle) => void;
+  onOpenAuthModal: () => void;
+  onNotify: (msg: string) => void;
+}
+
+type CommunitySubTab = "feed" | "ranking";
+type FeedFilter = "all" | "photos" | "notes";
+type RankingMetric = "total" | "100" | "zoku" | "existing12" | "prefs";
+
+function AvatarBadge({
+  name,
+  photoURL,
+  size = "md",
+}: {
+  name: string;
+  photoURL?: string;
+  size?: "sm" | "md" | "lg";
+}) {
+  const dim =
+    size === "lg"
+      ? "h-12 w-12 text-base"
+      : size === "sm"
+        ? "h-7 w-7 text-[11px]"
+        : "h-9 w-9 text-xs";
+  if (photoURL) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={photoURL}
+        alt={name}
+        referrerPolicy="no-referrer"
+        className={`${dim} border-washi shrink-0 rounded-full border object-cover`}
+      />
+    );
+  }
+  return (
+    <span
+      className={`${dim} bg-washi-tint text-ink border-washi inline-flex shrink-0 items-center justify-center rounded-full border font-editorial font-bold`}
+    >
+      {(name || "旅").slice(0, 1)}
+    </span>
+  );
+}
+
+export function CommunityView({
+  locale,
+  user,
+  communitySettings,
+  onSelectCastleOnMap,
+  onOpenAuthModal,
+  onNotify,
+}: CommunityViewProps) {
+  const t = UI_COPY[locale];
+  const [subTab, setSubTab] = useState<CommunitySubTab>("feed");
+  const [feedFilter, setFeedFilter] = useState<FeedFilter>("all");
+  const [rankMetric, setRankMetric] = useState<RankingMetric>("total");
+
+  const [profiles, setProfiles] = useState<PublicProfile[]>([]);
+  const [feed, setFeed] = useState<PublicCheckIn[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [permError, setPermError] = useState<string | null>(null);
+
+  const [selectedProfile, setSelectedProfile] = useState<PublicProfile | null>(null);
+  const [profileEntries, setProfileEntries] = useState<PublicCheckIn[]>([]);
+  const [loadingProfileEntries, setLoadingProfileEntries] = useState(false);
+  const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
+  const [optimisticLikes, setOptimisticLikes] = useState<Record<string, boolean>>({});
+
+  const myRawUid = user ? extractRawUid(user.id) : null;
+
+  useEffect(() => {
+    let settledCount = 0;
+    const markSettled = () => {
+      settledCount++;
+      if (settledCount >= 2) setLoading(false);
+    };
+
+    const unsubLb = subscribeLeaderboard(
+      (list) => {
+        setProfiles(list);
+        setPermError(null);
+        markSettled();
+      },
+      (err) => {
+        setPermError(err);
+        setLoading(false);
+      }
+    );
+
+    const unsubFeed = subscribeCommunityFeed(
+      (list) => {
+        setFeed(list);
+        setPermError(null);
+        markSettled();
+      },
+      (err) => {
+        setPermError(err);
+        setLoading(false);
+      }
+    );
+
+    const timer = setTimeout(() => setLoading(false), 2500);
+    return () => {
+      clearTimeout(timer);
+      unsubLb();
+      unsubFeed();
+    };
+  }, []);
+
+  const openProfileModal = async (profile: PublicProfile) => {
+    setSelectedProfile(profile);
+    setProfileEntries([]);
+    setLoadingProfileEntries(true);
+    const items = await fetchTravelerPublicCheckIns(profile.uid);
+    setProfileEntries(items);
+    setLoadingProfileEntries(false);
+  };
+
+  const openProfileByUid = (uid: string, fallbackName: string, fallbackPhoto?: string) => {
+    const found = profiles.find((p) => p.uid === uid);
+    if (found) {
+      openProfileModal(found);
+    } else {
+      openProfileModal({
+        uid,
+        displayName: fallbackName,
+        photoURL: fallbackPhoto,
+        totalCastles: 0,
+        count100: 0,
+        countZoku: 0,
+        existing12: 0,
+        national5: 0,
+        prefecturesCount: 0,
+        recentCastleIds: [],
+        updatedAt: "",
+      });
+    }
+  };
+
+  const getLikeState = (entry: PublicCheckIn) => {
+    const baseLikes = entry.likes || {};
+    const serverLiked = Boolean(myRawUid && baseLikes[myRawUid]);
+    const hasOverride = entry.id in optimisticLikes;
+    const liked = hasOverride ? optimisticLikes[entry.id] : serverLiked;
+    const baseCount = Object.keys(baseLikes).length;
+    let count = baseCount;
+    if (hasOverride && liked !== serverLiked) {
+      count = Math.max(0, baseCount + (liked ? 1 : -1));
+    }
+    return { liked, count };
+  };
+
+  const handleToggleLike = async (entry: PublicCheckIn) => {
+    if (!user) {
+      onNotify(t.feedSignInToLike);
+      onOpenAuthModal();
+      return;
+    }
+    const { liked } = getLikeState(entry);
+    const nextLiked = !liked;
+    setOptimisticLikes((prev) => ({ ...prev, [entry.id]: nextLiked }));
+
+    const res = await togglePublicCheckInLike(entry.id, user.id, liked);
+    if (!res.ok) {
+      // Revert optimistic toggle if rejected
+      setOptimisticLikes((prev) => {
+        const copy = { ...prev };
+        delete copy[entry.id];
+        return copy;
+      });
+      if (res.errorCode === "permission-denied") {
+        onNotify(t.communityPermissionHint);
+      }
+    } else {
+      // Update profileEntries cache if modal is open
+      setProfileEntries((prev) =>
+        prev.map((item) => {
+          if (item.id !== entry.id || !myRawUid) return item;
+          const nextLikes = { ...(item.likes || {}) };
+          if (nextLiked) nextLikes[myRawUid] = true;
+          else delete nextLikes[myRawUid];
+          return { ...item, likes: nextLikes };
+        })
+      );
+    }
+  };
+
+  const filteredFeed = useMemo(() => {
+    if (feedFilter === "photos") return feed.filter((e) => Boolean(e.coverPhoto));
+    if (feedFilter === "notes") return feed.filter((e) => e.note.trim().length > 0);
+    return feed;
+  }, [feed, feedFilter]);
+
+  const sortedProfiles = useMemo(() => {
+    const copy = [...profiles];
+    const score = (p: PublicProfile) => {
+      switch (rankMetric) {
+        case "100":
+          return p.count100;
+        case "zoku":
+          return p.countZoku;
+        case "existing12":
+          return p.existing12;
+        case "prefs":
+          return p.prefecturesCount;
+        default:
+          return p.totalCastles;
+      }
+    };
+    copy.sort((a, b) => score(b) - score(a) || b.totalCastles - a.totalCastles);
+    return copy;
+  }, [profiles, rankMetric]);
+
+  const myRankInfo = useMemo(() => {
+    if (!myRawUid) return null;
+    const idx = sortedProfiles.findIndex((p) => p.uid === myRawUid);
+    if (idx === -1) return null;
+    return { rank: idx + 1, profile: sortedProfiles[idx] };
+  }, [sortedProfiles, myRawUid]);
+
+  const metricDenominator = (m: RankingMetric) => {
+    if (m === "100" || m === "zoku") return 100;
+    if (m === "existing12") return 12;
+    if (m === "prefs") return 47;
+    return 200;
+  };
+
+  const metricValue = (p: PublicProfile, m: RankingMetric) => {
+    if (m === "100") return p.count100;
+    if (m === "zoku") return p.countZoku;
+    if (m === "existing12") return p.existing12;
+    if (m === "prefs") return p.prefecturesCount;
+    return p.totalCastles;
+  };
+
+  return (
+    <div className="washi-paper h-full w-full overflow-y-auto pt-16 pb-24 lg:pt-20 lg:pb-12 washi-scroll">
+      <div className="mx-auto max-w-4xl space-y-6 px-4 sm:px-6 lg:px-8">
+        {/* Clean Editorial Header */}
+        <header className="border-washi flex flex-col justify-between gap-4 border-b pb-5 sm:flex-row sm:items-end">
+          <div className="flex items-baseline gap-4">
+            <h1 className="text-ink font-editorial text-2xl font-bold sm:text-3xl">
+              {t.communityTitle}
+            </h1>
+            <div className="bg-washi-tint inline-flex rounded-full p-0.5">
+              {(
+                [
+                  { id: "feed", label: t.communityTabFeed },
+                  { id: "ranking", label: t.communityTabRanking },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setSubTab(tab.id)}
+                  className={`rounded-full px-3.5 py-1 text-xs font-semibold transition ${
+                    subTab === tab.id
+                      ? "bg-[var(--sumi-ink)] text-[var(--washi-card)]"
+                      : "text-ink-muted hover:text-ink"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onOpenAuthModal}
+            className="border-washi-strong bg-washi-card text-ink-muted hover:text-ink inline-flex items-center gap-1.5 self-start rounded-full border px-3 py-1.5 text-[11.5px] font-medium transition sm:self-auto"
+          >
+            {user ? (
+              communitySettings.isPublic ? (
+                <>
+                  <Globe className="h-3.5 w-3.5 text-[var(--tokiwa)]" />
+                  <span>{communitySettings.displayName}</span>
+                </>
+              ) : (
+                <>
+                  <Lock className="h-3.5 w-3.5 text-[var(--kuchiba)]" />
+                  <span>{t.privacyOffDesc.split("：")[0]}</span>
+                </>
+              )
+            ) : (
+              <span>{t.continueWithGoogleBtn}</span>
+            )}
+          </button>
+        </header>
+
+        {permError && (
+          <div className="border-[var(--kuchiba)]/35 bg-[var(--kuchiba-tint)] flex items-start gap-2.5 rounded-xl border px-4 py-3 text-xs text-ink-body">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--kuchiba)]" />
+            <span>{t.communityPermissionHint}</span>
+          </div>
+        )}
+
+        {/* ================================================================ */}
+        {/* SUB-TAB 1: LIVE COMMUNITY FEED                                   */}
+        {/* ================================================================ */}
+        {subTab === "feed" && (
+          <div className="space-y-4">
+            <div className="flex items-center gap-1.5">
+              {(
+                [
+                  { id: "all", label: t.feedFilterAll },
+                  { id: "photos", label: t.feedFilterPhotos },
+                  { id: "notes", label: t.feedFilterNotes },
+                ] as const
+              ).map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setFeedFilter(f.id)}
+                  className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
+                    feedFilter === f.id
+                      ? "border-[var(--sumi-ink)] bg-[var(--sumi-ink)] text-[var(--washi-card)]"
+                      : "border-washi bg-washi-card text-ink-muted hover:text-ink"
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+
+            {loading ? (
+              <div className="space-y-3">
+                {[0, 1, 2].map((i) => (
+                  <div
+                    key={i}
+                    className="washi-surface border-washi h-32 animate-pulse rounded-2xl border p-5"
+                  />
+                ))}
+              </div>
+            ) : filteredFeed.length === 0 ? (
+              <div className="washi-surface border-washi rounded-2xl border py-14 text-center">
+                <p className="text-ink font-editorial text-base font-bold">
+                  {t.feedEmptyTitle}
+                </p>
+                <p className="text-ink-muted mt-1.5 text-xs">{t.feedEmptyDesc}</p>
+              </div>
+            ) : (
+              <div className="space-y-3.5">
+                {filteredFeed.map((entry) => {
+                  const castle = CASTLE_BY_ID.get(entry.castleId);
+                  if (!castle) return null;
+                  const { liked, count } = getLikeState(entry);
+                  return (
+                    <article
+                      key={entry.id}
+                      className="washi-surface border-washi rounded-2xl border p-4 sm:p-5"
+                    >
+                      {/* Author & Date Row */}
+                      <div className="flex items-center justify-between gap-3">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openProfileByUid(
+                              entry.uid,
+                              entry.authorName,
+                              entry.authorPhoto
+                            )
+                          }
+                          className="group flex min-w-0 items-center gap-2.5 text-left"
+                        >
+                          <AvatarBadge
+                            name={entry.authorName}
+                            photoURL={entry.authorPhoto}
+                          />
+                          <div className="min-w-0">
+                            <p className="text-ink truncate text-sm font-semibold group-hover:text-shuniku">
+                              {entry.authorName}
+                            </p>
+                            <div className="text-ink-soft flex items-center gap-1.5 font-tabular text-[11px]">
+                              <span>{entry.stampedAt}</span>
+                              {entry.weather && (
+                                <>
+                                  <span>·</span>
+                                  <span>{t.weatherOptions[entry.weather]}</span>
+                                </>
+                              )}
+                              {entry.verifiedByGps && (
+                                <span className="inline-flex items-center gap-0.5 text-[var(--tokiwa)]">
+                                  · <CheckCircle2 className="h-3 w-3" /> GPS
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => onSelectCastleOnMap(castle)}
+                          className="border-washi bg-washi-base hover:border-[var(--shuniku)]/50 inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-left transition"
+                        >
+                          <span
+                            className={`font-tabular text-[10px] font-semibold ${
+                              castle.series === "100" ? "text-ink" : "text-aizome"
+                            }`}
+                          >
+                            {castle.code}
+                          </span>
+                          <span className="text-ink font-editorial text-xs font-bold">
+                            {getCastleName(castle, locale)}
+                          </span>
+                          <span className="text-ink-soft hidden text-[10.5px] sm:inline">
+                            {getPrefectureName(castle.prefectureCode, locale)}
+                          </span>
+                        </button>
+                      </div>
+
+                      {/* Note + Rating */}
+                      <div className="mt-3 space-y-2.5">
+                        <div className="text-shuniku inline-flex items-center gap-0.5">
+                          {Array.from({ length: entry.rating || 5 }).map((_, i) => (
+                            <Star
+                              key={i}
+                              className="h-3 w-3 fill-[var(--shuniku)]"
+                            />
+                          ))}
+                        </div>
+
+                        {entry.note && (
+                          <p className="text-ink-body whitespace-pre-line text-[13.5px] leading-relaxed">
+                            {entry.note}
+                          </p>
+                        )}
+
+                        {entry.coverPhoto && (
+                          <button
+                            type="button"
+                            onClick={() => setLightboxUrl(entry.coverPhoto!)}
+                            className="border-washi bg-washi-tint block overflow-hidden rounded-xl border"
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={entry.coverPhoto}
+                              alt={getCastleName(castle, locale)}
+                              loading="lazy"
+                              className="max-h-80 w-full object-cover transition duration-300 hover:scale-[1.02]"
+                            />
+                          </button>
+                        )}
+                      </div>
+
+                      {/* Footer Actions */}
+                      <div className="border-washi mt-3.5 flex items-center justify-between border-t pt-2.5">
+                        <button
+                          type="button"
+                          onClick={() => handleToggleLike(entry)}
+                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition ${
+                            liked
+                              ? "bg-shuniku-tint text-shuniku"
+                              : "text-ink-muted hover:bg-[var(--washi-tint)] hover:text-ink"
+                          }`}
+                        >
+                          <Heart
+                            className={`h-3.5 w-3.5 ${
+                              liked ? "fill-[var(--shuniku)] text-shuniku" : ""
+                            }`}
+                          />
+                          <span className="font-tabular">{count}</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => onSelectCastleOnMap(castle)}
+                          className="text-ink-muted hover:text-ink inline-flex items-center gap-1 text-xs transition"
+                        >
+                          <MapPin className="h-3.5 w-3.5" />
+                          <span>{t.feedViewOnMap}</span>
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ================================================================ */}
+        {/* SUB-TAB 2: LEADERBOARD                                           */}
+        {/* ================================================================ */}
+        {subTab === "ranking" && (
+          <div className="space-y-4">
+            {/* Metric Selector */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  { id: "total", label: t.rankingSortAll },
+                  { id: "100", label: t.rankingSort100 },
+                  { id: "zoku", label: t.rankingSortZoku },
+                  { id: "existing12", label: t.rankingSort12 },
+                  { id: "prefs", label: t.rankingSortPrefs },
+                ] as const
+              ).map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setRankMetric(m.id)}
+                  className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
+                    rankMetric === m.id
+                      ? "border-[var(--sumi-ink)] bg-[var(--sumi-ink)] text-[var(--washi-card)]"
+                      : "border-washi bg-washi-card text-ink-muted hover:text-ink"
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Own Rank Summary or Private Note */}
+            {user && !communitySettings.isPublic && (
+              <div className="border-washi bg-washi-card flex items-center justify-between rounded-xl border px-4 py-2.5 text-xs">
+                <span className="text-ink-muted">{t.rankingPrivateNote}</span>
+                <button
+                  type="button"
+                  onClick={onOpenAuthModal}
+                  className="text-shuniku font-medium hover:underline"
+                >
+                  {t.navAccount}
+                </button>
+              </div>
+            )}
+
+            {myRankInfo && (
+              <div className="border-[var(--shuniku)]/30 bg-shuniku-tint/60 flex items-center justify-between rounded-xl border px-4 py-2.5 text-xs">
+                <span className="text-shuniku font-tabular font-semibold">
+                  {t.rankingYourRank(myRankInfo.rank, myRankInfo.profile.totalCastles)}
+                </span>
+                <span className="text-ink-muted font-tabular">
+                  {t.rankingPrefShort(myRankInfo.profile.prefecturesCount)}
+                </span>
+              </div>
+            )}
+
+            {/* Ranked List */}
+            {loading ? (
+              <div className="washi-surface border-washi h-64 animate-pulse rounded-2xl border" />
+            ) : sortedProfiles.length === 0 ? (
+              <div className="washi-surface border-washi rounded-2xl border py-14 text-center">
+                <p className="text-ink font-editorial text-base font-bold">
+                  {t.rankingEmptyTitle}
+                </p>
+                <p className="text-ink-muted mt-1.5 text-xs">
+                  {t.rankingEmptyDesc}
+                </p>
+              </div>
+            ) : (
+              <div className="washi-surface border-washi divide-y divide-[var(--washi-line)] overflow-hidden rounded-2xl border">
+                {sortedProfiles.map((p, idx) => {
+                  const rank = idx + 1;
+                  const val = metricValue(p, rankMetric);
+                  const denom = metricDenominator(rankMetric);
+                  const pct = Math.min(100, Math.round((val / denom) * 100));
+                  const isMe = myRawUid === p.uid;
+
+                  return (
+                    <button
+                      key={p.uid}
+                      type="button"
+                      onClick={() => openProfileModal(p)}
+                      className={`hover:bg-[var(--washi-hover)] flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition sm:px-5 ${
+                        isMe ? "bg-shuniku-tint/35" : ""
+                      }`}
+                    >
+                      <span
+                        className={`w-7 shrink-0 text-center font-tabular text-sm font-bold ${
+                          rank <= 3 ? "text-shuniku" : "text-ink-soft"
+                        }`}
+                      >
+                        {String(rank).padStart(2, "0")}
+                      </span>
+
+                      <AvatarBadge name={p.displayName} photoURL={p.photoURL} />
+
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-ink truncate text-sm font-semibold">
+                            {p.displayName}
+                          </span>
+                          {isMe && (
+                            <span className="bg-shuniku-tint text-shuniku rounded px-1.5 py-0.5 text-[9.5px] font-semibold">
+                              You
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-ink-soft mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 font-tabular text-[11px]">
+                          <span>
+                            {t.filter100} {p.count100}
+                          </span>
+                          <span>
+                            {t.filterZoku} {p.countZoku}
+                          </span>
+                          <span>
+                            {t.filterExisting12} {p.existing12}
+                          </span>
+                          <span>{t.rankingPrefShort(p.prefecturesCount)}</span>
+                        </div>
+                        <div className="bg-washi-tint mt-2 h-1 w-full max-w-xs overflow-hidden rounded-full">
+                          <div
+                            className="bg-shuniku h-full rounded-full"
+                            style={{ width: `${Math.max(val > 0 ? 3 : 0, pct)}%` }}
+                          />
+                        </div>
+                      </div>
+
+                      <div className="shrink-0 text-right">
+                        <p className="text-ink font-tabular text-lg font-bold leading-none">
+                          {val}
+                          <span className="text-ink-soft ml-0.5 text-[11px] font-normal">
+                            /{denom}
+                          </span>
+                        </p>
+                      </div>
+
+                      <ChevronRight className="text-ink-soft h-4 w-4 shrink-0" />
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* ================================================================== */}
+      {/* TRAVELER PUBLIC PROFILE MODAL                                      */}
+      {/* ================================================================== */}
+      {selectedProfile && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 backdrop-blur-[2px] sm:items-center sm:p-4"
+          onClick={() => setSelectedProfile(null)}
+        >
+          <div
+            className="washi-surface border-washi-strong flex max-h-[86dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl border shadow-2xl sm:rounded-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="border-washi flex items-center justify-between border-b px-5 py-4">
+              <div className="flex min-w-0 items-center gap-3">
+                <AvatarBadge
+                  name={selectedProfile.displayName}
+                  photoURL={selectedProfile.photoURL}
+                  size="lg"
+                />
+                <div className="min-w-0">
+                  <h2 className="text-ink truncate font-editorial text-lg font-bold">
+                    {selectedProfile.displayName}
+                  </h2>
+                  <p className="text-ink-muted font-tabular text-xs">
+                    {selectedProfile.totalCastles} / 200 ·{" "}
+                    {t.rankingPrefShort(selectedProfile.prefecturesCount)}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedProfile(null)}
+                className="text-ink-muted rounded-lg p-1.5 hover:bg-[var(--washi-tint)]"
+                aria-label="Close"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4 washi-scroll">
+              {/* Compact Metric Strip */}
+              <div className="grid grid-cols-4 gap-2 text-center">
+                {[
+                  { label: t.filter100, val: `${selectedProfile.count100}/100` },
+                  { label: t.filterZoku, val: `${selectedProfile.countZoku}/100` },
+                  { label: t.filterExisting12, val: `${selectedProfile.existing12}/12` },
+                  { label: t.filterNational5, val: `${selectedProfile.national5}/5` },
+                ].map((stat) => (
+                  <div
+                    key={stat.label}
+                    className="border-washi bg-washi-base rounded-xl border px-2 py-2.5"
+                  >
+                    <p className="text-ink-soft truncate text-[10px]">{stat.label}</p>
+                    <p className="text-ink mt-1 font-tabular text-xs font-bold">
+                      {stat.val}
+                    </p>
+                  </div>
+                ))}
+              </div>
+
+              {/* Recent Public Visits */}
+              <div>
+                <h3 className="text-ink font-editorial text-sm font-bold">
+                  {t.profileRecentVisits}
+                </h3>
+                {loadingProfileEntries ? (
+                  <div className="mt-3 space-y-2">
+                    <div className="bg-washi-base h-16 animate-pulse rounded-xl" />
+                    <div className="bg-washi-base h-16 animate-pulse rounded-xl" />
+                  </div>
+                ) : profileEntries.length === 0 ? (
+                  <p className="text-ink-soft mt-3 text-xs">{t.profileNoRecent}</p>
+                ) : (
+                  <div className="mt-2.5 divide-y divide-[var(--washi-line)]">
+                    {profileEntries.map((entry) => {
+                      const c = CASTLE_BY_ID.get(entry.castleId);
+                      if (!c) return null;
+                      const { liked, count } = getLikeState(entry);
+                      return (
+                        <div key={entry.id} className="space-y-2 py-3">
+                          <div className="flex items-center justify-between gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedProfile(null);
+                                onSelectCastleOnMap(c);
+                              }}
+                              className="text-ink hover:text-shuniku min-w-0 truncate font-editorial text-sm font-bold"
+                            >
+                              <span className="text-ink-soft mr-1.5 font-tabular text-[11px] font-medium">
+                                {c.code}
+                              </span>
+                              {getCastleName(c, locale)}
+                            </button>
+                            <span className="text-ink-soft shrink-0 font-tabular text-[11px]">
+                              {entry.stampedAt}
+                            </span>
+                          </div>
+
+                          {entry.note && (
+                            <p className="text-ink-body text-xs leading-relaxed">
+                              {entry.note}
+                            </p>
+                          )}
+
+                          {entry.coverPhoto && (
+                            <button
+                              type="button"
+                              onClick={() => setLightboxUrl(entry.coverPhoto!)}
+                              className="block overflow-hidden rounded-lg"
+                            >
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={entry.coverPhoto}
+                                alt={getCastleName(c, locale)}
+                                className="max-h-44 w-full object-cover"
+                              />
+                            </button>
+                          )}
+
+                          <div className="flex items-center justify-between pt-0.5">
+                            <button
+                              type="button"
+                              onClick={() => handleToggleLike(entry)}
+                              className={`inline-flex items-center gap-1 text-[11px] ${
+                                liked ? "text-shuniku font-medium" : "text-ink-soft"
+                              }`}
+                            >
+                              <Heart
+                                className={`h-3 w-3 ${
+                                  liked ? "fill-[var(--shuniku)] text-shuniku" : ""
+                                }`}
+                              />
+                              <span className="font-tabular">{count}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedProfile(null);
+                                onSelectCastleOnMap(c);
+                              }}
+                              className="text-ink-soft hover:text-ink text-[11px]"
+                            >
+                              {t.feedViewOnMap}
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Fullscreen Photo Lightbox */}
+      {lightboxUrl && (
+        <div
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/88 p-4 backdrop-blur-sm"
+          onClick={() => setLightboxUrl(null)}
+        >
+          <button
+            type="button"
+            onClick={() => setLightboxUrl(null)}
+            className="absolute right-4 top-4 rounded-full bg-white/15 p-2 text-white hover:bg-white/25"
+            aria-label="Close"
+          >
+            <X className="h-5 w-5" />
+          </button>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={lightboxUrl}
+            alt="Travel photo"
+            className="max-h-[88dvh] max-w-[92vw] rounded-lg object-contain shadow-2xl"
+          />
+        </div>
+      )}
+    </div>
+  );
+}

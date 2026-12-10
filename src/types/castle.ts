@@ -120,3 +120,38 @@ export interface AuthUser {
   picture?: string;
   provider: "google";
 }
+
+export interface CommunitySettings {
+  isPublic: boolean;
+  displayName: string;
+}
+
+export interface PublicProfile {
+  uid: string;
+  displayName: string;
+  photoURL?: string;
+  totalCastles: number;
+  count100: number;
+  countZoku: number;
+  existing12: number;
+  national5: number;
+  prefecturesCount: number;
+  recentCastleIds: number[];
+  updatedAt: string;
+}
+
+export interface PublicCheckIn {
+  id: string; // `${uid}_${castleId}`
+  uid: string;
+  authorName: string;
+  authorPhoto?: string;
+  castleId: number;
+  stampedAt: string;
+  updatedAt: string;
+  weather?: CheckInRecord["weather"];
+  rating: 1 | 2 | 3 | 4 | 5;
+  note: string;
+  coverPhoto?: string;
+  verifiedByGps?: boolean;
+  likes: Record<string, boolean>;
+}

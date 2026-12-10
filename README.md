@@ -47,4 +47,37 @@ service cloud.firestore {
    - **Settings → Secrets and variables → Actions** 加入 6 個 Firebase 設定（`NEXT_PUBLIC_FIREBASE_API_KEY`、`NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`、`NEXT_PUBLIC_FIREBASE_PROJECT_ID`、`NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET`、`NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID`、`NEXT_PUBLIC_FIREBASE_APP_ID`）。
 2. **Firebase 授權網域**：
    - 於 Firebase Console → **Authentication → Settings → 已授權網域（Authorized domains）** 新增 `noworneverev.github.io`，線上版 Google 登入即可正常彈窗授權。
+3. **Cloud Firestore 安全規則（支援跨裝置同步、排行榜、城友動態與按讚）**：
+   - 於 Firebase Console → **Firestore Database → Rules** 套用以下規則：
+
+```text
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+
+    match /public_profiles/{uid} {
+      allow read: if true;
+      allow write: if request.auth != null && request.auth.uid == uid;
+    }
+
+    match /public_checkins/{docId} {
+      allow read: if true;
+      allow create: if request.auth != null
+                    && request.resource.data.uid == request.auth.uid;
+      allow delete: if request.auth != null
+                    && resource.data.uid == request.auth.uid;
+      allow update: if request.auth != null && (
+        (resource.data.uid == request.auth.uid && request.resource.data.uid == request.auth.uid) ||
+        (
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes']) &&
+          request.resource.data.get('likes', {}).diff(resource.data.get('likes', {})).affectedKeys().hasOnly([request.auth.uid])
+        )
+      );
+    }
+  }
+}
+```
 

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
   Bookmark,
@@ -13,9 +13,21 @@ import {
   X,
   Copy,
   Check,
+  Heart,
 } from "lucide-react";
-import type { Castle, CheckInRecord, Locale } from "@/types/castle";
+import type {
+  AuthUser,
+  Castle,
+  CheckInRecord,
+  Locale,
+  PublicCheckIn,
+} from "@/types/castle";
 import { getCastlesNearby } from "@/data/castles";
+import {
+  extractRawUid,
+  subscribeCastleCommunityCheckIns,
+  togglePublicCheckInLike,
+} from "@/lib/firebase/communitySync";
 import {
   buildGoogleMapsDirectionUrl,
   buildGoogleMapsPlaceUrl,
@@ -40,6 +52,7 @@ import { CastleSeal } from "./CastleSeal";
 interface CastleDetailCardProps {
   castle: Castle;
   locale: Locale;
+  user: AuthUser | null;
   checkIn?: CheckInRecord;
   isWishlisted: boolean;
   activeStampIdx: number;
@@ -49,12 +62,15 @@ interface CastleDetailCardProps {
   onToggleWishlist: () => void;
   onFocusDualPin: () => void;
   onSelectNearbyCastle: (castle: Castle) => void;
+  onOpenAuthModal: () => void;
+  onNotify: (msg: string) => void;
   jstTick: number;
 }
 
 export function CastleDetailCard({
   castle,
   locale,
+  user,
   checkIn,
   isWishlisted,
   activeStampIdx,
@@ -64,11 +80,48 @@ export function CastleDetailCard({
   onToggleWishlist,
   onFocusDualPin,
   onSelectNearbyCastle,
+  onOpenAuthModal,
+  onNotify,
   jstTick,
 }: CastleDetailCardProps) {
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const [copiedSpot, setCopiedSpot] = useState(false);
+  const [communityEntries, setCommunityEntries] = useState<PublicCheckIn[]>([]);
+  const [optimisticLikes, setOptimisticLikes] = useState<Record<string, boolean>>({});
   const t = UI_COPY[locale];
+  const myRawUid = user ? extractRawUid(user.id) : null;
+
+  useEffect(() => {
+    const unsub = subscribeCastleCommunityCheckIns(
+      castle.id,
+      (list) => setCommunityEntries(list),
+      () => setCommunityEntries([])
+    );
+    return () => unsub();
+  }, [castle.id]);
+
+  const handleToggleCommunityLike = async (entry: PublicCheckIn) => {
+    if (!user) {
+      onNotify(t.feedSignInToLike);
+      onOpenAuthModal();
+      return;
+    }
+    const baseLikes = entry.likes || {};
+    const serverLiked = Boolean(myRawUid && baseLikes[myRawUid]);
+    const currentLiked =
+      entry.id in optimisticLikes ? optimisticLikes[entry.id] : serverLiked;
+    const nextLiked = !currentLiked;
+    setOptimisticLikes((prev) => ({ ...prev, [entry.id]: nextLiked }));
+
+    const res = await togglePublicCheckInLike(entry.id, user.id, currentLiked);
+    if (!res.ok) {
+      setOptimisticLikes((prev) => {
+        const copy = { ...prev };
+        delete copy[entry.id];
+        return copy;
+      });
+    }
+  };
 
   const handleCopySpotName = async (text: string) => {
     try {
@@ -554,6 +607,120 @@ export function CastleDetailCard({
               {t.wikiLink}
               <ExternalLink className="h-3 w-3" />
             </a>
+          </section>
+
+          {/* Community On-Site Notes for this Castle */}
+          <section className="border-washi mt-5 border-t pt-5">
+            <h2 className="text-ink font-editorial text-sm font-bold">
+              {t.castleCommunityTitle(communityEntries.length)}
+            </h2>
+            {communityEntries.length === 0 ? (
+              <p className="text-ink-soft mt-2 text-xs leading-relaxed">
+                {t.castleCommunityEmpty}
+              </p>
+            ) : (
+              <div className="mt-2.5 divide-y divide-[var(--washi-line)]">
+                {communityEntries.slice(0, 8).map((entry) => {
+                  const baseLikes = entry.likes || {};
+                  const serverLiked = Boolean(myRawUid && baseLikes[myRawUid]);
+                  const hasOverride = entry.id in optimisticLikes;
+                  const liked = hasOverride ? optimisticLikes[entry.id] : serverLiked;
+                  const baseCount = Object.keys(baseLikes).length;
+                  const count =
+                    hasOverride && liked !== serverLiked
+                      ? Math.max(0, baseCount + (liked ? 1 : -1))
+                      : baseCount;
+
+                  return (
+                    <div key={entry.id} className="space-y-1.5 py-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-2">
+                          {entry.authorPhoto ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={entry.authorPhoto}
+                              alt={entry.authorName}
+                              referrerPolicy="no-referrer"
+                              className="h-5 w-5 shrink-0 rounded-full object-cover"
+                            />
+                          ) : (
+                            <span className="bg-washi-tint text-ink inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full font-editorial text-[10px] font-bold">
+                              {(entry.authorName || "旅").slice(0, 1)}
+                            </span>
+                          )}
+                          <span className="text-ink truncate text-xs font-semibold">
+                            {entry.authorName}
+                          </span>
+                          {entry.verifiedByGps && (
+                            <CheckCircle2 className="h-3 w-3 shrink-0 text-[var(--tokiwa)]" />
+                          )}
+                        </div>
+                        <span className="text-ink-soft shrink-0 font-tabular text-[10.5px]">
+                          {entry.stampedAt}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-2 text-[10.5px]">
+                        <span className="text-shuniku inline-flex items-center gap-0.5">
+                          {Array.from({ length: entry.rating || 5 }).map((_, i) => (
+                            <Star
+                              key={i}
+                              className="h-2.5 w-2.5 fill-[var(--shuniku)]"
+                            />
+                          ))}
+                        </span>
+                        {entry.weather && (
+                          <span className="text-ink-soft">
+                            {t.weatherOptions[entry.weather]}
+                          </span>
+                        )}
+                      </div>
+
+                      {entry.note && (
+                        <p className="text-ink-body text-xs leading-relaxed">
+                          {entry.note}
+                        </p>
+                      )}
+
+                      {entry.coverPhoto && (
+                        <button
+                          type="button"
+                          onClick={() => setLightboxUrl(entry.coverPhoto!)}
+                          className="block overflow-hidden rounded-lg"
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={entry.coverPhoto}
+                            alt={entry.authorName}
+                            loading="lazy"
+                            className="h-28 w-44 object-cover transition hover:opacity-95"
+                          />
+                        </button>
+                      )}
+
+                      <div className="pt-0.5">
+                        <button
+                          type="button"
+                          onClick={() => handleToggleCommunityLike(entry)}
+                          className={`inline-flex items-center gap-1 text-[11px] transition ${
+                            liked
+                              ? "text-shuniku font-medium"
+                              : "text-ink-soft hover:text-ink"
+                          }`}
+                        >
+                          <Heart
+                            className={`h-3 w-3 ${
+                              liked ? "fill-[var(--shuniku)] text-shuniku" : ""
+                            }`}
+                          />
+                          <span className="font-tabular">{count}</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </section>
 
           {/* Nearby Castles */}

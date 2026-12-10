@@ -69,6 +69,7 @@ export interface UiCopy {
   navMap: string;
   navStampBook: string;
   navConquest: string;
+  navCommunity: string;
   navAccount: string;
   navLogin: string;
   googleLoginBtn: string;
@@ -245,6 +246,41 @@ export interface UiCopy {
   toastLocated: string;
   toastLocateDenied: string;
   toastLocateUnsupported: string;
+  // Community & Leaderboard
+  communityTitle: string;
+  communityTabFeed: string;
+  communityTabRanking: string;
+  feedFilterAll: string;
+  feedFilterPhotos: string;
+  feedFilterNotes: string;
+  feedEmptyTitle: string;
+  feedEmptyDesc: string;
+  feedSignInToLike: string;
+  feedViewOnMap: string;
+  rankingSortAll: string;
+  rankingSort100: string;
+  rankingSortZoku: string;
+  rankingSort12: string;
+  rankingSortPrefs: string;
+  rankingYourRank: (rank: number, count: number) => string;
+  rankingPrivateNote: string;
+  rankingEmptyTitle: string;
+  rankingEmptyDesc: string;
+  rankingPrefShort: (n: number) => string;
+  profileRecentVisits: string;
+  profileNoRecent: string;
+  castleCommunityTitle: (n: number) => string;
+  castleCommunityEmpty: string;
+  communityPermissionHint: string;
+  privacySectionTitle: string;
+  privacyToggleLabel: string;
+  privacyToggleDesc: string;
+  privacyOffDesc: string;
+  publicNicknameLabel: string;
+  publicNicknameSaveBtn: string;
+  toastPrivacyPublic: string;
+  toastPrivacyPrivate: string;
+  toastNicknameUpdated: string;
   // Share Card PNG
   shareCardTitle: string;
   shareCardDefaultHandle: string;
@@ -263,6 +299,7 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     navMap: "地圖",
     navStampBook: "印章簿",
     navConquest: "統計",
+    navCommunity: "城友",
     navAccount: "帳號",
     navLogin: "登入",
     googleLoginBtn: "登入",
@@ -438,6 +475,40 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     toastLocated: "已定位，改依距離排序",
     toastLocateDenied: "未取得位置權限",
     toastLocateUnsupported: "此裝置不支援定位",
+    communityTitle: "城友動態",
+    communityTabFeed: "最新動態",
+    communityTabRanking: "登城排行",
+    feedFilterAll: "全部",
+    feedFilterPhotos: "有照片",
+    feedFilterNotes: "有心得",
+    feedEmptyTitle: "尚無公開紀錄",
+    feedEmptyDesc: "登入 Google 帳號並打卡後，你的紀錄就會出現在這裡。",
+    feedSignInToLike: "請先登入 Google 帳號再按讚",
+    feedViewOnMap: "地圖查看",
+    rankingSortAll: "全200名城",
+    rankingSort100: "100名城",
+    rankingSortZoku: "續100名城",
+    rankingSort12: "現存12天守",
+    rankingSortPrefs: "都道府縣",
+    rankingYourRank: (rank, count) => `你的排名 #${rank} · ${count} / 200`,
+    rankingPrivateNote: "目前已設為私密，不會顯示於排行中。",
+    rankingEmptyTitle: "尚無排行資料",
+    rankingEmptyDesc: "公開打卡後會自動列入排行。",
+    rankingPrefShort: (n) => `${n} 縣`,
+    profileRecentVisits: "最近打卡",
+    profileNoRecent: "尚無公開打卡紀錄",
+    castleCommunityTitle: (n) => (n > 0 ? `城友紀錄 (${n})` : "城友紀錄"),
+    castleCommunityEmpty: "尚無城友紀錄，歡迎成為第一位分享現場情報的旅人。",
+    communityPermissionHint: "尚未在 Firebase 套用公開社群權限規則，請先更新 Firestore Rules。",
+    privacySectionTitle: "公開排行與城友動態",
+    privacyToggleLabel: "公開暱稱與打卡紀錄",
+    privacyToggleDesc: "顯示於排行與動態牆，絕不公開 Email",
+    privacyOffDesc: "私密模式：僅自己可見，不參與排行",
+    publicNicknameLabel: "公開暱稱",
+    publicNicknameSaveBtn: "更新",
+    toastPrivacyPublic: "已設為公開，參與排行與城友動態",
+    toastPrivacyPrivate: "已設為私密並移除公開紀錄",
+    toastNicknameUpdated: "已更新公開暱稱",
     shareCardTitle: "名城手帖",
     shareCardDefaultHandle: "旅人紀錄",
     shareCardTotalLabel: "登城數",
@@ -455,6 +526,7 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     navMap: "地图",
     navStampBook: "印章簿",
     navConquest: "统计",
+    navCommunity: "城友",
     navAccount: "账号",
     navLogin: "登录",
     googleLoginBtn: "登录",
@@ -630,6 +702,40 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     toastLocated: "已定位，改按距离排序",
     toastLocateDenied: "未获取位置权限",
     toastLocateUnsupported: "此设备不支持定位",
+    communityTitle: "城友动态",
+    communityTabFeed: "最新动态",
+    communityTabRanking: "登城排行",
+    feedFilterAll: "全部",
+    feedFilterPhotos: "有照片",
+    feedFilterNotes: "有心得",
+    feedEmptyTitle: "暂无公开记录",
+    feedEmptyDesc: "登录 Google 账号并打卡后，你的记录就会出现在这里。",
+    feedSignInToLike: "请先登录 Google 账号再点赞",
+    feedViewOnMap: "地图查看",
+    rankingSortAll: "全200名城",
+    rankingSort100: "100名城",
+    rankingSortZoku: "续100名城",
+    rankingSort12: "现存12天守",
+    rankingSortPrefs: "都道府县",
+    rankingYourRank: (rank, count) => `你的排名 #${rank} · ${count} / 200`,
+    rankingPrivateNote: "当前已设为私密，不会显示于排行中。",
+    rankingEmptyTitle: "暂无排行数据",
+    rankingEmptyDesc: "公开打卡后会自动列入排行。",
+    rankingPrefShort: (n) => `${n} 县`,
+    profileRecentVisits: "最近打卡",
+    profileNoRecent: "暂无公开打卡记录",
+    castleCommunityTitle: (n) => (n > 0 ? `城友记录 (${n})` : "城友记录"),
+    castleCommunityEmpty: "暂无城友记录，欢迎成为第一位分享现场情报的旅人。",
+    communityPermissionHint: "尚未在 Firebase 配置公开社群权限规则，请先更新 Firestore Rules。",
+    privacySectionTitle: "公开排行与城友动态",
+    privacyToggleLabel: "公开昵称与打卡记录",
+    privacyToggleDesc: "显示于排行与动态墙，绝不公开 Email",
+    privacyOffDesc: "私密模式：仅自己可见，不参与排行",
+    publicNicknameLabel: "公开昵称",
+    publicNicknameSaveBtn: "更新",
+    toastPrivacyPublic: "已设为公开，参与排行与城友动态",
+    toastPrivacyPrivate: "已设为私密并移除公开记录",
+    toastNicknameUpdated: "已更新公开昵称",
     shareCardTitle: "名城手帖",
     shareCardDefaultHandle: "旅人记录",
     shareCardTotalLabel: "登城数",
@@ -647,6 +753,7 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     navMap: "マップ",
     navStampBook: "スタンプ帳",
     navConquest: "記録",
+    navCommunity: "みんな",
     navAccount: "アカウント",
     navLogin: "ログイン",
     googleLoginBtn: "ログイン",
@@ -822,6 +929,40 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     toastLocated: "現在地から近い順に並べ替えました",
     toastLocateDenied: "位置情報の権限が必要です",
     toastLocateUnsupported: "位置情報が利用できません",
+    communityTitle: "みんなの記録",
+    communityTabFeed: "最新",
+    communityTabRanking: "ランキング",
+    feedFilterAll: "すべて",
+    feedFilterPhotos: "写真あり",
+    feedFilterNotes: "メモあり",
+    feedEmptyTitle: "まだ公開記録がありません",
+    feedEmptyDesc: "Google ログインして登城記録を保存するとここに表示されます。",
+    feedSignInToLike: "いいねするには Google ログインが必要です",
+    feedViewOnMap: "地図で見る",
+    rankingSortAll: "全200城",
+    rankingSort100: "100名城",
+    rankingSortZoku: "続100名城",
+    rankingSort12: "現存12天守",
+    rankingSortPrefs: "都道府県",
+    rankingYourRank: (rank, count) => `現在 ${rank} 位 · ${count} / 200`,
+    rankingPrivateNote: "現在非公開のためランキングには表示されません。",
+    rankingEmptyTitle: "ランキングデータがありません",
+    rankingEmptyDesc: "公開設定で登城を記録すると自動で参加できます。",
+    rankingPrefShort: (n) => `${n} 都道府県`,
+    profileRecentVisits: "最近の記録",
+    profileNoRecent: "公開記録はありません",
+    castleCommunityTitle: (n) => (n > 0 ? `みんなの記録 (${n})` : "みんなの記録"),
+    castleCommunityEmpty: "まだ記録がありません。最初の現地メモを残してみませんか。",
+    communityPermissionHint: "Firebase の公開ルールが未設定です。Firestore Rules を更新してください。",
+    privacySectionTitle: "ランキング・公開設定",
+    privacyToggleLabel: "ニックネームと登城記録を公開",
+    privacyToggleDesc: "ランキングとタイムラインに表示（メール非公開）",
+    privacyOffDesc: "非公開：自分のみ閲覧でき、ランキングに参加しません",
+    publicNicknameLabel: "公開ニックネーム",
+    publicNicknameSaveBtn: "更新",
+    toastPrivacyPublic: "公開設定に変更しました",
+    toastPrivacyPrivate: "非公開に変更し公開記録を削除しました",
+    toastNicknameUpdated: "公開ニックネームを更新しました",
     shareCardTitle: "名城手帖",
     shareCardDefaultHandle: "登城記録",
     shareCardTotalLabel: "登城数",
@@ -839,6 +980,7 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     navMap: "지도",
     navStampBook: "스탬프북",
     navConquest: "통계",
+    navCommunity: "커뮤니티",
     navAccount: "계정",
     navLogin: "로그인",
     googleLoginBtn: "로그인",
@@ -1014,6 +1156,40 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     toastLocated: "가까운 순으로 정렬되었습니다",
     toastLocateDenied: "위치 권한을 허용해 주세요",
     toastLocateUnsupported: "위치 기능을 지원하지 않습니다",
+    communityTitle: "커뮤니티",
+    communityTabFeed: "피드",
+    communityTabRanking: "랭킹",
+    feedFilterAll: "전체",
+    feedFilterPhotos: "사진 있음",
+    feedFilterNotes: "메모 있음",
+    feedEmptyTitle: "아직 공개 기록이 없습니다",
+    feedEmptyDesc: "Google 로그인 후 방문을 기록하면 여기에 표시됩니다.",
+    feedSignInToLike: "좋아요를 누르려면 Google 로그인을 해주세요",
+    feedViewOnMap: "지도 보기",
+    rankingSortAll: "전체 200",
+    rankingSort100: "100명성",
+    rankingSortZoku: "속 100명성",
+    rankingSort12: "현존 12천수",
+    rankingSortPrefs: "도도부현",
+    rankingYourRank: (rank, count) => `내 순위 #${rank} · ${count} / 200`,
+    rankingPrivateNote: "비공개 모드이므로 랭킹에 표시되지 않습니다.",
+    rankingEmptyTitle: "아직 랭킹 데이터가 없습니다",
+    rankingEmptyDesc: "공개 방문 기록을 남기면 자동으로 참여됩니다.",
+    rankingPrefShort: (n) => `${n}곳`,
+    profileRecentVisits: "최근 기록",
+    profileNoRecent: "공개 기록이 없습니다",
+    castleCommunityTitle: (n) => (n > 0 ? `방문자 기록 (${n})` : "방문자 기록"),
+    castleCommunityEmpty: "아직 방문자 기록이 없습니다. 첫 번째 현장 메모를 남겨보세요.",
+    communityPermissionHint: "Firebase 공개 권한 규칙이 설정되지 않았습니다. Firestore Rules를 업데이트해 주세요.",
+    privacySectionTitle: "랭킹 및 공개 설정",
+    privacyToggleLabel: "닉네임과 방문 기록 공개",
+    privacyToggleDesc: "랭킹과 피드에 표시되며 이메일은 절대 공개되지 않습니다",
+    privacyOffDesc: "비공개: 본인만 볼 수 있으며 랭킹에 참여하지 않습니다",
+    publicNicknameLabel: "공개 닉네임",
+    publicNicknameSaveBtn: "저장",
+    toastPrivacyPublic: "공개로 전환되었습니다",
+    toastPrivacyPrivate: "비공개로 전환하고 공개 기록을 삭제했습니다",
+    toastNicknameUpdated: "공개 닉네임을 저장했습니다",
     shareCardTitle: "명성수첩",
     shareCardDefaultHandle: "여행 기록",
     shareCardTotalLabel: "방문 성 수",
@@ -1031,6 +1207,7 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     navMap: "Map",
     navStampBook: "Stamps",
     navConquest: "Stats",
+    navCommunity: "Community",
     navAccount: "Account",
     navLogin: "Sign In",
     googleLoginBtn: "Sign In",
@@ -1206,6 +1383,40 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     toastLocated: "Sorted by distance",
     toastLocateDenied: "Location permission denied",
     toastLocateUnsupported: "Location unavailable",
+    communityTitle: "Community",
+    communityTabFeed: "Feed",
+    communityTabRanking: "Ranking",
+    feedFilterAll: "All",
+    feedFilterPhotos: "Photos",
+    feedFilterNotes: "Notes",
+    feedEmptyTitle: "No public entries yet",
+    feedEmptyDesc: "Sign in with Google and log a visit to share with fellow travelers.",
+    feedSignInToLike: "Sign in with Google to like entries",
+    feedViewOnMap: "View on map",
+    rankingSortAll: "All 200",
+    rankingSort100: "Top 100",
+    rankingSortZoku: "Cont. 100",
+    rankingSort12: "12 Keeps",
+    rankingSortPrefs: "Prefectures",
+    rankingYourRank: (rank, count) => `Your rank #${rank} · ${count} / 200`,
+    rankingPrivateNote: "Private mode — hidden from public ranking.",
+    rankingEmptyTitle: "No rankings yet",
+    rankingEmptyDesc: "Log your first public visit to appear on the leaderboard.",
+    rankingPrefShort: (n) => `${n} prefs`,
+    profileRecentVisits: "Recent Visits",
+    profileNoRecent: "No public visits yet",
+    castleCommunityTitle: (n) => (n > 0 ? `Traveler Notes (${n})` : "Traveler Notes"),
+    castleCommunityEmpty: "No traveler notes yet. Be the first to share on-site tips.",
+    communityPermissionHint: "Public community rules are not enabled in Firestore yet.",
+    privacySectionTitle: "Ranking & Public Feed",
+    privacyToggleLabel: "Share nickname & visits publicly",
+    privacyToggleDesc: "Visible in ranking & feed — email is never shown",
+    privacyOffDesc: "Private mode — visible only to you",
+    publicNicknameLabel: "Public nickname",
+    publicNicknameSaveBtn: "Save",
+    toastPrivacyPublic: "Profile set to public",
+    toastPrivacyPrivate: "Profile set to private & public entries removed",
+    toastNicknameUpdated: "Public nickname updated",
     shareCardTitle: "Meijō Techō",
     shareCardDefaultHandle: "Castle Log",
     shareCardTotalLabel: "VISITED",

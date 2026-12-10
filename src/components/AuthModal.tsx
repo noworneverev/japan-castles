@@ -12,8 +12,14 @@ import {
   Sun,
   Moon,
   Globe,
+  Lock,
 } from "lucide-react";
-import type { AuthUser, Locale, ThemeMode } from "@/types/castle";
+import type {
+  AuthUser,
+  CommunitySettings,
+  Locale,
+  ThemeMode,
+} from "@/types/castle";
 import { LOCALES, UI_COPY } from "@/lib/i18n/translations";
 
 interface AuthModalProps {
@@ -23,6 +29,7 @@ interface AuthModalProps {
   firebaseReady: boolean;
   syncingCloud: boolean;
   syncError: string | null;
+  communitySettings: CommunitySettings;
   stampedCount: number;
   photoCount: number;
   locale: Locale;
@@ -31,6 +38,8 @@ interface AuthModalProps {
   onToggleTheme: () => void;
   onGoogleSignIn: () => Promise<void>;
   onLogout: () => Promise<void>;
+  onToggleCommunityPublic: (nextPublic: boolean) => Promise<void>;
+  onUpdatePublicNickname: (nextName: string) => Promise<void>;
   onExportBackup: () => Promise<void>;
   onImportBackup: (file: File) => Promise<void>;
 }
@@ -65,6 +74,7 @@ export function AuthModal({
   firebaseReady,
   syncingCloud,
   syncError,
+  communitySettings,
   stampedCount,
   photoCount,
   locale,
@@ -73,6 +83,8 @@ export function AuthModal({
   onToggleTheme,
   onGoogleSignIn,
   onLogout,
+  onToggleCommunityPublic,
+  onUpdatePublicNickname,
   onExportBackup,
   onImportBackup,
 }: AuthModalProps) {
@@ -80,7 +92,10 @@ export function AuthModal({
   const [busy, setBusy] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [showCloudNotice, setShowCloudNotice] = useState(false);
+  const [nicknameDraft, setNicknameDraft] = useState<string | null>(null);
   const t = UI_COPY[locale];
+
+  const currentNickname = nicknameDraft ?? communitySettings.displayName;
 
   if (!open) return null;
 
@@ -233,6 +248,95 @@ export function AuthModal({
                   {t.cloudReadyNotice}
                 </p>
               )}
+            </div>
+          )}
+
+          {/* Community Privacy & Public Nickname (Signed-in only) */}
+          {user && (
+            <div className="border-washi space-y-3 border-t pt-4">
+              <p className="text-ink-muted text-[11px] font-semibold tracking-wider">
+                {t.privacySectionTitle}
+              </p>
+
+              <div className="border-washi bg-washi-base flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5">
+                <div className="min-w-0">
+                  <p className="text-ink inline-flex items-center gap-1.5 text-xs font-semibold">
+                    {communitySettings.isPublic ? (
+                      <Globe className="h-3.5 w-3.5 text-[var(--tokiwa)]" />
+                    ) : (
+                      <Lock className="h-3.5 w-3.5 text-[var(--kuchiba)]" />
+                    )}
+                    <span>{t.privacyToggleLabel}</span>
+                  </p>
+                  <p className="text-ink-soft mt-0.5 text-[11px]">
+                    {communitySettings.isPublic
+                      ? t.privacyToggleDesc
+                      : t.privacyOffDesc}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={communitySettings.isPublic}
+                  disabled={busy}
+                  onClick={async () => {
+                    setBusy(true);
+                    try {
+                      await onToggleCommunityPublic(!communitySettings.isPublic);
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                  className={`relative h-6 w-11 shrink-0 rounded-full transition ${
+                    communitySettings.isPublic
+                      ? "bg-[var(--tokiwa)]"
+                      : "bg-[var(--washi-line-strong)]"
+                  }`}
+                >
+                  <span
+                    className={`block h-5 w-5 translate-y-0.5 rounded-full bg-white shadow-xs transition-transform ${
+                      communitySettings.isPublic ? "translate-x-[22px]" : "translate-x-0.5"
+                    }`}
+                  />
+                </button>
+              </div>
+
+              <div>
+                <label className="text-ink-muted block text-[11px] font-medium">
+                  {t.publicNicknameLabel}
+                </label>
+                <div className="mt-1.5 flex gap-2">
+                  <input
+                    type="text"
+                    maxLength={24}
+                    value={currentNickname}
+                    onChange={(e) => setNicknameDraft(e.target.value)}
+                    placeholder={user.name}
+                    className="border-washi-strong bg-washi-base text-ink placeholder:text-ink-soft min-w-0 flex-1 rounded-xl border px-3 py-2 text-xs focus:border-[var(--shuniku)] focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    disabled={
+                      busy ||
+                      !currentNickname.trim() ||
+                      currentNickname.trim() === communitySettings.displayName
+                    }
+                    onClick={async () => {
+                      setBusy(true);
+                      try {
+                        await onUpdatePublicNickname(currentNickname.trim());
+                        setNicknameDraft(null);
+                      } finally {
+                        setBusy(false);
+                      }
+                    }}
+                    className="border-washi-strong bg-washi-card text-ink hover:border-[var(--shuniku)] hover:text-shuniku shrink-0 rounded-xl border px-3.5 py-2 text-xs font-medium transition disabled:opacity-45"
+                  >
+                    {t.publicNicknameSaveBtn}
+                  </button>
+                </div>
+              </div>
             </div>
           )}
 
