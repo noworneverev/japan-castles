@@ -1,0 +1,217 @@
+# 名城手帖 (Meijō Techō) — Japan 100 & Continued 100 Famous Castles Map & Stamp Guide
+
+> Interactive map, official stamp desk locator, live Japan Standard Time (JST) open/closed checker, digital & physical stamp check-in journal, and traveler community for all 200 Japan Famous Castles (日本100名城 #001–#100 & 続日本100名城 #101–#200).
+
+## Key URLs
+- Interactive Map App: https://noworneverev.github.io/japan-castles/
+- Complete 200 Castles Directory: https://noworneverev.github.io/japan-castles/castles/
+- Sitemap (202 pages): https://noworneverev.github.io/japan-castles/sitemap.xml
+
+## Core Features
+- Complete coverage of all 200 Japan Castle Foundation castles (日本100名城 + 続日本100名城) across 47 prefectures and 8 regions.
+- Official stamp desk coordinates, including 37 off-site stamp locations with dual-pin navigation to both the stamp office and the castle ruins.
+- Live Japan Standard Time (JST) open/closed status evaluation, holiday/weekday closures, and winter closure warnings.
+- Supports Traditional Chinese (zh-TW), Simplified Chinese (zh-CN), Japanese (ja), Korean (ko), and English (en), plus Day/Dark themes and installable offline PWA.
+- Google sign-in with real-time cross-device Cloud Firestore sync, public leaderboard, live traveler feed, and per-castle field notes.
+
+## All 200 Castle Stamp & Travel Guides
+- [NO.001 根室半島チャシ跡群 / 根室半島チャシ跡群 / Nemuro Peninsula Chashi Sites](https://noworneverev.github.io/japan-castles/castles/001/): 北海道 (北海道) · 日本100名城 · Stamp: 根室市歷史と自然の資料館 (根室市歴史と自然の資料館), 09:00-16:30, off-site
+- [NO.002 五稜郭 / 五稜郭 / Goryōkaku](https://noworneverev.github.io/japan-castles/castles/002/): 北海道 (北海道) · 日本100名城 · Stamp: 箱館奉行所付屬建物「板庫 (休憩所)」入口付近 (屋外) (箱館奉行所付属建物「板庫 (休憩所)」入口付近 (屋外)), 24h
+- [NO.003 松前城 / 松前城 / Matsumae Castle](https://noworneverev.github.io/japan-castles/castles/003/): 北海道 (北海道) · 日本100名城 · Stamp: 松前城資料館 (松前城天守) の受付 (松前城資料館 (松前城天守) の受付), 09:00-16:30
+- [NO.004 弘前城 / 弘前城 / Hirosaki Castle](https://noworneverev.github.io/japan-castles/castles/004/): 青森縣 (青森県) · 日本100名城 · Stamp: 弘前城情報館 (弘前城情報館), 08:30-17:00
+- [NO.005 根城 / 根城 / Ne Castle](https://noworneverev.github.io/japan-castles/castles/005/): 青森縣 (青森県) · 日本100名城 · Stamp: 史跡根城の廣場料金所 (史跡根城の広場料金所), 09:00-16:30
+- [NO.006 盛岡城 / 盛岡城 / Morioka Castle](https://noworneverev.github.io/japan-castles/castles/006/): 岩手縣 (岩手県) · 日本100名城 · Stamp: もりおか歷史文化館 (もりおか歴史文化館), 09:00-16:30
+- [NO.007 多賀城 / 多賀城 / Taga Castle](https://noworneverev.github.io/japan-castles/castles/007/): 宮城縣 (宮城県) · 日本100名城 · Stamp: 多賀城跡ガイダンス施設（多賀城南門南側） (多賀城跡ガイダンス施設（多賀城南門南側）), 09:00-16:30
+- [NO.008 仙台城 / 仙台城 / Aoba Castle](https://noworneverev.github.io/japan-castles/castles/008/): 宮城縣 (宮城県) · 日本100名城 · Stamp: 仙台城見聞館展示コーナー (仙台城見聞館展示コーナー), 09:00-16:30
+- [NO.009 久保田城 / 久保田城 / Kubota Castle](https://noworneverev.github.io/japan-castles/castles/009/): 秋田縣 (秋田県) · 日本100名城 · Stamp: 秋田市立佐竹史料館 (秋田市立佐竹史料館), 09:00-16:30
+- [NO.010 山形城 / 山形城 / Yamagata Castle](https://noworneverev.github.io/japan-castles/castles/010/): 山形縣 (山形県) · 日本100名城 · Stamp: 最上義光歷史館 (最上義光歴史館), 09:00-16:30
+- [NO.011 二本松城 / 二本松城 / Nihonmatsu Castle](https://noworneverev.github.io/japan-castles/castles/011/): 福島縣 (福島県) · 日本100名城 · Stamp: にほんまつ城報館 (にほんまつ城報館), 09:00-16:30
+- [NO.012 會津若松城 / 会津若松城 / Aizuwakamatsu Castle](https://noworneverev.github.io/japan-castles/castles/012/): 福島縣 (福島県) · 日本100名城 · Stamp: 天守閣内賣店 (天守閣内売店), 08:30-17:00
+- [NO.013 白河小峰城 / 白河小峰城 / Komine Castle](https://noworneverev.github.io/japan-castles/castles/013/): 福島縣 (福島県) · 日本100名城 · Stamp: 三重櫓 (三重櫓), 09:00-16:30
+- [NO.014 水戸城 / 水戸城 （弘道館） / Mito Castle](https://noworneverev.github.io/japan-castles/castles/014/): 茨城縣 (茨城県) · 日本100名城 · Stamp: 弘道館料金所窓口 (弘道館料金所窓口), 09:00-16:30
+- [NO.015 足利氏館 / 足利氏館 （鑁阿寺） / Banna-ji](https://noworneverev.github.io/japan-castles/castles/015/): 栃木縣 (栃木県) · 日本100名城 · Stamp: 鑁阿寺本堂内の寺務所 (お守り賣場) (鑁阿寺本堂内の寺務所 (お守り売場)), 09:00-16:30
+- [NO.016 箕輪城 / 箕輪城 / Minowa Castle](https://noworneverev.github.io/japan-castles/castles/016/): 群馬縣 (群馬県) · 日本100名城 · Stamp: 高崎市箕鄉支所1階ロビー (高崎市箕郷支所1階ロビー), 08:30-17:15, off-site
+- [NO.017 新田金山城 / 新田金山城 / Kanayama Castle](https://noworneverev.github.io/japan-castles/castles/017/): 群馬縣 (群馬県) · 日本100名城 · Stamp: 中島記念公園（史跡金山城跡・南曲輪）の休憩施設内 (中島記念公園（史跡金山城跡・南曲輪）の休憩施設内), 09:00-16:30, off-site
+- [NO.018 鉢形城 / 鉢形城 / Hachigata Castle](https://noworneverev.github.io/japan-castles/castles/018/): 埼玉縣 (埼玉県) · 日本100名城 · Stamp: 鉢形城歷史館受付 (鉢形城歴史館受付), 09:00-16:30
+- [NO.019 川越城 / 川越城 / Kawagoe Castle](https://noworneverev.github.io/japan-castles/castles/019/): 埼玉縣 (埼玉県) · 日本100名城 · Stamp: 川越城本丸御殿受付窓口 (川越城本丸御殿受付窓口), 09:00-16:30
+- [NO.020 佐倉城 / 佐倉城 / Sakura Castle](https://noworneverev.github.io/japan-castles/castles/020/): 千葉縣 (千葉県) · 日本100名城 · Stamp: 佐倉城址公園管理センター (佐倉城址公園管理センター), 09:00-16:30
+- [NO.021 江戸城 / 江戸城 / Edo Castle](https://noworneverev.github.io/japan-castles/castles/021/): 東京都 (東京都) · 日本100名城 · Stamp: 楠公休憩場 (楠公休憩場), 08:30-17:00
+- [NO.022 八王子城 / 八王子城 / Hachiōji Castle](https://noworneverev.github.io/japan-castles/castles/022/): 東京都 (東京都) · 日本100名城 · Stamp: 八王子城跡ガイダンス施設 (八王子城跡ガイダンス施設), 09:00-16:30
+- [NO.023 小田原城 / 小田原城 / Odawara Castle](https://noworneverev.github.io/japan-castles/castles/023/): 神奈川縣 (神奈川県) · 日本100名城 · Stamp: 天守閣1階 (天守閣1階), 08:30-17:00
+- [NO.024 武田氏館 / 武田氏館 （武田神社） / Tsutsujigasaki Castle](https://noworneverev.github.io/japan-castles/castles/024/): 山梨縣 (山梨県) · 日本100名城 · Stamp: 武田神社寶物殿入口 (武田神社宝物殿入口), 09:00-16:30
+- [NO.025 甲府城 / 甲府城 / Maizuru Castle Park](https://noworneverev.github.io/japan-castles/castles/025/): 山梨縣 (山梨県) · 日本100名城 · Stamp: 國指定史跡 (国指定史跡), 09:00-16:30
+- [NO.026 松代城 / 松代城 / Matsushiro Castle](https://noworneverev.github.io/japan-castles/castles/026/): 長野縣 (長野県) · 日本100名城 · Stamp: 真田邸 (真田邸), 09:00-16:30
+- [NO.027 上田城 / 上田城 / Ueda Castle](https://noworneverev.github.io/japan-castles/castles/027/): 長野縣 (長野県) · 日本100名城 · Stamp: 上田市立博物館 (上田市立博物館), 09:00-16:30
+- [NO.028 小諸城 / 小諸城 / Komoro Castle](https://noworneverev.github.io/japan-castles/castles/028/): 長野縣 (長野県) · 日本100名城 · Stamp: 懐古園事務所 (懐古園事務所), 09:00-16:30
+- [NO.029 松本城 / 松本城 / Matsumoto Castle](https://noworneverev.github.io/japan-castles/castles/029/): 長野縣 (長野県) · 日本100名城 · Stamp: 松本市觀光情報センター (松本市観光情報センター), 08:30-17:00
+- [NO.030 高遠城 / 高遠城 / Takatō Castle](https://noworneverev.github.io/japan-castles/castles/030/): 長野縣 (長野県) · 日本100名城 · Stamp: 伊那市立高遠町歷史博物館 (伊那市立高遠町歴史博物館), 09:00-16:30
+- [NO.031 新發田城 / 新発田城 / Shibata Castle](https://noworneverev.github.io/japan-castles/castles/031/): 新潟縣 (新潟県) · 日本100名城 · Stamp: 新發田城表門 (新発田城表門), 09:00-16:30
+- [NO.032 春日山城 / 春日山城 / Kasugayama Castle](https://noworneverev.github.io/japan-castles/castles/032/): 新潟縣 (新潟県) · 日本100名城 · Stamp: 春日山城跡ものがたり館 (春日山城跡ものがたり館), 09:00-16:30, off-site
+- [NO.033 高岡城 / 高岡城 / Takaoka Castle](https://noworneverev.github.io/japan-castles/castles/033/): 富山縣 (富山県) · 日本100名城 · Stamp: 高岡市立博物館（鍛冶丸跡） (高岡市立博物館（鍛冶丸跡）), 09:00-16:30
+- [NO.034 七尾城 / 七尾城 / Nanao Castle](https://noworneverev.github.io/japan-castles/castles/034/): 石川縣 (石川県) · 日本100名城 · Stamp: 七尾城史資料館 (七尾城史資料館), 08:30-17:00
+- [NO.035 金澤城 / 金沢城 / Kanazawa Castle](https://noworneverev.github.io/japan-castles/castles/035/): 石川縣 (石川県) · 日本100名城 · Stamp: 二の丸案内所 (二の丸案内所), 09:00-16:30, off-site
+- [NO.036 丸岡城 / 丸岡城 / Maruoka Castle](https://noworneverev.github.io/japan-castles/castles/036/): 福井縣 (福井県) · 日本100名城 · Stamp: 霞之城公園管理事務所（券賣所窓口） (霞ヶ城公園管理事務所（券売所窓口）), 08:30-17:00
+- [NO.037 一乘谷城 / 一乗谷城 / Ichijōdani Asakura Family Historic Ruins](https://noworneverev.github.io/japan-castles/castles/037/): 福井縣 (福井県) · 日本100名城 · Stamp: 復原町並入口（南・北） (復原町並入口（南・北）), 09:00-16:30
+- [NO.038 岩村城 / 岩村城 / Iwamura Castle](https://noworneverev.github.io/japan-castles/castles/038/): 岐阜縣 (岐阜県) · 日本100名城 · Stamp: 岩村歷史資料館 (岩村歴史資料館), 09:00-16:30, off-site
+- [NO.039 岐阜城 / 岐阜城 / Gifu Castle](https://noworneverev.github.io/japan-castles/castles/039/): 岐阜縣 (岐阜県) · 日本100名城 · Stamp: 加藤榮三・東一記念美術館 (加藤栄三・東一記念美術館), 09:00-16:30
+- [NO.040 山中城 / 山中城 / Yamanaka Castle](https://noworneverev.github.io/japan-castles/castles/040/): 靜岡縣 (静岡県) · 日本100名城 · Stamp: 山中城跡賣店内 (山中城跡売店内), 09:00-16:30
+- [NO.041 駿府城 / 駿府城 / Sunpu Castle](https://noworneverev.github.io/japan-castles/castles/041/): 靜岡縣 (静岡県) · 日本100名城 · Stamp: 東御門券賣所 (東御門券売所), 09:00-16:30
+- [NO.042 掛川城 / 掛川城 / Kakegawa Castle](https://noworneverev.github.io/japan-castles/castles/042/): 靜岡縣 (静岡県) · 日本100名城 · Stamp: 掛川城御殿 (二の丸御殿) の受付 (掛川城御殿 (二の丸御殿) の受付), 09:00-16:30
+- [NO.043 犬山城 / 犬山城 / Inuyama Castle](https://noworneverev.github.io/japan-castles/castles/043/): 愛知縣 (愛知県) · 日本100名城 · Stamp: 犬山城管理事務所 (犬山城管理事務所), 08:30-17:00
+- [NO.044 名古屋城 / 名古屋城 / Nagoya Castle](https://noworneverev.github.io/japan-castles/castles/044/): 愛知縣 (愛知県) · 日本100名城 · Stamp: 正門改札所 (正門改札所), 08:30-17:00
+- [NO.045 岡崎城 / 岡崎城 / Okazaki Castle](https://noworneverev.github.io/japan-castles/castles/045/): 愛知縣 (愛知県) · 日本100名城 · Stamp: 天守1階の受付・チケット賣り場周邊 (天守1階の受付・チケット売り場周辺), 09:00-16:30
+- [NO.046 長篠城 / 長篠城 / Nagashino Castle](https://noworneverev.github.io/japan-castles/castles/046/): 愛知縣 (愛知県) · 日本100名城 · Stamp: 新城市長篠城址史跡保存館 (新城市長篠城址史跡保存館), 09:00-16:30
+- [NO.047 伊賀上野城 / 伊賀上野城 / Iga Ueno Castle](https://noworneverev.github.io/japan-castles/castles/047/): 三重縣 (三重県) · 日本100名城 · Stamp: 大天守閣1階またはチケット販賣窓口付近 (大天守閣1階またはチケット販売窓口付近), 09:00-16:30
+- [NO.048 松阪城 / 松阪城 / Matsusaka Castle](https://noworneverev.github.io/japan-castles/castles/048/): 三重縣 (三重県) · 日本100名城 · Stamp: 松阪市立歷史民俗資料館 (松阪市立歴史民俗資料館), 09:00-16:30
+- [NO.049 小谷城 / 小谷城 / Odani Castle](https://noworneverev.github.io/japan-castles/castles/049/): 滋賀縣 (滋賀県) · 日本100名城 · Stamp: 小谷城戰國歷史資料館 (小谷城戦国歴史資料館), 09:00-16:30, off-site
+- [NO.050 彥根城 / 彦根城 / Hikone Castle](https://noworneverev.github.io/japan-castles/castles/050/): 滋賀縣 (滋賀県) · 日本100名城 · Stamp: 彥根市開國記念館 (彦根市開国記念館), 08:30-17:00
+- [NO.051 安土城 / 安土城 / Azuchi Castle](https://noworneverev.github.io/japan-castles/castles/051/): 滋賀縣 (滋賀県) · 日本100名城 · Stamp: 安土城天主信長の館 (安土城天主信長の館), 09:00-16:30, off-site
+- [NO.052 觀音寺城 / 観音寺城 / Kannonji Castle](https://noworneverev.github.io/japan-castles/castles/052/): 滋賀縣 (滋賀県) · 日本100名城 · Stamp: 國指定史跡 (国指定史跡), 09:00-16:30, off-site
+- [NO.053 二條城 / 二条城 / Nijō Castle](https://noworneverev.github.io/japan-castles/castles/053/): 京都府 (京都府) · 日本100名城 · Stamp: 大休憩所 (大休憩所), 24h
+- [NO.054 大阪城 / 大阪城 / Osaka Castle](https://noworneverev.github.io/japan-castles/castles/054/): 大阪府 (大阪府) · 日本100名城 · Stamp: 天守閣1階インフォメーションカウンター (天守閣1階インフォメーションカウンター), 09:00-17:30
+- [NO.055 千早城 / 千早城 / Chihaya Castle](https://noworneverev.github.io/japan-castles/castles/055/): 大阪府 (大阪府) · 日本100名城 · Stamp: 金剛山 山の豆腐 (金剛山 山の豆腐), 09:00-16:30, off-site
+- [NO.056 竹田城 / 竹田城 / Takeda Castle](https://noworneverev.github.io/japan-castles/castles/056/): 兵庫縣 (兵庫県) · 日本100名城 · Stamp: 觀覽料収受棟 (観覧料収受棟), 09:00-16:30, off-site
+- [NO.057 篠山城 / 篠山城 / Sasayama Castle](https://noworneverev.github.io/japan-castles/castles/057/): 兵庫縣 (兵庫県) · 日本100名城 · Stamp: 大書院の館内 (大書院の館内), 09:00-16:30
+- [NO.058 明石城 / 明石城 / Akashi Castle](https://noworneverev.github.io/japan-castles/castles/058/): 兵庫縣 (兵庫県) · 日本100名城 · Stamp: 明石公園サービスセンター受付窓口 (明石公園サービスセンター受付窓口), 08:30-17:00
+- [NO.059 姬路城 / 姫路城 / Himeji Castle](https://noworneverev.github.io/japan-castles/castles/059/): 兵庫縣 (兵庫県) · 日本100名城 · Stamp: 姬路城管理事務所入口（券賣所外） (姫路城管理事務所入口（券売所外）), 08:30-17:00
+- [NO.060 赤穗城 / 赤穂城 / Akō Castle](https://noworneverev.github.io/japan-castles/castles/060/): 兵庫縣 (兵庫県) · 日本100名城 · Stamp: 本丸櫓門下 (本丸櫓門下), 09:00-16:30
+- [NO.061 高取城 / 高取城 / Takatori Castle](https://noworneverev.github.io/japan-castles/castles/061/): 奈良縣 (奈良県) · 日本100名城 · Stamp: 高取町觀光案内所「夢創舘」 (高取町観光案内所「夢創舘」), 09:00-17:30, off-site
+- [NO.062 和歌山城 / 和歌山城 / Wakayama Castle](https://noworneverev.github.io/japan-castles/castles/062/): 和歌山縣 (和歌山県) · 日本100名城 · Stamp: 和歌山城天守閣チケット賣り場 (和歌山城天守閣チケット売り場), 08:30-17:00
+- [NO.063 鳥取城 / 鳥取城 / Tottori Castle](https://noworneverev.github.io/japan-castles/castles/063/): 鳥取縣 (鳥取県) · 日本100名城 · Stamp: 仁風閣 ※長期休館中 (仁風閣 ※長期休館中), 09:00-16:30
+- [NO.064 松江城 / 松江城 / Matsue Castle](https://noworneverev.github.io/japan-castles/castles/064/): 島根縣 (島根県) · 日本100名城 · Stamp: 松江城天守内受付カウンター (松江城天守内受付カウンター), 08:30-17:00
+- [NO.065 月山富田城 / 月山富田城 / Gassantoda Castle](https://noworneverev.github.io/japan-castles/castles/065/): 島根縣 (島根県) · 日本100名城 · Stamp: 安来市立歷史資料館入口 (安来市立歴史資料館入口), 09:00-16:30, off-site
+- [NO.066 津和野城 / 津和野城 / Tsuwano Castle](https://noworneverev.github.io/japan-castles/castles/066/): 島根縣 (島根県) · 日本100名城 · Stamp: 津和野城跡觀光リフト乘り場（山麓側） (津和野城跡観光リフト乗り場（山麓側）), 09:00-16:30, off-site
+- [NO.067 津山城 / 津山城 / Tsuyama Castle](https://noworneverev.github.io/japan-castles/castles/067/): 岡山縣 (岡山県) · 日本100名城 · Stamp: 津山城備中櫓の受付 (津山城備中櫓の受付), 08:30-17:00
+- [NO.068 備中松山城 / 備中松山城 / Bitchū Matsuyama Castle](https://noworneverev.github.io/japan-castles/castles/068/): 岡山縣 (岡山県) · 日本100名城 · Stamp: 備中松山城券賣所（山頂） (備中松山城券売所（山頂）), 08:30-17:00, off-site
+- [NO.069 鬼ノ城 / 鬼ノ城 / Kino Castle](https://noworneverev.github.io/japan-castles/castles/069/): 岡山縣 (岡山県) · 日本100名城 · Stamp: 鬼城山ビジターセンター (鬼城山ビジターセンター), 09:00-17:30, off-site
+- [NO.070 岡山城 / 岡山城 / Okayama Castle](https://noworneverev.github.io/japan-castles/castles/070/): 岡山縣 (岡山県) · 日本100名城 · Stamp: 岡山城天守閣地下1階受付付近 (岡山城天守閣地下1階受付付近), 08:30-17:00
+- [NO.071 福山城 / 福山城 / Fukuyama Castle](https://noworneverev.github.io/japan-castles/castles/071/): 廣島縣 (広島県) · 日本100名城 · Stamp: 福山城博物館管理事務所外の券賣機橫 (福山城博物館管理事務所外の券売機横), 09:00-16:30
+- [NO.072 郡山城 / 郡山城 / Yoshida-Kōriyama Castle](https://noworneverev.github.io/japan-castles/castles/072/): 廣島縣 (広島県) · 日本100名城 · Stamp: 安藝高田市歷史民俗博物館 (安芸高田市歴史民俗博物館), 09:00-16:30, off-site
+- [NO.073 廣島城 / 広島城 / Hiroshima Castle](https://noworneverev.github.io/japan-castles/castles/073/): 廣島縣 (広島県) · 日本100名城 · Stamp: 天守入口前（屋外の屋根付き通路） (天守入口前（屋外の屋根付き通路）), 24h
+- [NO.074 岩國城 / 岩国城 / Iwakuni Castle](https://noworneverev.github.io/japan-castles/castles/074/): 山口縣 (山口県) · 日本100名城 · Stamp: 岩國城天守 1階受付 (岩国城天守 1階受付), 09:00-16:30
+- [NO.075 萩城 / 萩城 / Hagi Castle](https://noworneverev.github.io/japan-castles/castles/075/): 山口縣 (山口県) · 日本100名城 · Stamp: 本丸入口料金所 (本丸入口料金所), 09:00-16:30, off-site
+- [NO.076 德島城 / 徳島城 / Tokushima Castle](https://noworneverev.github.io/japan-castles/castles/076/): 德島縣 (徳島県) · 日本100名城 · Stamp: 德島市立德島城博物館受付カウンター (徳島市立徳島城博物館受付カウンター), 09:00-16:30
+- [NO.077 高松城 / 高松城 / Takamatsu Castle](https://noworneverev.github.io/japan-castles/castles/077/): 香川縣 (香川県) · 日本100名城 · Stamp: 高松城跡東門入口（窓口付近） (高松城跡東門入口（窓口付近）), 08:30-17:00
+- [NO.078 丸龜城 / 丸亀城 / Marugame Castle](https://noworneverev.github.io/japan-castles/castles/078/): 香川縣 (香川県) · 日本100名城 · Stamp: 丸龜城天守 (丸亀城天守), 08:30-17:00
+- [NO.079 今治城 / 今治城 / Imabari Castle](https://noworneverev.github.io/japan-castles/castles/079/): 愛媛縣 (愛媛県) · 日本100名城 · Stamp: 今治城管理事務所（天守閣内） (今治城管理事務所（天守閣内）), 08:30-17:00
+- [NO.080 湯築城 / 湯築城 / Yuzuki Castle](https://noworneverev.github.io/japan-castles/castles/080/): 愛媛縣 (愛媛県) · 日本100名城 · Stamp: 湯築城資料館 (湯築城資料館), 09:00-16:30
+- [NO.081 松山城 / 松山城 / Matsuyama Castle](https://noworneverev.github.io/japan-castles/castles/081/): 愛媛縣 (愛媛県) · 日本100名城 · Stamp: 國指定史跡 (国指定史跡), 08:30-17:00
+- [NO.082 大洲城 / 大洲城 / Ōzu Castle](https://noworneverev.github.io/japan-castles/castles/082/): 愛媛縣 (愛媛県) · 日本100名城 · Stamp: 台所櫓入口（大洲城内入口） (台所櫓入口（大洲城内入口）), 09:00-16:30
+- [NO.083 宇和島城 / 宇和島城 / Uwajima Castle](https://noworneverev.github.io/japan-castles/castles/083/): 愛媛縣 (愛媛県) · 日本100名城 · Stamp: 宇和島城天守 (宇和島城天守), 08:30-17:00
+- [NO.084 高知城 / 高知城 / Kōchi Castle](https://noworneverev.github.io/japan-castles/castles/084/): 高知縣 (高知県) · 日本100名城 · Stamp: 高知城天守窓口（本丸御殿入口） (高知城天守窓口（本丸御殿入口）), 08:30-17:00
+- [NO.085 福岡城 / 福岡城 / Fukuoka Castle](https://noworneverev.github.io/japan-castles/castles/085/): 福岡縣 (福岡県) · 日本100名城 · Stamp: 福岡城むかし探訪館 (福岡城むかし探訪館), 09:00-16:30, off-site
+- [NO.086 大野城 / 大野城 / Ōno Castle](https://noworneverev.github.io/japan-castles/castles/086/): 福岡縣 (福岡県) · 日本100名城 · Stamp: 福岡縣立四王寺縣民の森管理事務所 (福岡県立四王寺県民の森管理事務所), 09:00-16:30
+- [NO.087 名護屋城 / 名護屋城 / Nagoya Castle](https://noworneverev.github.io/japan-castles/castles/087/): 佐賀縣 (佐賀県) · 日本100名城 · Stamp: 佐賀縣立名護屋城博物館 (佐賀県立名護屋城博物館), 09:00-16:30
+- [NO.088 吉野之里 / 吉野ヶ里 （吉野ヶ里歴史公園） / Yoshinogari site](https://noworneverev.github.io/japan-castles/castles/088/): 佐賀縣 (佐賀県) · 日本100名城 · Stamp: 吉野之里歷史公園東口・西口 (吉野ヶ里歴史公園東口・西口), 09:00-16:30
+- [NO.089 佐賀城 / 佐賀城 / Saga Castle](https://noworneverev.github.io/japan-castles/castles/089/): 佐賀縣 (佐賀県) · 日本100名城 · Stamp: 佐賀城本丸歷史館受付 (佐賀城本丸歴史館受付), 09:00-16:30
+- [NO.090 平戸城 / 平戸城 / Hirado Castle](https://noworneverev.github.io/japan-castles/castles/090/): 長崎縣 (長崎県) · 日本100名城 · Stamp: 平戸城天守閣 (平戸城天守閣), 09:00-16:30
+- [NO.091 島原城 / 島原城 / Shimabara Castle](https://noworneverev.github.io/japan-castles/castles/091/): 長崎縣 (長崎県) · 日本100名城 · Stamp: 島原城受付窓口 (島原城受付窓口), 09:00-16:30
+- [NO.092 熊本城 / 熊本城 / Kumamoto Castle](https://noworneverev.github.io/japan-castles/castles/092/): 熊本縣 (熊本県) · 日本100名城 · Stamp: 北口券賣所（土・日・祝日のみ） (北口券売所（土・日・祝日のみ）), 08:30-17:00
+- [NO.093 人吉城 / 人吉城 / Hitoyoshi Castle](https://noworneverev.github.io/japan-castles/castles/093/): 熊本縣 (熊本県) · 日本100名城 · Stamp: 人吉城歷史館 (人吉城歴史館), 09:00-16:30
+- [NO.094 大分府内城 / 大分府内城 / Funai Castle](https://noworneverev.github.io/japan-castles/castles/094/): 大分縣 (大分県) · 日本100名城 · Stamp: 大手門 (大手門), 09:00-16:30
+- [NO.095 岡城 / 岡城 / Oka Castle](https://noworneverev.github.io/japan-castles/castles/095/): 大分縣 (大分県) · 日本100名城 · Stamp: 觀覽料徴収所（總役所跡） (観覧料徴収所（総役所跡）), 09:00-16:30
+- [NO.096 飫肥城 / 飫肥城 / Obi Castle](https://noworneverev.github.io/japan-castles/castles/096/): 宮崎縣 (宮崎県) · 日本100名城 · Stamp: 飫肥城歷史資料館 (飫肥城歴史資料館), 08:30-17:00, off-site
+- [NO.097 鹿兒島城 / 鹿児島城 / Kagoshima Castle](https://noworneverev.github.io/japan-castles/castles/097/): 鹿兒島縣 (鹿児島県) · 日本100名城 · Stamp: 鹿兒島縣歷史資料センター黎明館内總合案内所 (鹿児島県歴史資料センター黎明館内総合案内所), 09:00-16:30
+- [NO.098 今歸仁城 / 今帰仁城 / Nakijin Castle](https://noworneverev.github.io/japan-castles/castles/098/): 沖繩縣 (沖縄県) · 日本100名城 · Stamp: 今歸仁村グスク交流センター (今帰仁村グスク交流センター), 08:30-17:00
+- [NO.099 中城城 / 中城城 / Nakagusuku Castle](https://noworneverev.github.io/japan-castles/castles/099/): 沖繩縣 (沖縄県) · 日本100名城 · Stamp: 管理事務所の窓口 (管理事務所の窓口), 08:30-17:00
+- [NO.100 首里城 / 首里城 / Shuri Castle](https://noworneverev.github.io/japan-castles/castles/100/): 沖繩縣 (沖縄県) · 日本100名城 · Stamp: 首里杜館 (首里杜館), 08:30-17:00
+- [NO.101 志苔館 / 志苔館 / Shinoridate](https://noworneverev.github.io/japan-castles/castles/101/): 北海道 (北海道) · 続100名城 · Stamp: 志苔館あずまや (志苔館あずまや), 24h
+- [NO.102 上ノ國勝山館 / 上ノ国勝山館 / Katsuyama Date](https://noworneverev.github.io/japan-castles/castles/102/): 北海道 (北海道) · 続100名城 · Stamp: 勝山館跡ガイダンス施設（4月中旬～11月上旬） (勝山館跡ガイダンス施設（4月中旬～11月上旬）), 09:00-16:30
+- [NO.103 浪岡城 / 浪岡城 / Namioka Castle](https://noworneverev.github.io/japan-castles/castles/103/): 青森縣 (青森県) · 続100名城 · Stamp: 青森市中世の館 (青森市中世の館), 09:00-16:30
+- [NO.104 九戸城 / 九戸城 / Kunohe Castle](https://noworneverev.github.io/japan-castles/castles/104/): 岩手縣 (岩手県) · 続100名城 · Stamp: 二戸市埋藏文化財センター １階入口 (二戸市埋蔵文化財センター １階入口), 09:00-16:30
+- [NO.105 白石城 / 白石城 / Shiroishi Castle](https://noworneverev.github.io/japan-castles/castles/105/): 宮城縣 (宮城県) · 続100名城 · Stamp: 白石城天守閣 (白石城天守閣), 09:00-16:30
+- [NO.106 脇本城 / 脇本城 / Wakimoto Castle](https://noworneverev.github.io/japan-castles/castles/106/): 秋田縣 (秋田県) · 続100名城 · Stamp: 史跡脇本城跡案内所 (史跡脇本城跡案内所), 09:00-16:30
+- [NO.107 秋田城 / 秋田城 / Akita Castle](https://noworneverev.github.io/japan-castles/castles/107/): 秋田縣 (秋田県) · 続100名城 · Stamp: 秋田市立秋田城跡歷史資料館 (秋田市立秋田城跡歴史資料館), 09:00-16:30
+- [NO.108 鶴之岡城 / 鶴ヶ岡城 / Tsurugaoka Castle](https://noworneverev.github.io/japan-castles/castles/108/): 山形縣 (山形県) · 続100名城 · Stamp: 莊内神社社務所 (荘内神社社務所), 09:00-16:30
+- [NO.109 米澤城 / 米沢城 / Yonezawa Castle](https://noworneverev.github.io/japan-castles/castles/109/): 山形縣 (山形県) · 続100名城 · Stamp: 米澤觀光コンベンション協會 觀光案内所（上杉神社内） (米沢観光コンベンション協会 観光案内所（上杉神社内）), 09:00-17:30
+- [NO.110 三春城 / 三春城 / Miharu Castle](https://noworneverev.github.io/japan-castles/castles/110/): 福島縣 (福島県) · 続100名城 · Stamp: 三春城跡の本丸跡（東屋付近） (三春城跡の本丸跡（東屋付近）), 24h
+- [NO.111 向羽黑山城 / 向羽黒山城 / Mukaihaguroyama Castle](https://noworneverev.github.io/japan-castles/castles/111/): 福島縣 (福島県) · 続100名城 · Stamp: 向羽黑山城跡整備資料室前 (向羽黒山城跡整備資料室前), 09:00-16:30
+- [NO.112 笠間城 / 笠間城 / Kasama Castle](https://noworneverev.github.io/japan-castles/castles/112/): 茨城縣 (茨城県) · 続100名城 · Stamp: かさま歷史交流館 井筒屋 (かさま歴史交流館 井筒屋), 09:00-16:30
+- [NO.113 土浦城 / 土浦城 / Tsuchiura Castle](https://noworneverev.github.io/japan-castles/castles/113/): 茨城縣 (茨城県) · 続100名城 · Stamp: 土浦城東櫓 (土浦城東櫓), 09:00-16:30
+- [NO.114 唐澤山城 / 唐沢山城 / Karasawa Castle](https://noworneverev.github.io/japan-castles/castles/114/): 栃木縣 (栃木県) · 続100名城 · Stamp: 唐澤山神社社務所 (唐澤山神社社務所), 09:00-16:30
+- [NO.115 名胡桃城 / 名胡桃城 / Nagurumi Castle](https://noworneverev.github.io/japan-castles/castles/115/): 群馬縣 (群馬県) · 続100名城 · Stamp: 名胡桃城址案内所 (名胡桃城址案内所), 09:00-16:30
+- [NO.116 沼田城 / 沼田城 / Numata Castle](https://noworneverev.github.io/japan-castles/castles/116/): 群馬縣 (群馬県) · 続100名城 · Stamp: 沼田市觀光案内所 (沼田市観光案内所), 09:00-17:30
+- [NO.117 岩櫃城 / 岩櫃城 / Iwabitsu Castle](https://noworneverev.github.io/japan-castles/castles/117/): 群馬縣 (群馬県) · 続100名城 · Stamp: 平澤登山口觀光案内所（4～11月） (平沢登山口観光案内所（4～11月）), 09:00-17:30, off-site
+- [NO.118 忍城 / 忍城 / Oshi Castle](https://noworneverev.github.io/japan-castles/castles/118/): 埼玉縣 (埼玉県) · 続100名城 · Stamp: 觀光物産館ぶらっと♪ぎょうだ (観光物産館ぶらっと♪ぎょうだ), 09:00-16:30
+- [NO.119 杉山城 / 杉山城 / Sugiyama Castle](https://noworneverev.github.io/japan-castles/castles/119/): 埼玉縣 (埼玉県) · 続100名城 · Stamp: 嵐山町役場 (嵐山町役場), 08:30-17:15, off-site
+- [NO.120 菅谷館 / 菅谷館 / Sugaya Yakata](https://noworneverev.github.io/japan-castles/castles/120/): 埼玉縣 (埼玉県) · 続100名城 · Stamp: 埼玉縣立嵐山史跡の博物館展示室受付 (埼玉県立嵐山史跡の博物館展示室受付), 09:00-16:30
+- [NO.121 本佐倉城 / 本佐倉城 / Moto Sakura Castle](https://noworneverev.github.io/japan-castles/castles/121/): 千葉縣 (千葉県) · 続100名城 · Stamp: 酒々井町中央公民館 (酒々井町中央公民館), 09:00-16:30, off-site
+- [NO.122 大多喜城 / 大多喜城 / Ōtaki Castle](https://noworneverev.github.io/japan-castles/castles/122/): 千葉縣 (千葉県) · 続100名城 · Stamp: 大多喜町觀光本陣 (大多喜町観光本陣), 09:00-16:30
+- [NO.123 瀧山城 / 滝山城 / Takiyama Castle](https://noworneverev.github.io/japan-castles/castles/123/): 東京都 (東京都) · 続100名城 · Stamp: 瀧山城跡中の丸 (滝山城跡中の丸), 09:00-16:30
+- [NO.124 品川台場 / 品川台場 / Daiba Castle](https://noworneverev.github.io/japan-castles/castles/124/): 東京都 (東京都) · 続100名城 · Stamp: 潮風公園マリンハウス1階インフォメーションセンター (潮風公園マリンハウス1階インフォメーションセンター), 09:00-17:30, off-site
+- [NO.125 小機城 / 小机城 / Kozukue Castle](https://noworneverev.github.io/japan-castles/castles/125/): 神奈川縣 (神奈川県) · 続100名城 · Stamp: 橫濱市城鄉小機地區センター (横浜市城郷小机地区センター), 09:00-16:30
+- [NO.126 石垣山城 / 石垣山城 / Ishigakiyama Ichiya Castle](https://noworneverev.github.io/japan-castles/castles/126/): 神奈川縣 (神奈川県) · 続100名城 · Stamp: 石垣山一夜城駐車場内トイレ付近 (石垣山一夜城駐車場内トイレ付近), 24h
+- [NO.127 新府城 / 新府城 / Shinpu Castle](https://noworneverev.github.io/japan-castles/castles/127/): 山梨縣 (山梨県) · 続100名城 · Stamp: 韮崎市民俗資料館 (韮崎市民俗資料館), 09:00-16:30
+- [NO.128 要害山城 / 要害山城 / Yōgaiyama Castle](https://noworneverev.github.io/japan-castles/castles/128/): 山梨縣 (山梨県) · 続100名城 · Stamp: 甲府市藤村記念館 (甲府市藤村記念館), 09:00-16:30
+- [NO.129 龍岡城 / 龍岡城 / Tatsuoka Castle](https://noworneverev.github.io/japan-castles/castles/129/): 長野縣 (長野県) · 続100名城 · Stamp: 史跡龍岡城跡ガイダンスセンター (史跡龍岡城跡ガイダンスセンター), 09:00-16:30
+- [NO.130 高島城 / 高島城 / Takashima Castle](https://noworneverev.github.io/japan-castles/castles/130/): 長野縣 (長野県) · 続100名城 · Stamp: 高島城天守閣 1階（有料） (高島城天守閣 1階（有料）), 09:00-16:30
+- [NO.131 村上城 / 村上城 / Murakami Castle](https://noworneverev.github.io/japan-castles/castles/131/): 新潟縣 (新潟県) · 続100名城 · Stamp: 村上市鄉土資料館1階ロビー (村上市郷土資料館1階ロビー), 09:00-16:30
+- [NO.132 高田城 / 高田城 / Takada Castle](https://noworneverev.github.io/japan-castles/castles/132/): 新潟縣 (新潟県) · 続100名城 · Stamp: 上越市立歷史博物館 (上越市立歴史博物館), 09:00-16:30
+- [NO.133 鮫之尾城 / 鮫ヶ尾城 / Samegao Castle](https://noworneverev.github.io/japan-castles/castles/133/): 新潟縣 (新潟県) · 続100名城 · Stamp: 斐太歷史の里總合案内所（4月中旬～11月中旬） (斐太歴史の里総合案内所（4月中旬～11月中旬）), 09:00-16:30
+- [NO.134 富山城 / 富山城 / Toyama Castle](https://noworneverev.github.io/japan-castles/castles/134/): 富山縣 (富山県) · 続100名城 · Stamp: 富山市鄉土博物館 (富山市郷土博物館), 09:00-16:30
+- [NO.135 增山城 / 増山城 / Masuyama Castle](https://noworneverev.github.io/japan-castles/castles/135/): 富山縣 (富山県) · 続100名城 · Stamp: 礪波市埋藏文化財センター (砺波市埋蔵文化財センター), 09:00-16:30, off-site
+- [NO.136 鳥越城 / 鳥越城 / Torigoe Castle](https://noworneverev.github.io/japan-castles/castles/136/): 石川縣 (石川県) · 続100名城 · Stamp: 白山市立鳥越一向一揆歷史館 (白山市立鳥越一向一揆歴史館), 09:00-16:30
+- [NO.137 福井城 / 福井城 / Fukui Castle](https://noworneverev.github.io/japan-castles/castles/137/): 福井縣 (福井県) · 続100名城 · Stamp: 福井縣廳舎一階受付 (福井県庁舎一階受付), 09:00-16:30
+- [NO.138 越前大野城 / 越前大野城 / Ōno Castle](https://noworneverev.github.io/japan-castles/castles/138/): 福井縣 (福井県) · 続100名城 · Stamp: 越前大野城一階（冬期は休館） (越前大野城一階（冬期は休館）), 08:30-17:00
+- [NO.139 佐柿國吉城 / 佐柿国吉城 / Kuniyoshi Castle](https://noworneverev.github.io/japan-castles/castles/139/): 福井縣 (福井県) · 続100名城 · Stamp: 若狹國吉城歷史資料館 (若狭国吉城歴史資料館), 09:00-16:30
+- [NO.140 玄蕃尾城 / 玄蕃尾城 / Genbao Castle](https://noworneverev.github.io/japan-castles/castles/140/): 福井縣・滋賀縣 (福井県・滋賀県) · 続100名城 · Stamp: 玄蕃尾城跡駐車場・受付ポスト (4月下旬～11月下旬) (玄蕃尾城跡駐車場・受付ポスト (4月下旬～11月下旬)), 09:00-16:30
+- [NO.141 郡上八幡城 / 郡上八幡城 / Gujō Hachiman Castle](https://noworneverev.github.io/japan-castles/castles/141/): 岐阜縣 (岐阜県) · 続100名城 · Stamp: 郡上八幡城一階 (郡上八幡城一階), 09:00-16:30
+- [NO.142 苗木城 / 苗木城 / Naegi Castle](https://noworneverev.github.io/japan-castles/castles/142/): 岐阜縣 (岐阜県) · 続100名城 · Stamp: 中津川市苗木遠山史料館 (中津川市苗木遠山史料館), 09:00-16:30, off-site
+- [NO.143 美濃金山城 / 美濃金山城 / Kaneyama Castle](https://noworneverev.github.io/japan-castles/castles/143/): 岐阜縣 (岐阜県) · 続100名城 · Stamp: 可兒市觀光交流館 (可児市観光交流館), 09:00-16:30
+- [NO.144 大垣城 / 大垣城 / Ōgaki Castle](https://noworneverev.github.io/japan-castles/castles/144/): 岐阜縣 (岐阜県) · 続100名城 · Stamp: 大垣城天守内 (大垣城天守内), 09:00-16:30
+- [NO.145 興國寺城 / 興国寺城 / Kōkokuji Castle](https://noworneverev.github.io/japan-castles/castles/145/): 靜岡縣 (静岡県) · 続100名城 · Stamp: 穗見神社境内（興國寺城跡本丸内 説明板橫） (穂見神社境内（興国寺城跡本丸内 説明板横）), 09:00-16:30
+- [NO.146 諏訪原城 / 諏訪原城 / Suwahara Castle](https://noworneverev.github.io/japan-castles/castles/146/): 靜岡縣 (静岡県) · 続100名城 · Stamp: 諏訪原城ビジターセンター (諏訪原城ビジターセンター), 09:00-17:30
+- [NO.147 高天神城 / 高天神城 / Takatenjin Castle](https://noworneverev.github.io/japan-castles/castles/147/): 靜岡縣 (静岡県) · 続100名城 · Stamp: 大東北公民館 (大東北公民館), 09:00-16:30, off-site
+- [NO.148 濱松城 / 浜松城 / Hamamatsu Castle](https://noworneverev.github.io/japan-castles/castles/148/): 靜岡縣 (静岡県) · 続100名城 · Stamp: 濱松城天守閣一階 (浜松城天守閣一階), 08:30-17:00
+- [NO.149 小牧山城 / 小牧山城 / Mount Komaki](https://noworneverev.github.io/japan-castles/castles/149/): 愛知縣 (愛知県) · 続100名城 · Stamp: 小牧市歷史館 (小牧市歴史館), 09:00-16:30
+- [NO.150 古宮城 / 古宮城 / Furumiya Castle](https://noworneverev.github.io/japan-castles/castles/150/): 愛知縣 (愛知県) · 続100名城 · Stamp: 作手歷史民俗資料館 (作手歴史民俗資料館), 09:00-16:30
+- [NO.151 吉田城 / 吉田城 / Yoshida Castle](https://noworneverev.github.io/japan-castles/castles/151/): 愛知縣 (愛知県) · 続100名城 · Stamp: 吉田城鐵櫓内 (令和8年9月30日まで13:00閉館) (吉田城鉄櫓内 (令和8年9月30日まで13:00閉館)), 09:00-16:30, off-site
+- [NO.152 津城 / 津城 / Tsu Castle](https://noworneverev.github.io/japan-castles/castles/152/): 三重縣 (三重県) · 続100名城 · Stamp: 高山神社社務所 (高山神社社務所), 09:00-16:30
+- [NO.153 北畠氏館 / 北畠氏館 / Kitabatake Shrine](https://noworneverev.github.io/japan-castles/castles/153/): 三重縣 (三重県) · 続100名城 · Stamp: 北畠神社社務所 (北畠神社社務所), 09:00-16:30
+- [NO.154 田丸城 / 田丸城 / Tamaru Castle](https://noworneverev.github.io/japan-castles/castles/154/): 三重縣 (三重県) · 続100名城 · Stamp: 玉城町教育委員會窓口（村山龍平記念館内） (玉城町教育委員会窓口（村山龍平記念館内）), 09:00-16:30
+- [NO.155 赤木城 / 赤木城 / Akagi Castle](https://noworneverev.github.io/japan-castles/castles/155/): 三重縣 (三重県) · 続100名城 · Stamp: 道の站熊野・板屋九郎兵衛の里 (道の駅熊野・板屋九郎兵衛の里), 09:00-17:30, off-site
+- [NO.156 鎌刃城 / 鎌刃城 / Kamaha Castle](https://noworneverev.github.io/japan-castles/castles/156/): 滋賀縣 (滋賀県) · 続100名城 · Stamp: Cafe&Gallery「源右衛門」案内パンフレットボックス (Cafe&Gallery「源右衛門」案内パンフレットボックス), 09:00-16:30
+- [NO.157 八幡山城 / 八幡山城 / Hachimanyama Castle](https://noworneverev.github.io/japan-castles/castles/157/): 滋賀縣 (滋賀県) · 続100名城 · Stamp: 近江鐵道八幡山ロープウェイ山上站 (近江鉄道八幡山ロープウェイ山上駅), 09:00-17:30
+- [NO.158 福知山城 / 福知山城 / Fukuchiyama Castle](https://noworneverev.github.io/japan-castles/castles/158/): 京都府 (京都府) · 続100名城 · Stamp: 福知山觀光案内所（JR福知山站構内） (福知山観光案内所（JR福知山駅構内）), 24h
+- [NO.159 芥川山城 / 芥川山城 / Akutagawayama Castle](https://noworneverev.github.io/japan-castles/castles/159/): 大阪府 (大阪府) · 続100名城 · Stamp: 高槻市立しろあと歷史館 (日曜日のみ開館) (高槻市立しろあと歴史館 (日曜日のみ開館)), 09:00-16:30
+- [NO.160 飯盛城 / 飯盛城 / Iimoriyama Castle](https://noworneverev.github.io/japan-castles/castles/160/): 大阪府 (大阪府) · 続100名城 · Stamp: 大東市立歷史民俗資料館 (大東市立歴史民俗資料館), 09:00-16:30
+- [NO.161 岸和田城 / 岸和田城 / Kishiwada Castle](https://noworneverev.github.io/japan-castles/castles/161/): 大阪府 (大阪府) · 続100名城 · Stamp: 岸和田城天守閣受付 (岸和田城天守閣受付), 09:00-16:30
+- [NO.162 出石城・有子山城 / 出石城・有子山城 / Izushi Castle](https://noworneverev.github.io/japan-castles/castles/162/): 兵庫縣 (兵庫県) · 続100名城 · Stamp: いずし觀光センター (いずし観光センター), 09:00-16:30
+- [NO.163 黑井城 / 黒井城 / Kuroi Castle](https://noworneverev.github.io/japan-castles/castles/163/): 兵庫縣 (兵庫県) · 続100名城 · Stamp: 春日住民センター (春日住民センター), 09:00-16:30, off-site
+- [NO.164 洲本城 / 洲本城 / Sumoto Castle](https://noworneverev.github.io/japan-castles/castles/164/): 兵庫縣 (兵庫県) · 続100名城 · Stamp: 洲本市立淡路文化史料館 (洲本市立淡路文化史料館), 09:00-16:30
+- [NO.165 大和郡山城 / 大和郡山城 / Kōriyama Castle](https://noworneverev.github.io/japan-castles/castles/165/): 奈良縣 (奈良県) · 続100名城 · Stamp: 柳澤文庫 (柳沢文庫), 09:00-16:30
+- [NO.166 宇陀松山城 / 宇陀松山城 / Uda Matsuyama Castle](https://noworneverev.github.io/japan-castles/castles/166/): 奈良縣 (奈良県) · 続100名城 · Stamp: まちづくりセンター「千軒舎」 (まちづくりセンター「千軒舎」), 09:00-16:30
+- [NO.167 新宮城 / 新宮城 / Shingū Castle](https://noworneverev.github.io/japan-castles/castles/167/): 和歌山縣 (和歌山県) · 続100名城 · Stamp: 新宮市立歷史民俗資料館 (新宮市立歴史民俗資料館), 09:00-16:30
+- [NO.168 若櫻鬼之城 / 若桜鬼ヶ城 / Wakasa Oniga Castle](https://noworneverev.github.io/japan-castles/castles/168/): 鳥取縣 (鳥取県) · 続100名城 · Stamp: 若櫻町觀光案内所 (若櫻鐵道若櫻站前) (若桜町観光案内所 (若桜鉄道若桜駅前)), 24h
+- [NO.169 米子城 / 米子城 / Yonago Castle](https://noworneverev.github.io/japan-castles/castles/169/): 鳥取縣 (鳥取県) · 続100名城 · Stamp: 米子市立山陰歷史館 (米子市立山陰歴史館), 09:00-16:30, off-site
+- [NO.170 濱田城 / 浜田城 / Hamada Castle](https://noworneverev.github.io/japan-castles/castles/170/): 島根縣 (島根県) · 続100名城 · Stamp: 濱田護國神社社務所 (浜田護国神社社務所), 09:00-16:30
+- [NO.171 備中高松城 / 備中高松城 / Takamatsu Castle](https://noworneverev.github.io/japan-castles/castles/171/): 岡山縣 (岡山県) · 続100名城 · Stamp: 高松城址公園資料館 (高松城址公園資料館), 09:00-16:30
+- [NO.172 三原城 / 三原城 / Mihara Castle](https://noworneverev.github.io/japan-castles/castles/172/): 廣島縣 (広島県) · 続100名城 · Stamp: 三原觀光協會 (三原観光協会), 09:00-17:30
+- [NO.173 新高山城 / 新高山城 / Niitakayama Castle](https://noworneverev.github.io/japan-castles/castles/173/): 廣島縣 (広島県) · 続100名城 · Stamp: 本鄉生涯學習センター (本郷生涯学習センター), 09:00-16:30, off-site
+- [NO.174 大内氏館・高嶺城 / 大内氏館・高嶺城 / Ōuchi-shi Yakata](https://noworneverev.github.io/japan-castles/castles/174/): 山口縣 (山口県) · 続100名城 · Stamp: 山口市歷史民俗資料館 (山口市歴史民俗資料館), 09:00-16:30
+- [NO.175 勝瑞城 / 勝瑞城 / Shōzui Castle](https://noworneverev.github.io/japan-castles/castles/175/): 德島縣 (徳島県) · 続100名城 · Stamp: 勝瑞發掘現場事務所 (勝瑞発掘現場事務所), 09:00-16:30
+- [NO.176 一宮城 / 一宮城 / Ichinomiya Castle](https://noworneverev.github.io/japan-castles/castles/176/): 德島縣 (徳島県) · 続100名城 · Stamp: 一宮城跡登山口説明板橫 (一宮城跡登山口説明板横), 09:00-16:30
+- [NO.177 引田城 / 引田城 / Hiketa Castle](https://noworneverev.github.io/japan-castles/castles/177/): 香川縣 (香川県) · 続100名城 · Stamp: 讚州井筒屋敷 (讃州井筒屋敷), 09:00-16:30
+- [NO.178 能島城 / 能島城 / Noshima](https://noworneverev.github.io/japan-castles/castles/178/): 愛媛縣 (愛媛県) · 続100名城 · Stamp: 今治市村上海賊ミュージアム (今治市村上海賊ミュージアム), 09:00-16:30, off-site
+- [NO.179 河後森城 / 河後森城 / Kagomori Castle](https://noworneverev.github.io/japan-castles/castles/179/): 愛媛縣 (愛媛県) · 続100名城 · Stamp: 河後森城跡西第十曲輪馬屋 (河後森城跡西第十曲輪馬屋), 09:00-16:30
+- [NO.180 岡豐城 / 岡豊城 / Okō Castle](https://noworneverev.github.io/japan-castles/castles/180/): 高知縣 (高知県) · 続100名城 · Stamp: 高知縣立歷史民俗資料館二階總合案内 (高知県立歴史民俗資料館二階総合案内), 09:00-16:30
+- [NO.181 小倉城 / 小倉城 / Kokura Castle](https://noworneverev.github.io/japan-castles/castles/181/): 福岡縣 (福岡県) · 続100名城 · Stamp: しろテラス (しろテラス), 09:00-16:30
+- [NO.182 水城 / 水城 / Mizuki Castle](https://noworneverev.github.io/japan-castles/castles/182/): 福岡縣 (福岡県) · 続100名城 · Stamp: 水城館 (水城館), 09:00-16:30
+- [NO.183 久留米城 / 久留米城 / Kurume Castle](https://noworneverev.github.io/japan-castles/castles/183/): 福岡縣 (福岡県) · 続100名城 · Stamp: 篠山神社社務所 (篠山神社社務所), 09:00-16:30
+- [NO.184 基肄城 / 基肄城 / Kii Castle](https://noworneverev.github.io/japan-castles/castles/184/): 佐賀縣 (佐賀県) · 続100名城 · Stamp: 基山町民會館 (基山町民会館), 09:00-16:30, off-site
+- [NO.185 唐津城 / 唐津城 / Karatsu Castle](https://noworneverev.github.io/japan-castles/castles/185/): 佐賀縣 (佐賀県) · 続100名城 · Stamp: 唐津城天守閣一階 (唐津城天守閣一階), 09:00-16:30
+- [NO.186 金田城 / 金田城 / Kaneda Castle](https://noworneverev.github.io/japan-castles/castles/186/): 長崎縣 (長崎県) · 続100名城 · Stamp: 美津島地區公民館 (美津島地区公民館), 09:00-16:30, off-site
+- [NO.187 福江城 / 福江城 / Ishida Castle](https://noworneverev.github.io/japan-castles/castles/187/): 長崎縣 (長崎県) · 続100名城 · Stamp: 福江城五島氏庭園 (福江城五島氏庭園), 09:00-16:30
+- [NO.188 原城 / 原城 / Hara Castle](https://noworneverev.github.io/japan-castles/castles/188/): 長崎縣 (長崎県) · 続100名城 · Stamp: 有馬キリシタン遺産記念館 (有馬キリシタン遺産記念館), 08:30-17:00
+- [NO.189 鞠智城 / 鞠智城 / Kikuchi Castle](https://noworneverev.github.io/japan-castles/castles/189/): 熊本縣 (熊本県) · 続100名城 · Stamp: 歷史公園鞠智城・溫故創生館 (歴史公園鞠智城・温故創生館), 09:00-16:30
+- [NO.190 八代城 / 八代城 / Yatsushiro Castle](https://noworneverev.github.io/japan-castles/castles/190/): 熊本縣 (熊本県) · 続100名城 · Stamp: 八代市立博物館未来の森ミュージアム (八代市立博物館未来の森ミュージアム), 09:00-16:30
+- [NO.191 中津城 / 中津城 / Nakatsu Castle](https://noworneverev.github.io/japan-castles/castles/191/): 大分縣 (大分県) · 続100名城 · Stamp: 中津城内 (中津城内), 09:00-16:30
+- [NO.192 角牟禮城 / 角牟礼城 / Tsunomure Castle](https://noworneverev.github.io/japan-castles/castles/192/): 大分縣 (大分県) · 続100名城 · Stamp: 豐後森藩資料館 (豊後森藩資料館), 09:00-16:30, off-site
+- [NO.193 臼杵城 / 臼杵城 / Usuki Castle](https://noworneverev.github.io/japan-castles/castles/193/): 大分縣 (大分県) · 続100名城 · Stamp: 臼杵市觀光交流プラザ (臼杵市観光交流プラザ), 09:00-16:30
+- [NO.194 佐伯城 / 佐伯城 / Saiki Castle](https://noworneverev.github.io/japan-castles/castles/194/): 大分縣 (大分県) · 続100名城 · Stamp: 佐伯市歷史資料館受付 (佐伯市歴史資料館受付), 09:00-16:30
+- [NO.195 延岡城 / 延岡城 / Nobeoka Castle](https://noworneverev.github.io/japan-castles/castles/195/): 宮崎縣 (宮崎県) · 続100名城 · Stamp: 城山公園（延岡城）二の丸廣場管理事務所前 (城山公園（延岡城）二の丸広場管理事務所前), 09:00-16:30
+- [NO.196 佐土原城 / 佐土原城 / Sadowara Castle](https://noworneverev.github.io/japan-castles/castles/196/): 宮崎縣 (宮崎県) · 続100名城 · Stamp: 佐土原歷史資料館 鶴松館 (土・日・祝日のみ) (佐土原歴史資料館 鶴松館 (土・日・祝日のみ)), 09:00-16:30
+- [NO.197 志布志城 / 志布志城 / Shibushi Castle](https://noworneverev.github.io/japan-castles/castles/197/): 鹿兒島縣 (鹿児島県) · 続100名城 · Stamp: 志布志市埋藏文化財センター (志布志市埋蔵文化財センター), 09:00-16:30
+- [NO.198 知覽城 / 知覧城 / Chiran Castle](https://noworneverev.github.io/japan-castles/castles/198/): 鹿兒島縣 (鹿児島県) · 続100名城 · Stamp: ミュージアム知覽 (ミュージアム知覧), 09:00-16:30, off-site
+- [NO.199 座喜味城 / 座喜味城 / Zakimi Castle](https://noworneverev.github.io/japan-castles/castles/199/): 沖繩縣 (沖縄県) · 続100名城 · Stamp: 世界遺産座喜味城跡ユンタンザミュージアム (世界遺産座喜味城跡ユンタンザミュージアム), 08:30-17:00
+- [NO.200 勝連城 / 勝連城 / Katsuren Castle](https://noworneverev.github.io/japan-castles/castles/200/): 沖繩縣 (沖縄県) · 続100名城 · Stamp: 勝連城跡休憩所 (勝連城跡休憩所), 24h

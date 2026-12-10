@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import {
   Map as MapIcon,
   BookOpen,
@@ -191,6 +192,25 @@ export function MeijoApp() {
         setLocale(savedLocale);
       }
       setFirebaseReady(isFirebaseConfigured());
+
+      // Deep-link support from static SEO castle pages (e.g. /?castle=59)
+      const castleParam = new URLSearchParams(window.location.search).get("castle");
+      if (castleParam) {
+        const parsedId = Number.parseInt(castleParam, 10);
+        const target = CASTLE_BY_ID.get(parsedId);
+        if (target) {
+          setSelectedCastle(target);
+          setActiveStampIdx(0);
+          setActiveTab("map");
+          setIsDesktopSidebarOpen(true);
+          setMobileSheet("half");
+          setFocusRequest({
+            type: "castle",
+            castleId: target.id,
+            nonce: Date.now(),
+          });
+        }
+      }
     });
     return () => cancelAnimationFrame(raf);
   }, []);
@@ -990,6 +1010,22 @@ export function MeijoApp() {
             );
           })
         )}
+
+        {/* Crawlable static directory link for full 200-castle index */}
+        <div className="py-4 text-center">
+          <Link
+            href="/castles/"
+            className="text-ink-soft hover:text-shuniku text-[11px] transition"
+          >
+            {locale === "en"
+              ? "Browse all 200 castle guides →"
+              : locale === "ja"
+                ? "全200城ガイド一覧を見る →"
+                : locale === "ko"
+                  ? "200명성 전체 가이드 보기 →"
+                  : "查看 200 座名城完整總覽 →"}
+          </Link>
+        </div>
       </div>
     </div>
   );

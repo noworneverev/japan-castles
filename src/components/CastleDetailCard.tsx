@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import {
   ArrowLeft,
   Bookmark,
@@ -598,15 +599,30 @@ export function CastleDetailCard({
               ))}
             </dl>
 
-            <a
-              href={castle.wikiUrlJa}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-ink-muted hover:text-ink inline-flex items-center gap-1 text-xs transition"
-            >
-              {t.wikiLink}
-              <ExternalLink className="h-3 w-3" />
-            </a>
+            <div className="flex flex-wrap items-center gap-4">
+              <a
+                href={castle.wikiUrlJa}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-ink-muted hover:text-ink inline-flex items-center gap-1 text-xs transition"
+              >
+                {t.wikiLink}
+                <ExternalLink className="h-3 w-3" />
+              </a>
+              <Link
+                href={`/castles/${castle.code}/`}
+                className="text-ink-muted hover:text-shuniku inline-flex items-center gap-1 text-xs transition"
+              >
+                {locale === "en"
+                  ? "Permalink & Guide"
+                  : locale === "ja"
+                    ? "個別ガイドページ"
+                    : locale === "ko"
+                      ? "개별 가이드 페이지"
+                      : "獨立指南頁"}
+                <ExternalLink className="h-3 w-3" />
+              </Link>
+            </div>
           </section>
 
           {/* Community On-Site Notes for this Castle */}

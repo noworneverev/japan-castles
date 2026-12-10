@@ -73,19 +73,23 @@ self.addEventListener("fetch", (event) => {
   // Navigation requests: Network-first bypassing HTTP cache so new releases apply immediately
   if (request.mode === "navigate") {
     const rootUrl = getScopeRootUrl();
+    const isRootNav = url.pathname === new URL(rootUrl).pathname;
     event.respondWith(
       fetch(new Request(request, { cache: "no-store" }))
         .then((res) => {
           if (res.ok) {
             const copy = res.clone();
-            caches.open(APP_CACHE).then((c) => c.put(rootUrl, copy));
+            caches.open(APP_CACHE).then((c) => {
+              c.put(isRootNav ? rootUrl : request, copy);
+              trimCache(APP_CACHE, MAX_APP_ASSETS);
+            });
           }
           return res;
         })
         .catch(() =>
           caches
-            .match(rootUrl)
-            .then((cached) => cached || caches.match(request))
+            .match(request)
+            .then((cached) => cached || caches.match(rootUrl))
             .then((res) => res || new Response("Offline", { status: 503, statusText: "Offline" }))
         )
     );

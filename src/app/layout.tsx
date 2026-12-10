@@ -1,17 +1,28 @@
 import type { Metadata, Viewport } from "next";
 import { PwaRegistrar } from "@/components/PwaRegistrar";
+import { OG_IMAGE_URL, SITE_NAME, SITE_URL } from "@/lib/seo";
 import "./globals.css";
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
+const googleVerification =
+  process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION?.trim() || undefined;
 
 export const metadata: Metadata = {
-  title: "名城手帖｜日本100名城・續100名城地圖",
+  metadataBase: new URL(`${SITE_URL}/`),
+  title: {
+    default: "名城手帖｜日本100名城・續100名城地圖與印章指南",
+    template: "%s｜名城手帖",
+  },
   description:
-    "以地圖為核心的日本100名城與續100名城旅遊與集章應用程式，支援印章位置查詢、即時日本開館狀態、朱印打卡、旅拍手帖與多語系。",
+    "收錄日本100名城與續日本100名城共 200 座名城的互動地圖、官方印章設置處、城外雙座標、即時日本開館狀態、登城打卡手帖與城友排行，支援繁中、簡中、日、韓、英五語系與離線 PWA。",
+  applicationName: SITE_NAME,
+  alternates: {
+    canonical: `${SITE_URL}/`,
+  },
   manifest: `${basePath}/manifest.webmanifest`,
   appleWebApp: {
     capable: true,
-    title: "名城手帖",
+    title: SITE_NAME,
     statusBarStyle: "default",
   },
   icons: {
@@ -23,13 +34,57 @@ export const metadata: Metadata = {
       { url: `${basePath}/icons/apple-touch-icon.png`, sizes: "180x180", type: "image/png" },
     ],
   },
+  openGraph: {
+    type: "website",
+    siteName: SITE_NAME,
+    title: "名城手帖｜日本100名城・續100名城地圖與印章指南",
+    description:
+      "日本 200 名城互動地圖、印章設置處、即時日本開館狀態、登城打卡手帖與城友排行。",
+    url: `${SITE_URL}/`,
+    locale: "zh_TW",
+    alternateLocale: ["zh_CN", "ja_JP", "ko_KR", "en_US"],
+    images: [
+      {
+        url: OG_IMAGE_URL,
+        width: 1200,
+        height: 630,
+        alt: "名城手帖｜日本100名城・續100名城地圖與印章指南",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "名城手帖｜日本100名城・續100名城地圖與印章指南",
+    description:
+      "日本 200 名城互動地圖、印章設置處、即時日本開館狀態與登城手帖。",
+    images: [OG_IMAGE_URL],
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+      "max-video-preview": -1,
+    },
+  },
+  ...(googleVerification
+    ? { verification: { google: googleVerification } }
+    : {}),
   keywords: [
     "日本100名城",
     "續日本100名城",
     "百名城印章",
+    "日本100名城印章位置",
+    "日本100名城スタンプ",
+    "続日本100名城",
     "日本城堡地圖",
     "名城手帖",
     "現存12天守",
+    "國寶5城",
+    "Japan 100 Famous Castles",
   ],
 };
 
