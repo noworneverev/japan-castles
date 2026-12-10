@@ -93,6 +93,15 @@ export function CastleDetailCard({
   const myRawUid = user ? extractRawUid(user.id) : null;
 
   useEffect(() => {
+    if (!lightboxUrl) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setLightboxUrl(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [lightboxUrl]);
+
+  useEffect(() => {
     const unsub = subscribeCastleCommunityCheckIns(
       castle.id,
       (list) => setCommunityEntries(list),
@@ -254,7 +263,7 @@ export function CastleDetailCard({
       </div>
 
       {/* Scrollable Clean Editorial Body */}
-      <div className="flex-1 overflow-y-auto washi-scroll">
+      <div className="flex-1 overflow-y-auto overscroll-contain washi-scroll">
         {/* Clean Full-Bleed Photography */}
         <div className="group relative">
           <CastleImage

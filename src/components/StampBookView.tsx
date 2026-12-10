@@ -53,7 +53,7 @@ export function StampBookView({
   const stampedZoku = castles.filter((c) => c.series === "zoku100" && checkIns[c.id]).length;
 
   return (
-    <div className="washi-paper h-full w-full overflow-y-auto pt-16 pb-24 lg:pt-20 lg:pb-12 washi-scroll">
+    <div className="washi-paper h-full w-full overflow-y-auto overscroll-contain pt-[calc(env(safe-area-inset-top,0px)+76px)] pb-[calc(env(safe-area-inset-bottom,0px)+84px)] lg:pt-20 lg:pb-12 washi-scroll">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         {/* Minimal Header (Zero AI eyebrow / marketing pitch) */}
         <header className="border-washi flex flex-col justify-between gap-4 border-b pb-5 md:flex-row md:items-end">
@@ -139,7 +139,7 @@ export function StampBookView({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t.stampbookSearchPlaceholder}
-              className="border-washi-strong bg-washi-card text-ink placeholder:text-ink-soft w-full rounded-full border py-1.5 pl-9 pr-3 text-xs focus:border-[var(--shuniku)] focus:outline-none"
+              className="border-washi-strong bg-washi-card text-ink placeholder:text-ink-soft w-full rounded-full border py-1.5 pl-9 pr-3 text-[16px] sm:text-xs focus:border-[var(--shuniku)] focus:outline-none"
             />
           </div>
         </div>

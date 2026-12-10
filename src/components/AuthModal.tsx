@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   X,
   Download,
@@ -97,6 +97,15 @@ export function AuthModal({
 
   const currentNickname = nicknameDraft ?? communitySettings.displayName;
 
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, onClose]);
+
   if (!open) return null;
 
   const handleGoogleClick = async () => {
@@ -152,7 +161,7 @@ export function AuthModal({
       onClick={onClose}
     >
       <div
-        className="washi-surface border-washi-strong relative w-full max-w-md overflow-hidden rounded-2xl border shadow-2xl"
+        className="washi-surface border-washi-strong relative w-full max-w-md overflow-hidden overscroll-contain rounded-2xl border shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -313,7 +322,7 @@ export function AuthModal({
                     value={currentNickname}
                     onChange={(e) => setNicknameDraft(e.target.value)}
                     placeholder={user.name}
-                    className="border-washi-strong bg-washi-base text-ink placeholder:text-ink-soft min-w-0 flex-1 rounded-xl border px-3 py-2 text-xs focus:border-[var(--shuniku)] focus:outline-none"
+                    className="border-washi-strong bg-washi-base text-ink placeholder:text-ink-soft min-w-0 flex-1 rounded-xl border px-3 py-2 text-[16px] sm:text-xs focus:border-[var(--shuniku)] focus:outline-none"
                   />
                   <button
                     type="button"

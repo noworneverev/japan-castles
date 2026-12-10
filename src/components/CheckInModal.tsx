@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   X,
   Camera,
@@ -89,6 +89,14 @@ export function CheckInModal({
   const [gpsStatus, setGpsStatus] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [showStampRitual, setShowStampRitual] = useState(false);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
 
   const handleStampScanSelect = async (
     e: React.ChangeEvent<HTMLInputElement>
@@ -195,7 +203,7 @@ export function CheckInModal({
       onClick={onClose}
     >
       <div
-        className="washi-surface border-washi-strong relative flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl border shadow-2xl sm:rounded-2xl"
+        className="washi-surface border-washi-strong relative flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden overscroll-contain rounded-t-3xl border pb-[env(safe-area-inset-bottom,0px)] shadow-2xl sm:rounded-2xl sm:pb-0"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Vermilion Stamp Press Ritual Overlay */}
@@ -290,7 +298,7 @@ export function CheckInModal({
                   value={stampedAt}
                   onChange={(e) => setStampedAt(e.target.value)}
                   required
-                  className="border-washi-strong bg-washi-card text-ink mt-1 w-full rounded-lg border px-2.5 py-1.5 font-tabular text-xs focus:border-[var(--shuniku)] focus:outline-none"
+                  className="border-washi-strong bg-washi-card text-ink mt-1 w-full rounded-lg border px-2.5 py-1.5 font-tabular text-[16px] sm:text-xs focus:border-[var(--shuniku)] focus:outline-none"
                 />
               </div>
               <button
@@ -476,7 +484,7 @@ export function CheckInModal({
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder={t.notePlaceholder}
-              className="border-washi-strong bg-washi-card text-ink placeholder:text-ink-soft mt-1.5 w-full resize-none rounded-xl border px-3.5 py-2.5 text-sm leading-relaxed focus:border-[var(--shuniku)] focus:outline-none"
+              className="border-washi-strong bg-washi-card text-ink placeholder:text-ink-soft mt-1.5 w-full resize-none rounded-xl border px-3.5 py-2.5 text-[16px] sm:text-sm leading-relaxed focus:border-[var(--shuniku)] focus:outline-none"
             />
           </div>
 

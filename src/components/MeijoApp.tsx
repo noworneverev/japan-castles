@@ -111,7 +111,7 @@ type ActiveTab = "map" | "stampbook" | "conquest" | "community";
 type SeriesFilter = "all" | "100" | "zoku100";
 type StatusFilter = "all" | "unstamped" | "stamped" | "wishlist";
 type CuratedTag = "all" | "現存12天守" | "國寶5城" | "世界遺產" | "offsite";
-type MobileSheetState = "peek" | "half" | "full";
+type MobileSheetState = "collapsed" | "expanded";
 
 function GoogleMiniG() {
   return (
@@ -147,7 +147,8 @@ export function MeijoApp() {
   // Map & Responsive chrome
   const [mapTheme, setMapTheme] = useState<MapThemeMode>("washi");
   const [isDesktopSidebarOpen, setIsDesktopSidebarOpen] = useState(true);
-  const [mobileSheet, setMobileSheet] = useState<MobileSheetState>("peek");
+  const [mobileSheet, setMobileSheet] = useState<MobileSheetState>("collapsed");
+  const sheetTouchStartYRef = useRef<number | null>(null);
   const [showMobileFilterBar, setShowMobileFilterBar] = useState(false);
   const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [locating, setLocating] = useState(false);
@@ -203,7 +204,7 @@ export function MeijoApp() {
           setActiveStampIdx(0);
           setActiveTab("map");
           setIsDesktopSidebarOpen(true);
-          setMobileSheet("half");
+          setMobileSheet("expanded");
           setFocusRequest({
             type: "castle",
             castleId: target.id,
@@ -483,17 +484,26 @@ export function MeijoApp() {
   );
 
   // Handlers
-  const handleSelectCastle = useCallback((castle: Castle) => {
-    setSelectedCastle(castle);
-    setActiveStampIdx(0);
-    setActiveTab("map");
-    setIsDesktopSidebarOpen(true);
-    setMobileSheet("half");
-    setFocusRequest({
-      type: "castle",
-      castleId: castle.id,
-      nonce: Date.now(),
-    });
+  const handleSelectCastle = useCallback(
+    (castle: Castle, source: "map" | "list" = "list") => {
+      setSelectedCastle(castle);
+      setActiveStampIdx(0);
+      setActiveTab("map");
+      setIsDesktopSidebarOpen(true);
+      // On mobile: tapping a map pin shows the sleek compact preview first (1 tap to expand full);
+      // picking from list / stampbook / community opens the full detail card immediately.
+      setMobileSheet(source === "map" ? "collapsed" : "expanded");
+      setFocusRequest({
+        type: "castle",
+        castleId: castle.id,
+        nonce: Date.now(),
+      });
+    },
+    []
+  );
+
+  const handleMapEmptyClick = useCallback(() => {
+    setMobileSheet((prev) => (prev === "expanded" ? "collapsed" : prev));
   }, []);
 
   const handleSaveCheckIn = useCallback(
@@ -1050,6 +1060,7 @@ export function MeijoApp() {
           userCoords={userCoords}
           focusRequest={focusRequest}
           onSelectCastle={handleSelectCastle}
+          onMapEmptyClick={handleMapEmptyClick}
           isDesktopSidebarOpen={isDesktopSidebarOpen}
         />
       </div>
@@ -1399,16 +1410,22 @@ export function MeijoApp() {
             </div>
           </div>
 
-          <div className="fixed right-3 top-[74px] z-20 flex flex-col gap-1.5 lg:right-5 lg:top-20 lg:gap-2">
+          <div
+            className={`fixed right-3 z-20 flex flex-col gap-2 transition-[top] duration-200 lg:right-5 lg:top-20 ${
+              showMobileFilterBar
+                ? "top-[calc(env(safe-area-inset-top,0px)+118px)]"
+                : "top-[calc(env(safe-area-inset-top,0px)+74px)]"
+            }`}
+          >
             <button
               type="button"
               onClick={() =>
                 setMapTheme((m) => (m === "washi" ? "gsi-topo" : "washi"))
               }
               title={mapTheme === "washi" ? t.mapTopo : t.mapWashi}
-              className="washi-surface border-washi-strong text-ink inline-flex items-center justify-center gap-1.5 rounded-xl border p-2.5 text-[11px] font-semibold shadow-sm transition hover:border-[var(--shuniku)]/50 lg:px-3 lg:py-2"
+              className="washi-surface border-washi-strong text-ink inline-flex h-10 w-10 items-center justify-center gap-1.5 rounded-xl border text-[11px] font-semibold shadow-sm transition hover:border-[var(--shuniku)]/50 lg:h-auto lg:w-auto lg:px-3 lg:py-2"
             >
-              <Layers className="text-aizome h-3.5 w-3.5" />
+              <Layers className="text-aizome h-4 w-4 lg:h-3.5 lg:w-3.5" />
               <span className="hidden lg:inline">
                 {mapTheme === "washi" ? t.mapTopo : t.mapWashi}
               </span>
@@ -1419,10 +1436,10 @@ export function MeijoApp() {
               onClick={handleLocateUser}
               disabled={locating}
               title={t.locateMe}
-              className="washi-surface border-washi-strong text-ink inline-flex items-center justify-center gap-1.5 rounded-xl border p-2.5 text-[11px] font-semibold shadow-sm transition hover:border-[var(--aizome)] lg:px-3 lg:py-2"
+              className="washi-surface border-washi-strong text-ink inline-flex h-10 w-10 items-center justify-center gap-1.5 rounded-xl border text-[11px] font-semibold shadow-sm transition hover:border-[var(--aizome)] lg:h-auto lg:w-auto lg:px-3 lg:py-2"
             >
               <LocateFixed
-                className={`h-3.5 w-3.5 ${
+                className={`h-4 w-4 lg:h-3.5 lg:w-3.5 ${
                   locating ? "text-shuniku animate-spin" : "text-aizome"
                 }`}
               />
@@ -1436,9 +1453,9 @@ export function MeijoApp() {
                 setFocusRequest({ type: "japan", nonce: Date.now() });
               }}
               title={t.resetJapan}
-              className="washi-surface border-washi-strong text-ink-muted inline-flex items-center justify-center gap-1.5 rounded-xl border p-2.5 text-[11px] font-semibold shadow-sm transition hover:text-ink lg:px-3 lg:py-2"
+              className="washi-surface border-washi-strong text-ink-muted inline-flex h-10 w-10 items-center justify-center gap-1.5 rounded-xl border text-[11px] font-semibold shadow-sm transition hover:text-ink lg:h-auto lg:w-auto lg:px-3 lg:py-2"
             >
-              <RotateCcw className="h-3.5 w-3.5" />
+              <RotateCcw className="h-4 w-4 lg:h-3.5 lg:w-3.5" />
               <span className="hidden lg:inline">{t.resetJapan}</span>
             </button>
           </div>
@@ -1446,17 +1463,18 @@ export function MeijoApp() {
       )}
 
       {/* ==================================================================== */}
-      {/* MOBILE TOP FLOATING HEADER (RWD < 1024px)                           */}
+      {/* MOBILE / TABLET TOP FLOATING HEADER (RWD < 1024px)                   */}
       {/* ==================================================================== */}
-      <div className="fixed inset-x-0 top-0 z-30 px-3 pt-2.5 lg:hidden">
-        <div className="washi-surface border-washi-strong flex items-center gap-1.5 rounded-2xl border px-2.5 py-2 shadow-md">
+      <div className="fixed inset-x-0 top-0 z-30 px-3 pt-[calc(env(safe-area-inset-top,0px)+10px)] lg:hidden">
+        <div className="washi-surface border-washi-strong mx-auto flex max-w-2xl items-center gap-1.5 rounded-2xl border px-2.5 py-1.5 shadow-md">
           <button
             type="button"
             onClick={() => {
               setActiveTab("map");
               setSelectedCastle(null);
+              setMobileSheet("collapsed");
             }}
-            className="bg-shuniku flex h-8 w-8 shrink-0 items-center justify-center rounded-lg font-editorial text-sm font-bold text-[#FBF9F3]"
+            className="bg-shuniku flex h-9 w-9 shrink-0 items-center justify-center rounded-xl font-editorial text-sm font-bold text-[#FBF9F3]"
             aria-label={t.brandName}
           >
             城
@@ -1464,22 +1482,23 @@ export function MeijoApp() {
 
           {activeTab === "map" ? (
             <div className="relative flex-1">
-              <Search className="text-ink-soft pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2" />
+              <Search className="text-ink-soft pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2" />
               <input
                 type="text"
                 value={query}
-                onFocus={() => setMobileSheet("half")}
+                onFocus={() => setMobileSheet("expanded")}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={t.searchPlaceholderMobile}
-                className="bg-washi-tint text-ink placeholder:text-ink-soft w-full rounded-xl py-1.5 pl-8 pr-7 text-xs focus:outline-none"
+                className="bg-washi-tint text-ink placeholder:text-ink-soft w-full rounded-xl py-1.5 pl-8 pr-8 text-[16px] leading-snug focus:outline-none sm:text-sm"
               />
               {query && (
                 <button
                   type="button"
                   onClick={() => setQuery("")}
-                  className="text-ink-soft absolute right-2 top-1/2 -translate-y-1/2"
+                  className="text-ink-soft absolute right-2 top-1/2 -translate-y-1/2 p-1"
+                  aria-label="Clear search"
                 >
-                  <X className="h-3.5 w-3.5" />
+                  <X className="h-4 w-4" />
                 </button>
               )}
             </div>
@@ -1488,7 +1507,7 @@ export function MeijoApp() {
               <p className="text-ink truncate font-editorial text-sm font-bold">
                 {t.brandName}
               </p>
-              <p className="text-ink-soft font-tabular text-[10px]">
+              <p className="text-ink-soft font-tabular text-[10.5px]">
                 JST {jstNow ? jstNow.jstTimeText : "--:--"} · {stampedCount}/200
               </p>
             </div>
@@ -1498,13 +1517,13 @@ export function MeijoApp() {
           <button
             type="button"
             onClick={handleToggleTheme}
-            className="border-washi bg-washi-base flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border"
+            className="border-washi bg-washi-base flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border"
             aria-label={themeMode === "dark" ? t.lightMode : t.darkMode}
           >
             {themeMode === "dark" ? (
-              <Sun className="h-3.5 w-3.5 text-[#E2A354]" />
+              <Sun className="h-4 w-4 text-[#E2A354]" />
             ) : (
-              <Moon className="h-3.5 w-3.5 text-aizome" />
+              <Moon className="h-4 w-4 text-aizome" />
             )}
           </button>
 
@@ -1512,21 +1531,21 @@ export function MeijoApp() {
             <button
               type="button"
               onClick={() => setShowMobileFilterBar((v) => !v)}
-              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border transition ${
+              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition ${
                 showMobileFilterBar || hasActiveFilters
                   ? "border-[var(--shuniku)] bg-shuniku-tint text-shuniku"
                   : "border-washi bg-washi-base text-ink-muted"
               }`}
               aria-label="Filters"
             >
-              <SlidersHorizontal className="h-3.5 w-3.5" />
+              <SlidersHorizontal className="h-4 w-4" />
             </button>
           )}
 
           <button
             type="button"
             onClick={() => setAuthModalOpen(true)}
-            className="border-washi-strong bg-washi-base flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border"
+            className="border-washi-strong bg-washi-base flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border"
             aria-label={t.navAccount}
           >
             {user?.picture ? (
@@ -1544,7 +1563,7 @@ export function MeijoApp() {
 
         {/* Collapsible Mobile Quick Filter Ribbon */}
         {activeTab === "map" && showMobileFilterBar && (
-          <div className="mt-2 flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+          <div className="mx-auto mt-2 flex max-w-2xl items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
             {[
               { label: t.filterAll200, active: seriesFilter === "all", onClick: () => setSeriesFilter("all") },
               { label: t.filter100, active: seriesFilter === "100", onClick: () => setSeriesFilter("100") },
@@ -1600,87 +1619,142 @@ export function MeijoApp() {
       </div>
 
       {/* ==================================================================== */}
-      {/* MOBILE 3-DETENT BOTTOM SHEET (RWD < 1024px)                         */}
+      {/* MOBILE / TABLET 2-STATE BOTTOM SHEET WITH SWIPE (RWD < 1024px)       */}
       {/* ==================================================================== */}
       {activeTab === "map" && (
         <div
-          className={`washi-surface border-washi-strong fixed inset-x-0 bottom-[60px] z-20 flex flex-col overflow-hidden rounded-t-3xl border-t shadow-[0_-10px_36px_rgba(0,0,0,0.18)] transition-[height] duration-300 ease-out lg:hidden ${
-            mobileSheet === "full"
-              ? "h-[calc(100dvh-124px)]"
-              : mobileSheet === "half"
-                ? "h-[54dvh]"
-                : selectedCastle
-                  ? "h-[146px]"
-                  : "h-[64px]"
+          className={`washi-surface border-washi-strong fixed inset-x-0 bottom-[calc(60px+env(safe-area-inset-bottom,0px))] z-20 mx-auto flex max-w-2xl flex-col overflow-hidden overscroll-contain rounded-t-3xl border-t shadow-[0_-10px_36px_rgba(0,0,0,0.18)] transition-[height] duration-300 ease-out md:border-x lg:hidden ${
+            mobileSheet === "expanded"
+              ? "h-[calc(100dvh-132px-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))]"
+              : selectedCastle
+                ? "h-[154px]"
+                : "h-[62px]"
           }`}
         >
-          <button
-            type="button"
-            onClick={() =>
-              setMobileSheet((s) =>
-                s === "peek" ? "half" : s === "half" ? "full" : "peek"
-              )
-            }
+          {/* Interactive Grab Bar: 1-tap expand/collapse + real vertical swipe */}
+          <div
+            onTouchStart={(e) => {
+              sheetTouchStartYRef.current = e.touches[0]?.clientY ?? null;
+            }}
+            onTouchEnd={(e) => {
+              const startY = sheetTouchStartYRef.current;
+              sheetTouchStartYRef.current = null;
+              if (startY === null) return;
+              const endY = e.changedTouches[0]?.clientY ?? startY;
+              const delta = endY - startY;
+              if (delta < -28) setMobileSheet("expanded");
+              else if (delta > 28) setMobileSheet("collapsed");
+            }}
             className="border-washi flex shrink-0 flex-col items-center border-b px-4 pt-2 pb-2"
-            aria-label="Toggle bottom sheet"
           >
             <span className="h-1 w-10 rounded-full bg-[var(--washi-line-strong)]" />
-            <div className="mt-1.5 flex w-full items-center justify-between text-xs">
-              {selectedCastle ? (
-                <div className="flex min-w-0 items-center gap-2">
-                  <span className="text-shuniku font-tabular text-[11px] font-semibold">
-                    NO.{selectedCastle.code}
-                  </span>
-                  <span className="text-ink truncate font-editorial text-sm font-bold">
-                    {getCastleName(selectedCastle, locale)}
-                  </span>
-                  <span className="text-ink-soft text-[11px]">
-                    {getPrefectureName(selectedCastle.prefectureCode, locale)}
-                  </span>
-                </div>
-              ) : (
-                <div className="flex items-center gap-2">
-                  <span className="text-ink font-editorial text-sm font-bold">
-                    {t.exploreCount(filteredCastles.length)}
-                  </span>
-                  <span className="bg-shuniku-tint text-shuniku rounded-full px-2 py-0.5 font-tabular text-[10px] font-semibold">
-                    {t.stampedShort} {stampedCount}
-                  </span>
-                </div>
-              )}
-              <span className="text-ink-soft inline-flex items-center gap-0.5 text-[11px]">
-                {mobileSheet === "full" ? (
-                  <>
-                    {t.collapseSheet}
-                    <ChevronDown className="h-3.5 w-3.5" />
-                  </>
+            <div className="mt-1.5 flex w-full items-center justify-between gap-2 text-xs">
+              <button
+                type="button"
+                onClick={() =>
+                  setMobileSheet((s) =>
+                    s === "collapsed" ? "expanded" : "collapsed"
+                  )
+                }
+                className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                aria-expanded={mobileSheet === "expanded"}
+              >
+                {selectedCastle ? (
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="text-shuniku shrink-0 font-tabular text-[11px] font-semibold">
+                      NO.{selectedCastle.code}
+                    </span>
+                    <span className="text-ink truncate font-editorial text-sm font-bold">
+                      {getCastleName(selectedCastle, locale)}
+                    </span>
+                    <span className="text-ink-soft shrink-0 text-[11px]">
+                      {getPrefectureName(selectedCastle.prefectureCode, locale)}
+                    </span>
+                  </div>
                 ) : (
-                  <>
-                    {t.expandSheet}
-                    <ChevronUp className="h-3.5 w-3.5" />
-                  </>
+                  <div className="flex items-center gap-2">
+                    <span className="text-ink font-editorial text-sm font-bold">
+                      {t.exploreCount(filteredCastles.length)}
+                    </span>
+                    <span className="bg-shuniku-tint text-shuniku rounded-full px-2 py-0.5 font-tabular text-[10px] font-semibold">
+                      {t.stampedShort} {stampedCount}
+                    </span>
+                  </div>
                 )}
-              </span>
-            </div>
-          </button>
+              </button>
 
-          {mobileSheet === "peek" && selectedCastle ? (
-            <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+              <div className="flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setMobileSheet((s) =>
+                      s === "collapsed" ? "expanded" : "collapsed"
+                    )
+                  }
+                  className="text-ink-muted hover:text-ink inline-flex items-center gap-0.5 rounded-lg px-1.5 py-0.5 text-[11.5px] font-medium"
+                >
+                  {mobileSheet === "expanded" ? (
+                    <>
+                      <span>{t.collapseSheet}</span>
+                      <ChevronDown className="h-3.5 w-3.5" />
+                    </>
+                  ) : (
+                    <>
+                      <span>{t.expandSheet}</span>
+                      <ChevronUp className="h-3.5 w-3.5" />
+                    </>
+                  )}
+                </button>
+                {selectedCastle && mobileSheet === "collapsed" && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCastle(null)}
+                    className="text-ink-soft hover:text-ink rounded-full p-1"
+                    aria-label="Close preview"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {mobileSheet === "collapsed" && selectedCastle ? (
+            <div
+              role="button"
+              tabIndex={0}
+              onClick={() => setMobileSheet("expanded")}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") setMobileSheet("expanded");
+              }}
+              className="flex cursor-pointer items-center gap-3 px-4 py-2.5"
+            >
+              <div className="border-washi relative h-14 w-16 shrink-0 overflow-hidden rounded-xl border">
+                <CastleImage
+                  castle={selectedCastle}
+                  locale={locale}
+                  userPhotoUrl={checkIns[selectedCastle.id]?.photos?.[0]?.dataUrl}
+                  aspectClass="h-full w-full"
+                />
+              </div>
               <div className="min-w-0 flex-1">
-                <p className="text-ink-muted truncate text-xs font-medium">
+                <p className="text-ink truncate text-xs font-medium">
                   {t.stampLabelPrefix}
                   {selectedCastle.stamps[0]
                     ? getStampSpotName(selectedCastle.stamps[0], locale)
                     : ""}
                 </p>
-                <p className="text-ink-soft mt-0.5 text-[10.5px]">
+                <p className="text-ink-soft mt-1 text-[11px]">
                   {t.tapExpandHint}
                 </p>
               </div>
               <button
                 type="button"
-                onClick={() => setCheckInModalCastle(selectedCastle)}
-                className="bg-shuniku inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold text-[#FBF9F3]"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setCheckInModalCastle(selectedCastle);
+                }}
+                className="bg-shuniku inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2.5 text-xs font-semibold text-[#FBF9F3]"
               >
                 <Stamp className="h-3.5 w-3.5" />
                 {checkIns[selectedCastle.id] ? t.stampedShort : t.quickStampBtn}
@@ -1702,12 +1776,12 @@ export function MeijoApp() {
                   }}
                   onBack={() => {
                     setSelectedCastle(null);
-                    setMobileSheet("half");
+                    setMobileSheet("expanded");
                   }}
                   onOpenCheckIn={() => setCheckInModalCastle(selectedCastle)}
                   onToggleWishlist={() => handleToggleWishlist(selectedCastle.id)}
                   onFocusDualPin={() => {
-                    setMobileSheet("peek");
+                    setMobileSheet("collapsed");
                     setFocusRequest({ type: "dual-pin", nonce: Date.now() });
                   }}
                   onSelectNearbyCastle={handleSelectCastle}
@@ -1728,7 +1802,7 @@ export function MeijoApp() {
       {/* ==================================================================== */}
       <nav
         aria-label="Mobile Navigation"
-        className="washi-surface border-washi fixed inset-x-0 bottom-0 z-30 grid h-[60px] grid-cols-5 border-t lg:hidden"
+        className="washi-surface border-washi fixed inset-x-0 bottom-0 z-30 grid h-[calc(60px+env(safe-area-inset-bottom,0px))] grid-cols-5 border-t pb-[env(safe-area-inset-bottom,0px)] lg:hidden"
       >
         {(
           [
@@ -1800,7 +1874,7 @@ export function MeijoApp() {
 
       {/* Minimal Toast Banner */}
       {toast && (
-        <div className="pointer-events-none fixed bottom-20 left-1/2 z-[60] -translate-x-1/2 lg:bottom-8">
+        <div className="pointer-events-none fixed bottom-[calc(76px+env(safe-area-inset-bottom,0px))] left-1/2 z-[60] -translate-x-1/2 lg:bottom-8">
           <div className="flex items-center gap-2 rounded-full border border-[#3B362F] bg-[#1A1916]/95 px-4 py-2 text-xs font-medium text-[#FBF9F3] shadow-lg backdrop-blur-sm dark:border-[#554E42] dark:bg-[#282520]/95">
             <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--shuniku)]" />
             <span>{toast}</span>

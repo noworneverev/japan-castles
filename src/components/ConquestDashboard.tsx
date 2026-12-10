@@ -352,7 +352,7 @@ export function ConquestDashboard({
   };
 
   return (
-    <div className="washi-paper h-full w-full overflow-y-auto pt-16 pb-24 lg:pt-20 lg:pb-12 washi-scroll">
+    <div className="washi-paper h-full w-full overflow-y-auto overscroll-contain pt-[calc(env(safe-area-inset-top,0px)+76px)] pb-[calc(env(safe-area-inset-bottom,0px)+84px)] lg:pt-20 lg:pb-12 washi-scroll">
       <div className="mx-auto max-w-6xl space-y-8 px-4 sm:px-6 lg:px-8">
         {/* Clean Editorial Header */}
         <header className="border-washi flex flex-col justify-between gap-4 border-b pb-5 md:flex-row md:items-end">
@@ -415,7 +415,7 @@ export function ConquestDashboard({
                 value={customTitleName}
                 onChange={(e) => setCustomTitleName(e.target.value)}
                 placeholder={user?.name || t.cardSignaturePlaceholder}
-                className="border-washi-strong bg-washi-base text-ink placeholder:text-ink-soft mt-1.5 w-full rounded-xl border px-3 py-2 text-xs focus:border-[var(--shuniku)] focus:outline-none"
+                className="border-washi-strong bg-washi-base text-ink placeholder:text-ink-soft mt-1.5 w-full rounded-xl border px-3 py-2 text-[16px] sm:text-xs focus:border-[var(--shuniku)] focus:outline-none"
               />
             </div>
           </div>

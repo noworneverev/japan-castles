@@ -144,6 +144,17 @@ export function CommunityView({
     };
   }, []);
 
+  useEffect(() => {
+    if (!selectedProfile && !lightboxUrl) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (lightboxUrl) setLightboxUrl(null);
+      else if (selectedProfile) setSelectedProfile(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selectedProfile, lightboxUrl]);
+
   const openProfileModal = async (profile: PublicProfile) => {
     setSelectedProfile(profile);
     setProfileEntries([]);
@@ -271,7 +282,7 @@ export function CommunityView({
   };
 
   return (
-    <div className="washi-paper h-full w-full overflow-y-auto pt-16 pb-24 lg:pt-20 lg:pb-12 washi-scroll">
+    <div className="washi-paper h-full w-full overflow-y-auto overscroll-contain pt-[calc(env(safe-area-inset-top,0px)+76px)] pb-[calc(env(safe-area-inset-bottom,0px)+84px)] lg:pt-20 lg:pb-12 washi-scroll">
       <div className="mx-auto max-w-4xl space-y-6 px-4 sm:px-6 lg:px-8">
         {/* Clean Editorial Header */}
         <header className="border-washi flex flex-col justify-between gap-4 border-b pb-5 sm:flex-row sm:items-end">
@@ -671,7 +682,7 @@ export function CommunityView({
           onClick={() => setSelectedProfile(null)}
         >
           <div
-            className="washi-surface border-washi-strong flex max-h-[86dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl border shadow-2xl sm:rounded-2xl"
+            className="washi-surface border-washi-strong flex max-h-[86dvh] w-full max-w-lg flex-col overflow-hidden overscroll-contain rounded-t-3xl border pb-[env(safe-area-inset-bottom,0px)] shadow-2xl sm:rounded-2xl sm:pb-0"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="border-washi flex items-center justify-between border-b px-5 py-4">

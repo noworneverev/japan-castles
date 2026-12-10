@@ -36,7 +36,8 @@ interface CastleMapProps {
     regionId?: RegionId;
     nonce: number;
   } | null;
-  onSelectCastle: (castle: Castle) => void;
+  onSelectCastle: (castle: Castle, source?: "map" | "list") => void;
+  onMapEmptyClick?: () => void;
   isDesktopSidebarOpen: boolean;
 }
 
@@ -446,6 +447,7 @@ export function CastleMap({
   userCoords,
   focusRequest,
   onSelectCastle,
+  onMapEmptyClick,
   isDesktopSidebarOpen,
 }: CastleMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -464,6 +466,7 @@ export function CastleMap({
     locale,
     userCoords,
     onSelectCastle,
+    onMapEmptyClick,
     castlesById: new Map<number, Castle>(),
   });
 
@@ -478,6 +481,7 @@ export function CastleMap({
       locale,
       userCoords,
       onSelectCastle,
+      onMapEmptyClick,
       castlesById: new Map(castles.map((c) => [c.id, c])),
     };
   }, [
@@ -490,6 +494,7 @@ export function CastleMap({
     locale,
     userCoords,
     onSelectCastle,
+    onMapEmptyClick,
   ]);
 
   const getMapPadding = () => {
@@ -505,10 +510,10 @@ export function CastleMap({
       };
     }
     return {
-      top: 120,
-      bottom: selectedCastle ? 300 : 120,
-      left: 28,
-      right: 28,
+      top: 92,
+      bottom: selectedCastle ? 220 : 130,
+      left: 24,
+      right: 24,
     };
   };
 
@@ -777,8 +782,8 @@ export function CastleMap({
         source: "stamp-pin-src",
         layout: {
           "icon-image": ["get", "imgKey"],
-          "icon-anchor": "bottom",
-          "icon-offset": [0, 4],
+          "icon-anchor": "top",
+          "icon-offset": [0, 12],
           "icon-allow-overlap": true,
           "icon-ignore-placement": true,
         },
@@ -829,12 +834,24 @@ export function CastleMap({
       const id = Number(feature?.properties?.id);
       const castle = latestRef.current.castlesById.get(id);
       if (castle) {
-        latestRef.current.onSelectCastle(castle);
+        popup.remove();
+        latestRef.current.onSelectCastle(castle, "map");
       }
     };
 
     map.on("click", "castles-points", handleCastleClick);
     map.on("click", "filtered-labels-layer", handleCastleClick);
+
+    map.on("click", (e) => {
+      const hits = map.queryRenderedFeatures(e.point, {
+        layers: ["castles-points", "filtered-labels-layer"].filter((id) =>
+          Boolean(map.getLayer(id))
+        ),
+      });
+      if (hits.length === 0) {
+        latestRef.current.onMapEmptyClick?.();
+      }
+    });
 
     map.on("mouseenter", "filtered-labels-layer", () => {
       map.getCanvas().style.cursor = "pointer";
@@ -845,6 +862,13 @@ export function CastleMap({
 
     map.on("mouseenter", "castles-points", (e: maplibregl.MapLayerMouseEvent) => {
       map.getCanvas().style.cursor = "pointer";
+      // Only show hover tooltip on devices with fine pointer hover (prevents sticky touch popups on mobile)
+      if (
+        typeof window !== "undefined" &&
+        !window.matchMedia("(hover: hover) and (pointer: fine)").matches
+      ) {
+        return;
+      }
       const feature = e.features?.[0];
       if (!feature || feature.geometry.type !== "Point") return;
       const id = Number(feature.properties?.id);
@@ -1093,15 +1117,23 @@ export function CastleMap({
     const padding = getMapPadding();
 
     if (focusRequest.type === "japan") {
+      const isDesktop = typeof window !== "undefined" && window.innerWidth >= 1024;
       map.flyTo({
         center: JAPAN_DEFAULT_VIEW.center,
-        zoom: JAPAN_DEFAULT_VIEW.zoom,
-        padding: {
-          top: 60,
-          bottom: 70,
-          left: isDesktopSidebarOpen ? 390 : 40,
-          right: 60,
-        },
+        zoom: isDesktop ? JAPAN_DEFAULT_VIEW.zoom : 4.4,
+        padding: isDesktop
+          ? {
+              top: 60,
+              bottom: 70,
+              left: isDesktopSidebarOpen ? 390 : 40,
+              right: 60,
+            }
+          : {
+              top: 84,
+              bottom: 120,
+              left: 16,
+              right: 16,
+            },
         duration: 820,
       });
       return;

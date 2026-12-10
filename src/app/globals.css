@@ -68,7 +68,13 @@ body {
   font-family: var(--font-sans);
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
   transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+button,
+a {
+  touch-action: manipulation;
 }
 
 .font-editorial {
@@ -260,4 +266,15 @@ html.dark .maplibregl-ctrl-group button .maplibregl-ctrl-icon {
 
 .maplibregl-ctrl-group button:hover {
   background-color: var(--washi-tint) !important;
+}
+
+/* Mobile & Tablet (<1024px): keep touch map uncluttered and lift attribution above bottom sheet */
+@media (max-width: 1023px) {
+  .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group {
+    display: none !important;
+  }
+  .maplibregl-ctrl-bottom-right {
+    bottom: calc(128px + env(safe-area-inset-bottom, 0px)) !important;
+    right: 8px !important;
+  }
 }
