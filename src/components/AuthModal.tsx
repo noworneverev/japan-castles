@@ -91,16 +91,29 @@ export function AuthModal({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [busy, setBusy] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [statusTone, setStatusTone] = useState<"success" | "error">("success");
   const [showCloudNotice, setShowCloudNotice] = useState(false);
   const [nicknameDraft, setNicknameDraft] = useState<string | null>(null);
   const t = UI_COPY[locale];
 
   const currentNickname = nicknameDraft ?? communitySettings.displayName;
 
+  const handleClose = () => {
+    setNicknameDraft(null);
+    setStatusMsg(null);
+    setShowCloudNotice(false);
+    onClose();
+  };
+
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") {
+        setNicknameDraft(null);
+        setStatusMsg(null);
+        setShowCloudNotice(false);
+        onClose();
+      }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -119,18 +132,25 @@ export function AuthModal({
       await onGoogleSignIn();
     } catch (err: unknown) {
       const code = (err as { code?: string })?.code || "";
+      setStatusTone("error");
       if (code === "auth/operation-not-allowed") {
-        setStatusMsg(
-          locale === "en"
-            ? "Google sign-in is not yet enabled in the project settings."
-            : "尚未於後台開啟 Google 登入開關，啟用後即可登入。"
-        );
+        const msgByLocale: Record<Locale, string> = {
+          "zh-TW": "尚未於後台開啟 Google 登入開關，啟用後即可登入。",
+          "zh-CN": "尚未在后台开启 Google 登录开关，启用后即可登录。",
+          ja: "Google ログインがまだ有効になっていません。",
+          ko: "Google 로그인이 아직 활성화되지 않았습니다.",
+          en: "Google sign-in is not yet enabled in project settings.",
+        };
+        setStatusMsg(msgByLocale[locale]);
       } else if (code === "auth/unauthorized-domain") {
-        setStatusMsg(
-          locale === "en"
-            ? "This domain is not yet authorized for Google sign-in."
-            : "目前網域尚未加入授權清單，請先於後台授權此網域。"
-        );
+        const msgByLocale: Record<Locale, string> = {
+          "zh-TW": "目前網域尚未加入授權清單，請先於後台授權此網域。",
+          "zh-CN": "当前域名尚未加入授权清单，请先在后台授权此域名。",
+          ja: "このドメインはまだ Google ログインの許可リストに登録されていません。",
+          ko: "현재 도메인이 Google 로그인 허용 목록에 등록되지 않았습니다.",
+          en: "This domain is not yet authorized for Google sign-in.",
+        };
+        setStatusMsg(msgByLocale[locale]);
       } else {
         setStatusMsg(t.cloudReadyNotice);
       }
@@ -146,8 +166,10 @@ export function AuthModal({
     setStatusMsg(null);
     try {
       await onImportBackup(file);
+      setStatusTone("success");
       setStatusMsg(t.backupImportedMsg);
     } catch {
+      setStatusTone("error");
       setStatusMsg(t.backupInvalidMsg);
     } finally {
       setBusy(false);
@@ -158,7 +180,7 @@ export function AuthModal({
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-[2px]"
-      onClick={onClose}
+      onClick={handleClose}
     >
       <div
         className="washi-surface border-washi-strong relative w-full max-w-md overflow-hidden overscroll-contain rounded-2xl border shadow-2xl"
@@ -171,7 +193,7 @@ export function AuthModal({
           </h2>
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             className="text-ink-muted rounded-lg p-1.5 transition hover:bg-[var(--washi-tint)] hover:text-ink"
             aria-label="Close"
           >
@@ -227,7 +249,7 @@ export function AuthModal({
                   type="button"
                   onClick={async () => {
                     await onLogout();
-                    onClose();
+                    handleClose();
                   }}
                   className="border-washi-strong bg-washi-card text-ink-muted inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition hover:border-[var(--shuniku)] hover:text-shuniku"
                 >
@@ -405,6 +427,7 @@ export function AuthModal({
                 onClick={async () => {
                   setBusy(true);
                   await onExportBackup();
+                  setStatusTone("success");
                   setStatusMsg(t.backupExportedMsg);
                   setBusy(false);
                 }}
@@ -432,7 +455,13 @@ export function AuthModal({
             </div>
 
             {statusMsg && (
-              <p className="rounded-lg bg-[var(--tokiwa-tint)] px-3 py-2 text-xs text-[var(--tokiwa)]">
+              <p
+                className={`rounded-lg px-3 py-2 text-xs ${
+                  statusTone === "error"
+                    ? "bg-shuniku-tint text-shuniku"
+                    : "bg-[var(--tokiwa-tint)] text-[var(--tokiwa)]"
+                }`}
+              >
                 {statusMsg}
               </p>
             )}

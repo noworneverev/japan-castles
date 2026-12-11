@@ -178,7 +178,11 @@ export default async function CastleGuidePage({
                 <p className="text-ink-muted mt-1 text-sm">
                   {castle.nameJa}（{castle.kana}）
                   {castle.nameEn ? ` · ${castle.nameEn}` : ""}
-                  {castle.alias ? ` · 別名 ${castle.alias}` : ""}
+                  {castle.alias &&
+                  castle.alias !== castle.nameZh &&
+                  castle.alias !== castle.nameJa
+                    ? ` · 別名 ${castle.alias}`
+                    : ""}
                 </p>
                 {castle.tags.length > 0 && (
                   <div className="mt-3 flex flex-wrap gap-1.5">

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -92,8 +92,16 @@ export function CastleDetailCard({
 }: CastleDetailCardProps) {
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const [copiedSpot, setCopiedSpot] = useState(false);
-  const [communityEntries, setCommunityEntries] = useState<PublicCheckIn[]>([]);
+  const [communityState, setCommunityState] = useState<{
+    castleId: number;
+    entries: PublicCheckIn[];
+  }>({ castleId: castle.id, entries: [] });
+  const communityEntries = useMemo(
+    () => (communityState.castleId === castle.id ? communityState.entries : []),
+    [communityState, castle.id]
+  );
   const [optimisticLikes, setOptimisticLikes] = useState<Record<string, boolean>>({});
+  const pendingLikesRef = useRef<Set<string>>(new Set());
   const t = UI_COPY[locale];
   const myRawUid = user ? extractRawUid(user.id) : null;
 
@@ -107,12 +115,21 @@ export function CastleDetailCard({
   }, [lightboxUrl]);
 
   useEffect(() => {
+    let active = true;
+    const targetId = castle.id;
     const unsub = subscribeCastleCommunityCheckIns(
-      castle.id,
-      (list) => setCommunityEntries(list),
-      () => setCommunityEntries([])
+      targetId,
+      (list) => {
+        if (active) setCommunityState({ castleId: targetId, entries: list });
+      },
+      () => {
+        if (active) setCommunityState({ castleId: targetId, entries: [] });
+      }
     );
-    return () => unsub();
+    return () => {
+      active = false;
+      unsub();
+    };
   }, [castle.id]);
 
   const handleToggleCommunityLike = async (entry: PublicCheckIn) => {
@@ -121,6 +138,9 @@ export function CastleDetailCard({
       onOpenAuthModal();
       return;
     }
+    if (pendingLikesRef.current.has(entry.id)) return;
+    pendingLikesRef.current.add(entry.id);
+
     const baseLikes = entry.likes || {};
     const serverLiked = Boolean(myRawUid && baseLikes[myRawUid]);
     const currentLiked =
@@ -128,9 +148,12 @@ export function CastleDetailCard({
     const nextLiked = !currentLiked;
     setOptimisticLikes((prev) => ({ ...prev, [entry.id]: nextLiked }));
 
-    const res = await togglePublicCheckInLike(entry.id, user.id, currentLiked);
-    if (!res.ok) {
+    try {
+      await togglePublicCheckInLike(entry.id, user.id, currentLiked);
+    } finally {
+      pendingLikesRef.current.delete(entry.id);
       setOptimisticLikes((prev) => {
+        if (!(entry.id in prev)) return prev;
         const copy = { ...prev };
         delete copy[entry.id];
         return copy;
@@ -216,7 +239,10 @@ export function CastleDetailCard({
     },
     {
       label: t.specDifficulty,
-      value: `${diffInfo.label}（${diffInfo.desc}）`,
+      value:
+        locale === "en" || locale === "ko"
+          ? `${diffInfo.label} (${diffInfo.desc})`
+          : `${diffInfo.label}（${diffInfo.desc}）`,
     },
     castle.builtYear
       ? {
@@ -332,7 +358,9 @@ export function CastleDetailCard({
               <p className="text-ink-soft mt-0.5 text-xs">
                 {locale !== "ja" ? `${castle.nameJa} ` : ""}
                 {castle.kana}
-                {castle.alias
+                {castle.alias &&
+                castle.alias !== castle.nameZh &&
+                castle.alias !== castle.nameJa
                   ? ` · ${t.aliasPrefix} ${
                       locale === "zh-CN"
                         ? toSimplifiedQuick(castle.alias)
@@ -574,11 +602,12 @@ export function CastleDetailCard({
             )}
           </section>
 
-          {/* Traveler's Own Photos, Gojoin & Notes */}
+          {/* Traveler's Own Photos, Gojoin, Field Tags & Notes */}
           {checkIn &&
             (checkIn.note ||
               checkIn.photos.length > 0 ||
-              (checkIn.gojoin && checkIn.gojoin.length > 0)) && (
+              (checkIn.gojoin && checkIn.gojoin.length > 0) ||
+              (checkIn.fieldTags && checkIn.fieldTags.length > 0)) && (
             <section className="border-washi mt-5 space-y-3 border-t pt-5">
               <div className="flex items-center justify-between">
                 <h2 className="text-ink font-editorial text-sm font-bold">
@@ -592,6 +621,19 @@ export function CastleDetailCard({
                   {t.manageAlbumBtn}
                 </button>
               </div>
+
+              {checkIn.fieldTags && checkIn.fieldTags.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {checkIn.fieldTags.map((tagId) => (
+                    <span
+                      key={tagId}
+                      className="border-[var(--shuniku)]/30 bg-shuniku-tint text-shuniku rounded-full border px-2 py-0.5 text-[10.5px] font-medium"
+                    >
+                      {t.fieldTags[tagId]}
+                    </span>
+                  ))}
+                </div>
+              )}
 
               {checkIn.photos.length > 0 && (
                 <div className="grid grid-cols-3 gap-1.5">
@@ -685,7 +727,9 @@ export function CastleDetailCard({
                     ? "個別ガイドページ"
                     : locale === "ko"
                       ? "개별 가이드 페이지"
-                      : "獨立指南頁"}
+                      : locale === "zh-CN"
+                        ? "独立指南页"
+                        : "獨立指南頁"}
                 <ExternalLink className="h-3 w-3" />
               </Link>
             </div>

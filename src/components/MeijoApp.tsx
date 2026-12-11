@@ -202,8 +202,13 @@ export function MeijoApp() {
   }, [communitySettings]);
 
   const [checkIns, setCheckIns] = useState<Record<number, CheckInRecord>>({});
+  const checkInsRef = useRef<Record<number, CheckInRecord>>(checkIns);
+  useEffect(() => {
+    checkInsRef.current = checkIns;
+  }, [checkIns]);
   const [wishlist, setWishlist] = useState<Record<number, WishlistItem>>({});
   const [toast, setToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const t = UI_COPY[locale];
 
@@ -229,11 +234,22 @@ export function MeijoApp() {
         const savedTripRaw = window.localStorage.getItem("meijo_trip_plan");
         if (savedTripRaw) {
           const parsed = JSON.parse(savedTripRaw) as Partial<TripPlan>;
+          const validDate =
+            typeof parsed.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(parsed.date)
+              ? parsed.date
+              : tomorrowJst;
+          const validIds = Array.isArray(parsed.castleIds)
+            ? Array.from(
+                new Set(
+                  parsed.castleIds.filter(
+                    (id): id is number => typeof id === "number" && CASTLE_BY_ID.has(id)
+                  )
+                )
+              )
+            : [];
           setTripPlan({
-            date: parsed.date || tomorrowJst,
-            castleIds: Array.isArray(parsed.castleIds)
-              ? parsed.castleIds.filter((id) => typeof id === "number")
-              : [],
+            date: validDate,
+            castleIds: validIds,
           });
         } else {
           setTripPlan({ date: tomorrowJst, castleIds: [] });
@@ -315,9 +331,17 @@ export function MeijoApp() {
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
-    setTimeout(() => {
-      setToast((prev) => (prev === msg ? null : prev));
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => {
+      setToast(null);
+      toastTimerRef.current = null;
     }, 3200);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
   }, []);
 
   // Subscribe to Firebase Google Auth state
@@ -338,8 +362,12 @@ export function MeijoApp() {
 
     (async () => {
       setSyncError(null);
+      let mergedGuestCheckInSet = new Set<number>();
+      let mergedGuestWishlistSet = new Set<number>();
       if (storageNamespace !== "guest") {
-        await mergeGuestIntoNamespace(storageNamespace);
+        const mergedGuest = await mergeGuestIntoNamespace(storageNamespace);
+        mergedGuestCheckInSet = new Set(mergedGuest.mergedCheckInIds);
+        mergedGuestWishlistSet = new Set(mergedGuest.mergedWishlistIds);
       }
       const [localCheckIns, localWishlist] = await Promise.all([
         loadUserCheckIns(storageNamespace),
@@ -351,6 +379,12 @@ export function MeijoApp() {
 
       if (storageNamespace !== "guest" && isFirebaseConfigured()) {
         setSyncingCloud(true);
+        const syncKey = `meijo_last_sync_${storageNamespace}`;
+        let lastSyncAt: string | null = null;
+        try {
+          lastSyncAt = window.localStorage.getItem(syncKey);
+        } catch {}
+
         try {
           const [remoteCheckInsRes, remoteWishlistRes, loadedCommunitySettings] =
             await Promise.all([
@@ -371,20 +405,32 @@ export function MeijoApp() {
           }
 
           let reconciledCheckIns = localCheckIns;
+          const newlyPushedCheckIns: CheckInRecord[] = [];
           if (remoteCheckInsRes.data) {
-            const merged = { ...localCheckIns };
+            const merged: Record<number, CheckInRecord> = {};
             const remoteById = new Map(
               remoteCheckInsRes.data.map((r) => [r.castleId, r])
             );
             for (const rec of remoteCheckInsRes.data) {
-              if (!merged[rec.castleId] || rec.updatedAt > merged[rec.castleId].updatedAt) {
-                merged[rec.castleId] = rec;
-              }
+              merged[rec.castleId] = rec;
             }
             for (const rec of Object.values(localCheckIns)) {
               const r = remoteById.get(rec.castleId);
-              if (!r || rec.updatedAt > r.updatedAt) {
+              if (r) {
+                if (rec.updatedAt > r.updatedAt) {
+                  merged[rec.castleId] = rec;
+                  await pushCheckInToFirestore(storageNamespace, rec);
+                  newlyPushedCheckIns.push(rec);
+                }
+              } else if (
+                !lastSyncAt ||
+                mergedGuestCheckInSet.has(rec.castleId) ||
+                rec.updatedAt > lastSyncAt
+              ) {
+                // Only push truly new guest/offline records; honor cloud deletions otherwise
+                merged[rec.castleId] = rec;
                 await pushCheckInToFirestore(storageNamespace, rec);
+                newlyPushedCheckIns.push(rec);
               }
             }
             reconciledCheckIns = merged;
@@ -392,31 +438,51 @@ export function MeijoApp() {
             if (active) setCheckIns(merged);
           }
 
-          if (loadedCommunitySettings.isPublic && Object.keys(reconciledCheckIns).length > 0) {
-            republishAllPublicData(
-              storageNamespace,
-              loadedCommunitySettings.displayName,
-              user?.picture,
-              reconciledCheckIns
-            ).catch(() => {});
+          // Publish only delta check-ins (or first-time profile) instead of rewriting all N docs every refresh
+          if (loadedCommunitySettings.isPublic) {
+            for (const rec of newlyPushedCheckIns) {
+              publishPublicCheckIn(
+                storageNamespace,
+                loadedCommunitySettings.displayName,
+                user?.picture,
+                rec
+              ).catch(() => {});
+            }
+            if (
+              newlyPushedCheckIns.length > 0 ||
+              (!lastSyncAt && Object.keys(reconciledCheckIns).length > 0)
+            ) {
+              publishPublicProfile(
+                storageNamespace,
+                loadedCommunitySettings.displayName,
+                user?.picture,
+                reconciledCheckIns
+              ).catch(() => {});
+            }
           }
 
           if (remoteWishlistRes.data) {
-            const mergedW = { ...localWishlist };
+            const mergedW: Record<number, WishlistItem> = {};
             const remoteWIds = new Set(remoteWishlistRes.data.map((w) => w.castleId));
             for (const w of remoteWishlistRes.data) {
-              if (!mergedW[w.castleId]) {
-                mergedW[w.castleId] = w;
-              }
+              mergedW[w.castleId] = w;
             }
             for (const w of Object.values(localWishlist)) {
-              if (!remoteWIds.has(w.castleId)) {
+              if (
+                !remoteWIds.has(w.castleId) &&
+                (!lastSyncAt || mergedGuestWishlistSet.has(w.castleId))
+              ) {
+                mergedW[w.castleId] = w;
                 await syncWishlistItemToFirestore(storageNamespace, w.castleId, false, w);
               }
             }
             await syncLocalWishlistSnapshot(Object.values(mergedW), storageNamespace);
             if (active) setWishlist(mergedW);
           }
+
+          try {
+            window.localStorage.setItem(syncKey, new Date().toISOString());
+          } catch {}
 
           if (!active) return;
 
@@ -432,6 +498,9 @@ export function MeijoApp() {
               setCheckIns(nextMap);
               setSyncError(null);
               syncLocalCheckInsSnapshot(records, storageNamespace).catch(() => {});
+              try {
+                window.localStorage.setItem(syncKey, new Date().toISOString());
+              } catch {}
             },
             (errCode) => {
               if (active) setSyncError(errCode);
@@ -449,6 +518,9 @@ export function MeijoApp() {
               setWishlist(nextMap);
               setSyncError(null);
               syncLocalWishlistSnapshot(items, storageNamespace).catch(() => {});
+              try {
+                window.localStorage.setItem(syncKey, new Date().toISOString());
+              } catch {}
             },
             (errCode) => {
               if (active) setSyncError(errCode);
@@ -500,7 +572,7 @@ export function MeijoApp() {
       if (statusFilter === "unstamped" && isStamped) return false;
       if (statusFilter === "wishlist" && !wishlistIds.has(c.id)) return false;
 
-      if (openNowOnly && (!c.stamps[0] || !isStampOpenNow(c.stamps[0], nowDate))) {
+      if (openNowOnly && !c.stamps.some((s) => isStampOpenNow(s, nowDate))) {
         return false;
       }
 
@@ -581,7 +653,8 @@ export function MeijoApp() {
   const handleSaveCheckIn = useCallback(
     async (record: CheckInRecord) => {
       await saveUserCheckIn(record, storageNamespace);
-      const nextAll = { ...checkIns, [record.castleId]: record };
+      const nextAll = { ...checkInsRef.current, [record.castleId]: record };
+      checkInsRef.current = nextAll;
       setCheckIns(nextAll);
       if (storageNamespace !== "guest" && isFirebaseConfigured()) {
         pushCheckInToFirestore(storageNamespace, record).then((res) => {
@@ -602,14 +675,15 @@ export function MeijoApp() {
       const c = CASTLE_BY_ID.get(record.castleId);
       if (c) showToast(t.toastSaved(c.code, getCastleName(c, locale)));
     },
-    [checkIns, storageNamespace, user?.name, user?.picture, showToast, t, locale]
+    [storageNamespace, user?.name, user?.picture, showToast, t, locale]
   );
 
   const handleDeleteCheckIn = useCallback(
     async (castleId: number) => {
       await deleteUserCheckIn(castleId, storageNamespace);
-      const nextAll = { ...checkIns };
+      const nextAll = { ...checkInsRef.current };
       delete nextAll[castleId];
+      checkInsRef.current = nextAll;
       setCheckIns(nextAll);
       if (storageNamespace !== "guest" && isFirebaseConfigured()) {
         deleteCheckInFromFirestore(storageNamespace, castleId).then((res) => {
@@ -627,7 +701,7 @@ export function MeijoApp() {
       }
       showToast(t.toastRevoked);
     },
-    [checkIns, storageNamespace, user?.name, user?.picture, showToast, t]
+    [storageNamespace, user?.name, user?.picture, showToast, t]
   );
 
   const handleToggleWishlist = useCallback(
@@ -684,6 +758,10 @@ export function MeijoApp() {
   };
 
   const handleJumpToRegion = (regionId: RegionId) => {
+    setQuery("");
+    setStatusFilter("all");
+    setCuratedTag("all");
+    setOpenNowOnly(false);
     setPrefectureFilter("all");
     setRegionFilter(regionId);
     setActiveTab("map");
@@ -692,6 +770,10 @@ export function MeijoApp() {
   };
 
   const handleJumpToPrefecture = (prefCode: string) => {
+    setQuery("");
+    setStatusFilter("all");
+    setCuratedTag("all");
+    setOpenNowOnly(false);
     setRegionFilter("all");
     setPrefectureFilter(prefCode);
     setActiveTab("map");
@@ -787,7 +869,7 @@ export function MeijoApp() {
     a.href = url;
     a.download = `meijo-techo-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
   };
 
   const handleImportBackup = async (file: File) => {
@@ -1062,7 +1144,10 @@ export function MeijoApp() {
                 role="button"
                 tabIndex={0}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") handleSelectCastle(castle);
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    handleSelectCastle(castle);
+                  }
                 }}
                 className="group flex cursor-pointer gap-3 rounded-xl px-2 py-3 transition hover:bg-[var(--washi-hover)]"
               >
@@ -1165,7 +1250,9 @@ export function MeijoApp() {
                 ? "全200城ガイド一覧を見る →"
                 : locale === "ko"
                   ? "200명성 전체 가이드 보기 →"
-                  : "查看 200 座名城完整總覽 →"}
+                  : locale === "zh-CN"
+                    ? "查看 200 座名城完整总览 →"
+                    : "查看 200 座名城完整總覽 →"}
           </Link>
         </div>
       </div>
@@ -1516,7 +1603,7 @@ export function MeijoApp() {
                   setFocusRequest({ type: "japan", nonce: Date.now() });
                 }}
                 className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
-                  regionFilter === "all"
+                  regionFilter === "all" && prefectureFilter === "all"
                     ? "bg-[var(--sumi-ink)] text-[var(--washi-card)]"
                     : "text-ink-muted hover:bg-[var(--washi-tint)]"
                 }`}
@@ -1550,7 +1637,7 @@ export function MeijoApp() {
 
           <div
             className={`fixed right-3 z-20 flex flex-col gap-2 transition-[top] duration-200 lg:right-5 lg:top-20 ${
-              showMobileFilterBar
+              showMobileFilterBar && mobileSheet !== "expanded"
                 ? "top-[calc(env(safe-area-inset-top,0px)+118px)]"
                 : "top-[calc(env(safe-area-inset-top,0px)+74px)]"
             }`}
@@ -1651,10 +1738,15 @@ export function MeijoApp() {
               <input
                 type="text"
                 value={query}
-                onFocus={() => setMobileSheet("expanded")}
+                onFocus={() => {
+                  setMobileSheet("expanded");
+                  setShowMobileFilterBar(false);
+                }}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={t.searchPlaceholderMobile}
-                className="bg-washi-tint text-ink placeholder:text-ink-soft w-full rounded-xl py-1.5 pl-8 pr-8 text-[16px] leading-snug focus:outline-none sm:text-sm"
+                className={`bg-washi-tint text-ink placeholder:text-ink-soft w-full rounded-xl py-1.5 pl-8 text-[16px] leading-snug focus:outline-none sm:text-sm ${
+                  query ? "pr-8" : "pr-2.5"
+                }`}
               />
               {query && (
                 <button
@@ -1695,9 +1787,13 @@ export function MeijoApp() {
           {activeTab === "map" && (
             <button
               type="button"
-              onClick={() => setShowMobileFilterBar((v) => !v)}
+              onClick={() => {
+                const next = !(showMobileFilterBar && mobileSheet !== "expanded");
+                setShowMobileFilterBar(next);
+                if (next) setMobileSheet("collapsed");
+              }}
               className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition ${
-                showMobileFilterBar || hasActiveFilters
+                (showMobileFilterBar && mobileSheet !== "expanded") || hasActiveFilters
                   ? "border-[var(--shuniku)] bg-shuniku-tint text-shuniku"
                   : "border-washi bg-washi-base text-ink-muted"
               }`}
@@ -1727,7 +1823,7 @@ export function MeijoApp() {
         </div>
 
         {/* Collapsible Mobile Quick Filter Ribbon */}
-        {activeTab === "map" && showMobileFilterBar && (
+        {activeTab === "map" && showMobileFilterBar && mobileSheet !== "expanded" && (
           <div className="mx-auto mt-2 flex max-w-2xl items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
             {[
               {
@@ -1812,20 +1908,25 @@ export function MeijoApp() {
               if (startY === null) return;
               const endY = e.changedTouches[0]?.clientY ?? startY;
               const delta = endY - startY;
-              if (delta < -28) setMobileSheet("expanded");
-              else if (delta > 28) setMobileSheet("collapsed");
+              if (delta < -28) {
+                setMobileSheet("expanded");
+                setShowMobileFilterBar(false);
+              } else if (delta > 28) {
+                setMobileSheet("collapsed");
+              }
             }}
-            className="border-washi flex shrink-0 flex-col items-center border-b px-4 pt-2 pb-2"
+            className="border-washi flex shrink-0 touch-none flex-col items-center border-b px-4 pt-2 pb-2"
           >
             <span className="h-1 w-10 rounded-full bg-[var(--washi-line-strong)]" />
             <div className="mt-1.5 flex w-full items-center justify-between gap-2 text-xs">
               <button
                 type="button"
-                onClick={() =>
-                  setMobileSheet((s) =>
-                    s === "collapsed" ? "expanded" : "collapsed"
-                  )
-                }
+                onClick={() => {
+                  const next: MobileSheetState =
+                    mobileSheet === "collapsed" ? "expanded" : "collapsed";
+                  setMobileSheet(next);
+                  if (next === "expanded") setShowMobileFilterBar(false);
+                }}
                 className="flex min-w-0 flex-1 items-center gap-2 text-left"
                 aria-expanded={mobileSheet === "expanded"}
               >
@@ -1856,11 +1957,12 @@ export function MeijoApp() {
               <div className="flex shrink-0 items-center gap-2">
                 <button
                   type="button"
-                  onClick={() =>
-                    setMobileSheet((s) =>
-                      s === "collapsed" ? "expanded" : "collapsed"
-                    )
-                  }
+                  onClick={() => {
+                    const next: MobileSheetState =
+                      mobileSheet === "collapsed" ? "expanded" : "collapsed";
+                    setMobileSheet(next);
+                    if (next === "expanded") setShowMobileFilterBar(false);
+                  }}
                   className="text-ink-muted hover:text-ink inline-flex items-center gap-0.5 rounded-lg px-1.5 py-0.5 text-[11.5px] font-medium"
                 >
                   {mobileSheet === "expanded" ? (
@@ -1893,9 +1995,16 @@ export function MeijoApp() {
             <div
               role="button"
               tabIndex={0}
-              onClick={() => setMobileSheet("expanded")}
+              onClick={() => {
+                setMobileSheet("expanded");
+                setShowMobileFilterBar(false);
+              }}
               onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") setMobileSheet("expanded");
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  setMobileSheet("expanded");
+                  setShowMobileFilterBar(false);
+                }
               }}
               className="flex cursor-pointer items-center gap-3 px-4 py-2.5"
             >
@@ -2060,7 +2169,7 @@ export function MeijoApp() {
 
       {/* Minimal Toast Banner */}
       {toast && (
-        <div className="pointer-events-none fixed bottom-[calc(76px+env(safe-area-inset-bottom,0px))] left-1/2 z-[60] -translate-x-1/2 lg:bottom-8">
+        <div className="pointer-events-none fixed bottom-[calc(76px+env(safe-area-inset-bottom,0px))] left-1/2 z-[60] -translate-x-1/2 lg:bottom-[72px]">
           <div className="flex items-center gap-2 rounded-full border border-[#3B362F] bg-[#1A1916]/95 px-4 py-2 text-xs font-medium text-[#FBF9F3] shadow-lg backdrop-blur-sm dark:border-[#554E42] dark:bg-[#282520]/95">
             <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--shuniku)]" />
             <span>{toast}</span>

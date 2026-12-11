@@ -129,6 +129,12 @@ export default function RootLayout({
           content={CONTENT_SECURITY_POLICY}
         />
         <meta name="referrer" content="strict-origin-when-cross-origin" />
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "try{if(localStorage.getItem('meijo_theme')==='dark'){document.documentElement.classList.add('dark');}}catch(e){}",
+          }}
+        />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link
           rel="preconnect"

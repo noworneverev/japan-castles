@@ -226,7 +226,9 @@ export function TripPlannerModal({
             <input
               type="date"
               value={tripPlan.date}
-              onChange={(e) => onChangeDate(e.target.value)}
+              onChange={(e) => {
+                if (e.target.value) onChangeDate(e.target.value);
+              }}
               className="border-washi-strong bg-washi-card text-ink rounded-lg border px-2.5 py-1 font-tabular text-[16px] sm:text-xs focus:border-[var(--shuniku)] focus:outline-none"
             />
           </div>
@@ -392,6 +394,20 @@ export function TripPlannerModal({
                 {t.tripClearBtn}
               </button>
             </div>
+
+            {stops.length > 10 && (
+              <p className="text-ink-soft text-center text-[10.5px]">
+                {locale === "en"
+                  ? "Google Maps navigation supports up to 10 stops per link (first 9 + final destination)."
+                  : locale === "ja"
+                    ? "Google マップの連続案内は最大10か所まで対応しています（先頭9城＋最終目的地）。"
+                    : locale === "ko"
+                      ? "Google 지도 다중 경로는 링크당 최대 10곳까지 지원합니다."
+                      : locale === "zh-CN"
+                        ? "Google 地图单次多点导航上限 10 站（包含前 9 座与终点）。"
+                        : "Google 地圖單次多點導航上限 10 站（包含前 9 座與終點）。"}
+              </p>
+            )}
 
             <a
               href={multiStopUrl}

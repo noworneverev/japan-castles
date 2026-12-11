@@ -59,6 +59,7 @@ export function ConquestDashboard({
     const existing12 = stampedList.filter((c) => c.tags.includes("現存12天守")).length;
     const national5 = stampedList.filter((c) => c.tags.includes("國寶5城")).length;
     const worldHeritage = stampedList.filter((c) => c.tags.includes("世界遺產")).length;
+    const totalWorldHeritage = castles.filter((c) => c.tags.includes("世界遺產")).length;
     const totalPhotos = Object.values(checkIns).reduce(
       (sum, r) => sum + (r.photos?.length || 0),
       0
@@ -111,6 +112,7 @@ export function ConquestDashboard({
       existing12,
       national5,
       worldHeritage,
+      totalWorldHeritage,
       totalPhotos,
       regionStats,
       prefStats,
@@ -197,10 +199,12 @@ export function ConquestDashboard({
         customTitleName ||
         user?.name ||
         t.shareCardDefaultHandle
-      ).trim();
+      )
+        .trim()
+        .slice(0, 28);
       ctx.fillStyle = pal.muted;
       ctx.font = "500 25px sans-serif";
-      ctx.fillText(handle, 92, 248);
+      ctx.fillText(handle, 92, 248, W - 320);
 
       // Minimal vermilion hanko seal
       ctx.save();
@@ -376,11 +380,24 @@ export function ConquestDashboard({
       ctx.font = "600 19px serif";
       ctx.fillText(t.brandName, W - 92, 1292);
 
-      const url = canvas.toDataURL("image/png");
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `meijo-techo-${stats.countAll}of200.png`;
-      a.click();
+      const fileName = `meijo-techo-${stats.countAll}of200.png`;
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob((b) => resolve(b), "image/png")
+      );
+      if (blob) {
+        const blobUrl = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = blobUrl;
+        a.download = fileName;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 2000);
+      } else {
+        const url = canvas.toDataURL("image/png");
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = fileName;
+        a.click();
+      }
     } finally {
       setExporting(false);
     }
@@ -447,6 +464,7 @@ export function ConquestDashboard({
               </label>
               <input
                 type="text"
+                maxLength={28}
                 value={customTitleName}
                 onChange={(e) => setCustomTitleName(e.target.value)}
                 placeholder={user?.name || t.cardSignaturePlaceholder}
@@ -461,7 +479,7 @@ export function ConquestDashboard({
               { label: t.metricZoku, val: stats.countZoku, total: 100, tone: "text-aizome", bar: "bg-[var(--aizome)]" },
               { label: t.metricExisting12, val: stats.existing12, total: 12, tone: "text-shuniku", bar: "bg-shuniku" },
               { label: t.metricNational5, val: stats.national5, total: 5, tone: "text-[var(--kuchiba)]", bar: "bg-[var(--kuchiba)]" },
-              { label: t.metricWorldHeritage, val: stats.worldHeritage, total: 7, tone: "text-[var(--tokiwa)]", bar: "bg-[var(--tokiwa)]" },
+              { label: t.metricWorldHeritage, val: stats.worldHeritage, total: stats.totalWorldHeritage, tone: "text-[var(--tokiwa)]", bar: "bg-[var(--tokiwa)]" },
               { label: t.metricPhotos, val: stats.totalPhotos, total: null, tone: "text-ink", bar: "bg-[var(--sumi-soft)]" },
             ].map((item) => (
               <div

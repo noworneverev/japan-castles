@@ -506,6 +506,7 @@ export function CastleMap({
   const mapRef = useRef<maplibregl.Map | null>(null);
   const hoverPopupRef = useRef<maplibregl.Popup | null>(null);
   const addedSpritesRef = useRef<Set<string>>(new Set());
+  const lastHandledFocusNonceRef = useRef<number>(0);
   const [styleSeq, setStyleSeq] = useState(0);
 
   const latestRef = useRef({
@@ -927,33 +928,46 @@ export function CastleMap({
     const handleCastleClick = (e: maplibregl.MapLayerMouseEvent) => {
       const feature = e.features?.[0];
       const id = Number(feature?.properties?.id);
-      const castle = latestRef.current.castlesById.get(id);
+      const castle =
+        latestRef.current.castlesById.get(id) || CASTLE_BY_ID.get(id);
       if (castle) {
         popup.remove();
         latestRef.current.onSelectCastle(castle, "map");
       }
     };
 
-    map.on("click", "castles-points", handleCastleClick);
-    map.on("click", "filtered-labels-layer", handleCastleClick);
+    const interactiveCastleLayers = [
+      "castles-points",
+      "filtered-labels-layer",
+      "selected-pin-label",
+      "trip-route-stops-layer",
+    ] as const;
+
+    for (const layerId of interactiveCastleLayers) {
+      map.on("click", layerId, handleCastleClick);
+    }
 
     map.on("click", (e) => {
       const hits = map.queryRenderedFeatures(e.point, {
-        layers: ["castles-points", "filtered-labels-layer"].filter((id) =>
-          Boolean(map.getLayer(id))
-        ),
+        layers: interactiveCastleLayers.filter((id) => Boolean(map.getLayer(id))),
       });
       if (hits.length === 0) {
         latestRef.current.onMapEmptyClick?.();
       }
     });
 
-    map.on("mouseenter", "filtered-labels-layer", () => {
-      map.getCanvas().style.cursor = "pointer";
-    });
-    map.on("mouseleave", "filtered-labels-layer", () => {
-      map.getCanvas().style.cursor = "";
-    });
+    for (const layerId of [
+      "filtered-labels-layer",
+      "selected-pin-label",
+      "trip-route-stops-layer",
+    ] as const) {
+      map.on("mouseenter", layerId, () => {
+        map.getCanvas().style.cursor = "pointer";
+      });
+      map.on("mouseleave", layerId, () => {
+        map.getCanvas().style.cursor = "";
+      });
+    }
 
     map.on("mouseenter", "castles-points", (e: maplibregl.MapLayerMouseEvent) => {
       map.getCanvas().style.cursor = "pointer";
@@ -1255,10 +1269,12 @@ export function CastleMap({
     styleSeq,
   ]);
 
-  // Camera focus requests
+  // Camera focus requests (each nonce executes once so Dark Mode / style changes never yank camera)
   useEffect(() => {
     const map = mapRef.current;
     if (!map || styleSeq === 0 || !focusRequest) return;
+    if (lastHandledFocusNonceRef.current === focusRequest.nonce) return;
+    lastHandledFocusNonceRef.current = focusRequest.nonce;
 
     const padding = getMapPadding();
 

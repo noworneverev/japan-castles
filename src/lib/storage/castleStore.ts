@@ -182,10 +182,15 @@ export async function toggleUserWishlist(
 
 /**
  * When a traveler signs in with Google, migrate any guest records seamlessly
- * without overwriting already-synced records under their Google ID.
+ * without overwriting newer synced records under their Google ID, and clear
+ * migrated guest rows so deleted records can never resurrect on reload.
  */
-export async function mergeGuestIntoNamespace(targetNamespace: string): Promise<void> {
-  if (targetNamespace === "guest") return;
+export async function mergeGuestIntoNamespace(
+  targetNamespace: string
+): Promise<{ mergedCheckInIds: number[]; mergedWishlistIds: number[] }> {
+  if (targetNamespace === "guest") {
+    return { mergedCheckInIds: [], mergedWishlistIds: [] };
+  }
   const [guestCheckIns, targetCheckIns, guestWishlist, targetWishlist] = await Promise.all([
     loadUserCheckIns("guest"),
     loadUserCheckIns(targetNamespace),
@@ -194,12 +199,18 @@ export async function mergeGuestIntoNamespace(targetNamespace: string): Promise<
   ]);
 
   const db = await getDb();
-  if (!db) return;
+  if (!db) return { mergedCheckInIds: [], mergedWishlistIds: [] };
+
+  const mergedCheckInIds: number[] = [];
+  const mergedWishlistIds: number[] = [];
 
   for (const rec of Object.values(guestCheckIns)) {
-    if (!targetCheckIns[rec.castleId]) {
+    const existing = targetCheckIns[rec.castleId];
+    if (!existing || rec.updatedAt > existing.updatedAt) {
       await saveUserCheckIn(rec, targetNamespace);
+      mergedCheckInIds.push(rec.castleId);
     }
+    await db.delete(STORE_CHECKINS, `guest:${rec.castleId}`);
   }
   for (const w of Object.values(guestWishlist)) {
     if (!targetWishlist[w.castleId]) {
@@ -208,8 +219,12 @@ export async function mergeGuestIntoNamespace(targetNamespace: string): Promise<
         namespace: targetNamespace,
         key: `${targetNamespace}:${w.castleId}`,
       });
+      mergedWishlistIds.push(w.castleId);
     }
+    await db.delete(STORE_WISHLIST, `guest:${w.castleId}`);
   }
+
+  return { mergedCheckInIds, mergedWishlistIds };
 }
 
 export interface JournalBackupPayload {
@@ -272,6 +287,7 @@ export async function importJournalBackup(
 }
 
 const ALLOWED_IMAGE_MIME_RE = /^image\/(jpeg|jpg|png|webp|heic|heif|avif)$/i;
+const BLOCKED_IMAGE_EXT_RE = /\.(svg|svgz|html?|xhtml|xml|js|mjs)$/i;
 
 /**
  * Compress uploaded photo client-side using Canvas so full travel albums
@@ -281,6 +297,9 @@ const ALLOWED_IMAGE_MIME_RE = /^image\/(jpeg|jpg|png|webp|heic|heif|avif)$/i;
 export async function compressPhotoFile(file: File, maxDim = 1400): Promise<string> {
   if (file.size > MAX_IMAGE_UPLOAD_BYTES) {
     throw new Error("圖片檔案過大（上限 12MB）");
+  }
+  if (BLOCKED_IMAGE_EXT_RE.test(file.name || "")) {
+    throw new Error("不支援的圖片格式（僅支援 JPG / PNG / WebP / HEIC）");
   }
   if (file.type && !ALLOWED_IMAGE_MIME_RE.test(file.type)) {
     throw new Error("不支援的圖片格式（僅支援 JPG / PNG / WebP / HEIC）");
@@ -293,6 +312,10 @@ export async function compressPhotoFile(file: File, maxDim = 1400): Promise<stri
       img.onerror = () => reject(new Error("不支援的圖片格式"));
       img.onload = () => {
         let { width, height } = img;
+        if (width <= 0 || height <= 0) {
+          reject(new Error("無效的圖片尺寸"));
+          return;
+        }
         if (width > maxDim || height > maxDim) {
           if (width >= height) {
             height = Math.round((height * maxDim) / width);
@@ -307,7 +330,7 @@ export async function compressPhotoFile(file: File, maxDim = 1400): Promise<stri
         canvas.height = height;
         const ctx = canvas.getContext("2d");
         if (!ctx) {
-          resolve(String(reader.result));
+          reject(new Error("無法處理圖片格式"));
           return;
         }
         ctx.drawImage(img, 0, 0, width, height);

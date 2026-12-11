@@ -120,15 +120,24 @@ export function CheckInModal({
   );
   const [gpsStatus, setGpsStatus] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   const [showStampRitual, setShowStampRitual] = useState(false);
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && !saving) onClose();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onClose]);
+  }, [onClose, saving]);
+
+  useEffect(() => {
+    return () => {
+      if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+    };
+  }, []);
 
   const handleStampScanSelect = async (
     e: React.ChangeEvent<HTMLInputElement>
@@ -136,9 +145,14 @@ export function CheckInModal({
     const file = e.target.files?.[0];
     if (!file) return;
     setUploading(true);
+    setUploadError(null);
     try {
       const compressed = await compressPhotoFile(file, 900);
       setStampPhotoUrl(compressed);
+    } catch (err: unknown) {
+      setUploadError(
+        err instanceof Error ? err.message : "無法處理此圖片檔案"
+      );
     } finally {
       setUploading(false);
       e.target.value = "";
@@ -149,18 +163,24 @@ export function CheckInModal({
     const files = Array.from(e.target.files || []);
     if (!files.length) return;
     setUploading(true);
+    setUploadError(null);
     try {
+      const slots = Math.max(0, 6 - photos.length);
       const added: CheckInPhoto[] = [];
-      for (const file of files.slice(0, 6 - photos.length)) {
+      for (const file of files.slice(0, slots)) {
         const dataUrl = await compressPhotoFile(file, 1400);
         added.push({
           id: `ph_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
           dataUrl,
           caption: "",
-          takenAt: stampedAt,
+          takenAt: stampedAt || getTodayJstIso(),
         });
       }
       setPhotos((prev) => [...prev, ...added]);
+    } catch (err: unknown) {
+      setUploadError(
+        err instanceof Error ? err.message : "無法處理此圖片檔案"
+      );
     } finally {
       setUploading(false);
       e.target.value = "";
@@ -171,19 +191,25 @@ export function CheckInModal({
     const files = Array.from(e.target.files || []);
     if (!files.length) return;
     setUploading(true);
+    setUploadError(null);
     try {
+      const slots = Math.max(0, 4 - gojoin.length);
       const added: GojoinEntry[] = [];
-      for (const file of files.slice(0, 4 - gojoin.length)) {
+      for (const file of files.slice(0, slots)) {
         const dataUrl = await compressPhotoFile(file, 1100);
         added.push({
           id: `gj_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
           dataUrl,
           edition: "standard",
-          acquiredAt: stampedAt,
+          acquiredAt: stampedAt || getTodayJstIso(),
           title: "",
         });
       }
       setGojoin((prev) => [...prev, ...added]);
+    } catch (err: unknown) {
+      setUploadError(
+        err instanceof Error ? err.message : "無法處理此圖片檔案"
+      );
     } finally {
       setUploading(false);
       e.target.value = "";
@@ -208,17 +234,10 @@ export function CheckInModal({
         const distCastleM = Math.round(
           haversineKm(latitude, longitude, castle.lat, castle.lng) * 1000
         );
-        const distStampM = castle.stamps[0]
-          ? Math.round(
-              haversineKm(
-                latitude,
-                longitude,
-                castle.stamps[0].lat,
-                castle.stamps[0].lng
-              ) * 1000
-            )
-          : distCastleM;
-        const minDist = Math.min(distCastleM, distStampM);
+        const stampDistances = castle.stamps.map((sp) =>
+          Math.round(haversineKm(latitude, longitude, sp.lat, sp.lng) * 1000)
+        );
+        const minDist = Math.min(distCastleM, ...stampDistances);
         setUserDistanceM(minDist);
         if (minDist <= 2500) {
           setVerifiedByGps(true);
@@ -237,9 +256,12 @@ export function CheckInModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving || uploading) return;
+    setSaving(true);
+    const safeStampedAt = stampedAt.trim() || getTodayJstIso();
     const record: CheckInRecord = {
       castleId: castle.id,
-      stampedAt,
+      stampedAt: safeStampedAt,
       updatedAt: new Date().toISOString(),
       stampSpotName,
       stampPhotoUrl,
@@ -247,23 +269,30 @@ export function CheckInModal({
       fieldTags: fieldTags.length > 0 ? fieldTags : undefined,
       rating,
       weather,
-      note: note.trim(),
+      note: note.trim().slice(0, 2000),
       photos,
       verifiedByGps,
       userDistanceM,
     };
 
     setShowStampRitual(true);
-    await onSave(record);
-    setTimeout(() => {
-      onClose();
-    }, 650);
+    try {
+      await onSave(record);
+      closeTimerRef.current = setTimeout(() => {
+        onClose();
+      }, 650);
+    } catch {
+      setShowStampRitual(false);
+      setSaving(false);
+    }
   };
 
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 backdrop-blur-[2px] sm:items-center sm:p-4"
-      onClick={onClose}
+      onClick={() => {
+        if (!saving) onClose();
+      }}
     >
       <div
         className="washi-surface border-washi-strong relative flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden overscroll-contain rounded-t-3xl border pb-[env(safe-area-inset-bottom,0px)] shadow-2xl sm:rounded-2xl sm:pb-0"
@@ -662,6 +691,12 @@ export function CheckInModal({
             </div>
           </div>
 
+          {uploadError && (
+            <div className="border-[var(--shuniku)]/40 bg-shuniku-tint text-shuniku rounded-xl border px-3.5 py-2 text-xs font-medium">
+              {uploadError}
+            </div>
+          )}
+
           {/* Journal Note */}
           <div>
             <label className="text-ink block text-xs font-semibold">
@@ -669,6 +704,7 @@ export function CheckInModal({
             </label>
             <textarea
               rows={3}
+              maxLength={2000}
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder={t.notePlaceholder}
@@ -681,11 +717,17 @@ export function CheckInModal({
             {existing && onDelete && (
               <button
                 type="button"
+                disabled={saving || uploading}
                 onClick={async () => {
-                  await onDelete(castle.id);
-                  onClose();
+                  setSaving(true);
+                  try {
+                    await onDelete(castle.id);
+                    onClose();
+                  } catch {
+                    setSaving(false);
+                  }
                 }}
-                className="border-washi text-ink-muted inline-flex items-center gap-1 rounded-xl border px-3.5 py-3 text-xs font-medium transition hover:border-[var(--shuniku)] hover:text-shuniku"
+                className="border-washi text-ink-muted inline-flex items-center gap-1 rounded-xl border px-3.5 py-3 text-xs font-medium transition hover:border-[var(--shuniku)] hover:text-shuniku disabled:opacity-50"
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 {t.revokeStampBtn}
@@ -693,7 +735,8 @@ export function CheckInModal({
             )}
             <button
               type="submit"
-              className="bg-shuniku flex-1 rounded-xl px-5 py-3 text-sm font-semibold tracking-wide text-[#FBF9F3] shadow-sm transition hover:bg-[var(--shuniku-dark)] active:scale-[0.99]"
+              disabled={saving || uploading}
+              className="bg-shuniku flex-1 rounded-xl px-5 py-3 text-sm font-semibold tracking-wide text-[#FBF9F3] shadow-sm transition hover:bg-[var(--shuniku-dark)] active:scale-[0.99] disabled:opacity-60"
             >
               {existing ? t.updateJournalBtn : t.saveStampBtn}
             </button>

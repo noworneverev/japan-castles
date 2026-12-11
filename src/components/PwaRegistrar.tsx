@@ -4,7 +4,16 @@ import { useEffect } from "react";
 
 export function PwaRegistrar() {
   useEffect(() => {
-    if (typeof window === "undefined" || !("serviceWorker" in navigator)) return;
+    if (typeof window === "undefined") return;
+    // Keep saved Dark Mode consistent across all static routes (including /castles/ guides)
+    try {
+      const savedTheme = window.localStorage.getItem("meijo_theme");
+      if (savedTheme === "dark") {
+        document.documentElement.classList.add("dark");
+      }
+    } catch {}
+
+    if (!("serviceWorker" in navigator)) return;
     // Skip SW registration during Next.js local dev HMR to avoid stale dev bundles
     if (process.env.NODE_ENV !== "production") return;
 

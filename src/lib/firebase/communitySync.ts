@@ -208,16 +208,26 @@ export async function publishPublicCheckIn(
       existsAlready = false;
     }
 
+    const safeDate =
+      typeof record.stampedAt === "string" && record.stampedAt.trim()
+        ? record.stampedAt.trim().slice(0, 32)
+        : new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const safeUpdatedAt =
+      typeof record.updatedAt === "string" && record.updatedAt.trim()
+        ? record.updatedAt.trim().slice(0, 40)
+        : new Date().toISOString();
+    const safeRating = Math.min(5, Math.max(1, Math.round(record.rating || 5)));
+
     const payload: Record<string, unknown> = {
       id: docId,
       uid,
       authorName: safeAuthorName,
       authorPhoto: safeAuthorPhoto ?? deleteField(),
       castleId: record.castleId,
-      stampedAt: record.stampedAt,
-      updatedAt: record.updatedAt,
+      stampedAt: safeDate,
+      updatedAt: safeUpdatedAt,
       weather: record.weather ?? deleteField(),
-      rating: record.rating,
+      rating: safeRating,
       note: sanitizeShortText(record.note || "", 2000),
       coverPhoto: coverPhoto ?? deleteField(),
       verifiedByGps: Boolean(record.verifiedByGps),

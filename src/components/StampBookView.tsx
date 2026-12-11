@@ -191,28 +191,32 @@ export function StampBookView({
               </button>
             ))}
 
-            <span className="bg-[var(--washi-line)] mx-1 h-4 w-px" />
+            {viewMode === "stamps" && (
+              <>
+                <span className="bg-[var(--washi-line)] mx-1 h-4 w-px" />
 
-            {(
-              [
-                { id: "all", label: t.filterStatusAll },
-                { id: "stamped", label: t.filterStamped },
-                { id: "unstamped", label: t.filterUnstamped },
-              ] as const
-            ).map((st) => (
-              <button
-                key={st.id}
-                type="button"
-                onClick={() => setStatusTab(st.id)}
-                className={`rounded-full border px-3 py-1.5 text-xs font-medium transition ${
-                  statusTab === st.id
-                    ? "border-[var(--shuniku)] bg-shuniku-tint text-shuniku"
-                    : "border-washi bg-washi-card text-ink-muted hover:text-ink"
-                }`}
-              >
-                {st.label}
-              </button>
-            ))}
+                {(
+                  [
+                    { id: "all", label: t.filterStatusAll },
+                    { id: "stamped", label: t.filterStamped },
+                    { id: "unstamped", label: t.filterUnstamped },
+                  ] as const
+                ).map((st) => (
+                  <button
+                    key={st.id}
+                    type="button"
+                    onClick={() => setStatusTab(st.id)}
+                    className={`rounded-full border px-3 py-1.5 text-xs font-medium transition ${
+                      statusTab === st.id
+                        ? "border-[var(--shuniku)] bg-shuniku-tint text-shuniku"
+                        : "border-washi bg-washi-card text-ink-muted hover:text-ink"
+                    }`}
+                  >
+                    {st.label}
+                  </button>
+                ))}
+              </>
+            )}
           </div>
 
           <div className="relative w-full md:w-64">

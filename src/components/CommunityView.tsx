@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Heart,
   MapPin,
@@ -102,6 +102,7 @@ export function CommunityView({
   const [loadingProfileEntries, setLoadingProfileEntries] = useState(false);
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const [optimisticLikes, setOptimisticLikes] = useState<Record<string, boolean>>({});
+  const pendingLikesRef = useRef<Set<string>>(new Set());
 
   const myRawUid = user ? extractRawUid(user.id) : null;
 
@@ -204,32 +205,39 @@ export function CommunityView({
       onOpenAuthModal();
       return;
     }
+    if (pendingLikesRef.current.has(entry.id)) return;
+    pendingLikesRef.current.add(entry.id);
+
     const { liked } = getLikeState(entry);
     const nextLiked = !liked;
     setOptimisticLikes((prev) => ({ ...prev, [entry.id]: nextLiked }));
 
-    const res = await togglePublicCheckInLike(entry.id, user.id, liked);
-    if (!res.ok) {
-      // Revert optimistic toggle if rejected
+    try {
+      const res = await togglePublicCheckInLike(entry.id, user.id, liked);
+      if (!res.ok) {
+        if (res.errorCode === "permission-denied") {
+          onNotify(t.communityPermissionHint);
+        }
+      } else {
+        // Update profileEntries cache if modal is open
+        setProfileEntries((prev) =>
+          prev.map((item) => {
+            if (item.id !== entry.id || !myRawUid) return item;
+            const nextLikes = { ...(item.likes || {}) };
+            if (nextLiked) nextLikes[myRawUid] = true;
+            else delete nextLikes[myRawUid];
+            return { ...item, likes: nextLikes };
+          })
+        );
+      }
+    } finally {
+      pendingLikesRef.current.delete(entry.id);
       setOptimisticLikes((prev) => {
+        if (!(entry.id in prev)) return prev;
         const copy = { ...prev };
         delete copy[entry.id];
         return copy;
       });
-      if (res.errorCode === "permission-denied") {
-        onNotify(t.communityPermissionHint);
-      }
-    } else {
-      // Update profileEntries cache if modal is open
-      setProfileEntries((prev) =>
-        prev.map((item) => {
-          if (item.id !== entry.id || !myRawUid) return item;
-          const nextLikes = { ...(item.likes || {}) };
-          if (nextLiked) nextLikes[myRawUid] = true;
-          else delete nextLikes[myRawUid];
-          return { ...item, likes: nextLikes };
-        })
-      );
     }
   };
 
@@ -327,7 +335,7 @@ export function CommunityView({
               ) : (
                 <>
                   <Lock className="h-3.5 w-3.5 text-[var(--kuchiba)]" />
-                  <span>{t.privacyOffDesc.split("：")[0]}</span>
+                  <span>{t.privacyOffDesc.split(/[:：—-]/)[0].trim()}</span>
                 </>
               )
             ) : (

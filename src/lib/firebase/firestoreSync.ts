@@ -29,14 +29,18 @@ function extractUid(userId: string): string {
 
 /**
  * Downscale a DataURL photo gently for Firestore Spark free-tier sync
- * so up to 6 travel photos comfortably fit inside a single <800KB document.
+ * so up to 6 travel photos + 4 Gojoin + 1 stamp photo stay safely under 1 MiB.
  */
-async function shrinkPhotoForFirestore(dataUrl: string): Promise<string> {
-  if (typeof window === "undefined" || dataUrl.length < 110_000) return dataUrl;
+async function shrinkPhotoForFirestore(
+  dataUrl: string,
+  maxDim = 760,
+  quality = 0.72,
+  skipBelowChars = 110_000
+): Promise<string> {
+  if (typeof window === "undefined" || dataUrl.length < skipBelowChars) return dataUrl;
   return new Promise((resolve) => {
     const img = new Image();
     img.onload = () => {
-      const maxDim = 760;
       let { width, height } = img;
       if (width > maxDim || height > maxDim) {
         if (width >= height) {
@@ -56,7 +60,7 @@ async function shrinkPhotoForFirestore(dataUrl: string): Promise<string> {
         return;
       }
       ctx.drawImage(img, 0, 0, width, height);
-      resolve(canvas.toDataURL("image/jpeg", 0.72));
+      resolve(canvas.toDataURL("image/jpeg", quality));
     };
     img.onerror = () => resolve(dataUrl);
     img.src = dataUrl;
@@ -71,30 +75,69 @@ export async function pushCheckInToFirestore(
   if (!db || !userId || userId === "guest") return { ok: false };
   try {
     const uid = extractUid(userId);
-    const syncedPhotos: CheckInPhoto[] = await Promise.all(
+    let syncedPhotos: CheckInPhoto[] = await Promise.all(
       (record.photos || []).slice(0, 6).map(async (p) => ({
         ...p,
         dataUrl: await shrinkPhotoForFirestore(p.dataUrl),
       }))
     );
-    const syncedGojoin: GojoinEntry[] = await Promise.all(
+    let syncedGojoin: GojoinEntry[] = await Promise.all(
       (record.gojoin || []).slice(0, 4).map(async (g) => ({
         ...g,
         dataUrl: await shrinkPhotoForFirestore(g.dataUrl),
       }))
     );
-    const syncedStampPhoto = record.stampPhotoUrl
+    let syncedStampPhoto = record.stampPhotoUrl
       ? await shrinkPhotoForFirestore(record.stampPhotoUrl)
       : undefined;
 
+    // Hard budget guard: ensure combined images never approach Firestore's 1 MiB doc cap
+    const totalImageChars =
+      syncedPhotos.reduce((sum, p) => sum + p.dataUrl.length, 0) +
+      syncedGojoin.reduce((sum, g) => sum + g.dataUrl.length, 0) +
+      (syncedStampPhoto?.length || 0);
+
+    if (totalImageChars > 760_000) {
+      syncedPhotos = await Promise.all(
+        syncedPhotos.map(async (p) => ({
+          ...p,
+          dataUrl: await shrinkPhotoForFirestore(p.dataUrl, 540, 0.62, 55_000),
+        }))
+      );
+      syncedGojoin = await Promise.all(
+        syncedGojoin.map(async (g) => ({
+          ...g,
+          dataUrl: await shrinkPhotoForFirestore(g.dataUrl, 540, 0.62, 55_000),
+        }))
+      );
+      if (syncedStampPhoto) {
+        syncedStampPhoto = await shrinkPhotoForFirestore(
+          syncedStampPhoto,
+          540,
+          0.62,
+          55_000
+        );
+      }
+    }
+
+    const safeDate =
+      typeof record.stampedAt === "string" && record.stampedAt.trim()
+        ? record.stampedAt.trim().slice(0, 32)
+        : new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const safeUpdatedAt =
+      typeof record.updatedAt === "string" && record.updatedAt.trim()
+        ? record.updatedAt.trim().slice(0, 40)
+        : new Date().toISOString();
+    const safeRating = Math.min(5, Math.max(1, Math.round(record.rating || 5)));
+
     const payload: Record<string, unknown> = {
       castleId: record.castleId,
-      stampedAt: record.stampedAt,
-      updatedAt: record.updatedAt,
+      stampedAt: safeDate,
+      updatedAt: safeUpdatedAt,
       stampSpotName: record.stampSpotName
         ? sanitizeShortText(record.stampSpotName, 120)
         : deleteField(),
-      rating: record.rating,
+      rating: safeRating,
       note: sanitizeShortText(record.note || "", 2000),
       photos: syncedPhotos,
       gojoin: syncedGojoin.length > 0 ? syncedGojoin : deleteField(),
