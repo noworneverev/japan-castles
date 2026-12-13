@@ -41,6 +41,8 @@ const SAFE_DATA_IMAGE_RE =
 
 export const MAX_BACKUP_FILE_BYTES = 15 * 1024 * 1024; // 15 MB
 export const MAX_IMAGE_UPLOAD_BYTES = 12 * 1024 * 1024; // 12 MB
+export const MAX_TRAVEL_PHOTOS = 3;
+export const MAX_GOJOIN_ENTRIES = 2;
 
 /**
  * Strictly escape text before inserting into any HTML string sink (e.g. MapLibre popup).

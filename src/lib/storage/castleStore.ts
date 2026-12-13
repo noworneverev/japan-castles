@@ -290,11 +290,34 @@ const ALLOWED_IMAGE_MIME_RE = /^image\/(jpeg|jpg|png|webp|heic|heif|avif)$/i;
 const BLOCKED_IMAGE_EXT_RE = /\.(svg|svgz|html?|xhtml|xml|js|mjs)$/i;
 
 /**
- * Compress uploaded photo client-side using Canvas so full travel albums
- * store smoothly inside IndexedDB and strictly re-encode as safe raster JPEG
- * (strips EXIF GPS metadata and prevents polyglot/SVG payloads).
+ * Encode a Canvas element as crisp modern WebP (30–40% smaller than JPEG at
+ * equal visual sharpness), falling back to JPEG only if the browser lacks WebP encoding.
  */
-export async function compressPhotoFile(file: File, maxDim = 1400): Promise<string> {
+export function encodeCanvasToWebpOrJpeg(
+  canvas: HTMLCanvasElement,
+  quality = 0.82
+): string {
+  try {
+    const webp = canvas.toDataURL("image/webp", quality);
+    if (webp.startsWith("data:image/webp;base64,")) {
+      return webp;
+    }
+  } catch {
+    // Fallback below
+  }
+  return canvas.toDataURL("image/jpeg", quality);
+}
+
+/**
+ * Compress uploaded photo client-side using Canvas as crisp WebP (1080px HD by default)
+ * so full travel albums & Gojoin calligraphy stay razor-sharp while stripping EXIF
+ * metadata and blocking polyglot/SVG payloads.
+ */
+export async function compressPhotoFile(
+  file: File,
+  maxDim = 1080,
+  quality = 0.82
+): Promise<string> {
   if (file.size > MAX_IMAGE_UPLOAD_BYTES) {
     throw new Error("圖片檔案過大（上限 12MB）");
   }
@@ -334,7 +357,7 @@ export async function compressPhotoFile(file: File, maxDim = 1400): Promise<stri
           return;
         }
         ctx.drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL("image/jpeg", 0.84));
+        resolve(encodeCanvasToWebpOrJpeg(canvas, quality));
       };
       img.src = String(reader.result);
     };

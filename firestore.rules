@@ -57,8 +57,8 @@ service cloud.firestore {
       && isNonEmptyStr(data.updatedAt, 40)
       && data.rating is int && data.rating >= 1 && data.rating <= 5
       && isShortStr(data.note, 2500)
-      && data.photos is list && data.photos.size() <= 6
-      && (!('gojoin' in data) || (data.gojoin is list && data.gojoin.size() <= 4))
+      && data.photos is list && data.photos.size() <= 3
+      && (!('gojoin' in data) || (data.gojoin is list && data.gojoin.size() <= 2))
       && (!('fieldTags' in data) || (data.fieldTags is list && data.fieldTags.size() <= 6))
       && (!('stampSpotName' in data) || isShortStr(data.stampSpotName, 120))
       && (!('verifiedByGps' in data) || data.verifiedByGps is bool)

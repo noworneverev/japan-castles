@@ -24,6 +24,7 @@ import type {
   PublicProfile,
 } from "@/types/castle";
 import { getFirebaseDb } from "./client";
+import { encodeCanvasToWebpOrJpeg } from "@/lib/storage/castleStore";
 import {
   sanitizeImageUrl,
   sanitizePublicCheckIn,
@@ -36,15 +37,15 @@ export function extractRawUid(userId: string): string {
 }
 
 /**
- * Compact thumbnail (~35-55KB) for public feed cards so community browsing
- * stays fast and lightweight inside Firebase Spark free-tier bandwidth.
+ * Crisp 960px WebP thumbnail (~55-95KB) for public feed cards so community browsing
+ * looks sharp on Retina screens while staying lightweight inside Spark free tier.
  */
 async function shrinkCoverForFeed(dataUrl: string): Promise<string> {
-  if (typeof window === "undefined" || dataUrl.length < 75_000) return dataUrl;
+  if (typeof window === "undefined" || dataUrl.length < 95_000) return dataUrl;
   return new Promise((resolve) => {
     const img = new Image();
     img.onload = () => {
-      const maxDim = 640;
+      const maxDim = 960;
       let { width, height } = img;
       if (width > maxDim || height > maxDim) {
         if (width >= height) {
@@ -64,7 +65,7 @@ async function shrinkCoverForFeed(dataUrl: string): Promise<string> {
         return;
       }
       ctx.drawImage(img, 0, 0, width, height);
-      resolve(canvas.toDataURL("image/jpeg", 0.68));
+      resolve(encodeCanvasToWebpOrJpeg(canvas, 0.78));
     };
     img.onerror = () => resolve(dataUrl);
     img.src = dataUrl;
@@ -194,7 +195,7 @@ export async function publishPublicCheckIn(
 
     const rawCover = record.photos?.[0]?.dataUrl;
     const shrunkCover = rawCover ? await shrinkCoverForFeed(rawCover) : undefined;
-    const coverPhoto = sanitizeImageUrl(shrunkCover, 180_000);
+    const coverPhoto = sanitizeImageUrl(shrunkCover, 190_000);
     const safeAuthorName = sanitizeShortText(displayName, 40).trim() || "Traveler";
     const safeAuthorPhoto = sanitizeImageUrl(photoURL, 0);
 

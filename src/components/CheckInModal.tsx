@@ -29,6 +29,7 @@ import type {
 } from "@/types/castle";
 import { CastleSeal } from "./CastleSeal";
 import { compressPhotoFile } from "@/lib/storage/castleStore";
+import { MAX_GOJOIN_ENTRIES, MAX_TRAVEL_PHOTOS } from "@/lib/security";
 import { haversineKm } from "@/data/castles";
 import { formatDistance } from "@/lib/jstHours";
 import { UI_COPY } from "@/lib/i18n/translations";
@@ -147,7 +148,7 @@ export function CheckInModal({
     setUploading(true);
     setUploadError(null);
     try {
-      const compressed = await compressPhotoFile(file, 900);
+      const compressed = await compressPhotoFile(file, 840, 0.82);
       setStampPhotoUrl(compressed);
     } catch (err: unknown) {
       setUploadError(
@@ -165,10 +166,10 @@ export function CheckInModal({
     setUploading(true);
     setUploadError(null);
     try {
-      const slots = Math.max(0, 6 - photos.length);
+      const slots = Math.max(0, MAX_TRAVEL_PHOTOS - photos.length);
       const added: CheckInPhoto[] = [];
       for (const file of files.slice(0, slots)) {
-        const dataUrl = await compressPhotoFile(file, 1400);
+        const dataUrl = await compressPhotoFile(file, 1080, 0.82);
         added.push({
           id: `ph_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
           dataUrl,
@@ -193,10 +194,10 @@ export function CheckInModal({
     setUploading(true);
     setUploadError(null);
     try {
-      const slots = Math.max(0, 4 - gojoin.length);
+      const slots = Math.max(0, MAX_GOJOIN_ENTRIES - gojoin.length);
       const added: GojoinEntry[] = [];
       for (const file of files.slice(0, slots)) {
-        const dataUrl = await compressPhotoFile(file, 1100);
+        const dataUrl = await compressPhotoFile(file, 1080, 0.84);
         added.push({
           id: `gj_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
           dataUrl,
@@ -450,7 +451,7 @@ export function CheckInModal({
                 {t.photoUploadLabel}
               </label>
               <span className="text-ink-soft font-tabular text-[11px]">
-                {photos.length}/6
+                {photos.length}/{MAX_TRAVEL_PHOTOS}
               </span>
             </div>
 
@@ -484,7 +485,7 @@ export function CheckInModal({
                 </div>
               ))}
 
-              {photos.length < 6 && (
+              {photos.length < MAX_TRAVEL_PHOTOS && (
                 <button
                   type="button"
                   disabled={uploading}
@@ -516,11 +517,11 @@ export function CheckInModal({
                 {t.gojoinUploadLabel}
               </label>
               <span className="text-ink-soft font-tabular text-[11px]">
-                {gojoin.length}/4
+                {gojoin.length}/{MAX_GOJOIN_ENTRIES}
               </span>
             </div>
 
-            <div className="mt-2 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+            <div className="mt-2 grid grid-cols-2 gap-3">
               {gojoin.map((gj) => (
                 <div
                   key={gj.id}
@@ -582,7 +583,7 @@ export function CheckInModal({
                 </div>
               ))}
 
-              {gojoin.length < 4 && (
+              {gojoin.length < MAX_GOJOIN_ENTRIES && (
                 <button
                   type="button"
                   disabled={uploading}
