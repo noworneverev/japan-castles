@@ -406,6 +406,7 @@ export function MeijoApp() {
 
           let reconciledCheckIns = localCheckIns;
           const newlyPushedCheckIns: CheckInRecord[] = [];
+          const protectedLocalRecords = new Map<number, CheckInRecord>();
           if (remoteCheckInsRes.data) {
             const merged: Record<number, CheckInRecord> = {};
             const remoteById = new Map(
@@ -419,8 +420,12 @@ export function MeijoApp() {
               if (r) {
                 if (rec.updatedAt > r.updatedAt) {
                   merged[rec.castleId] = rec;
-                  await pushCheckInToFirestore(storageNamespace, rec);
-                  newlyPushedCheckIns.push(rec);
+                  const res = await pushCheckInToFirestore(storageNamespace, rec);
+                  if (res.ok) newlyPushedCheckIns.push(rec);
+                  else {
+                    protectedLocalRecords.set(rec.castleId, rec);
+                    if (res.errorCode) setSyncError(res.errorCode);
+                  }
                 }
               } else if (
                 !lastSyncAt ||
@@ -429,8 +434,12 @@ export function MeijoApp() {
               ) {
                 // Only push truly new guest/offline records; honor cloud deletions otherwise
                 merged[rec.castleId] = rec;
-                await pushCheckInToFirestore(storageNamespace, rec);
-                newlyPushedCheckIns.push(rec);
+                const res = await pushCheckInToFirestore(storageNamespace, rec);
+                if (res.ok) newlyPushedCheckIns.push(rec);
+                else {
+                  protectedLocalRecords.set(rec.castleId, rec);
+                  if (res.errorCode) setSyncError(res.errorCode);
+                }
               }
             }
             reconciledCheckIns = merged;
@@ -438,16 +447,56 @@ export function MeijoApp() {
             if (active) setCheckIns(merged);
           }
 
-          // Publish only delta check-ins (or first-time profile) instead of rewriting all N docs every refresh
+          // Publish delta check-ins + run a one-time background backfill so previously uploaded
+          // photos, Gojoin, and physical stamps appear in Community Feed without manual re-saving.
           if (loadedCommunitySettings.isPublic) {
+            const coverBackfillKey = `meijo_pub_cover_sync_v1_${storageNamespace}`;
+            let needsCoverBackfill = false;
+            try {
+              needsCoverBackfill = window.localStorage.getItem(coverBackfillKey) !== "1";
+            } catch {}
+
+            const toPublishMap = new Map<number, CheckInRecord>();
             for (const rec of newlyPushedCheckIns) {
-              publishPublicCheckIn(
-                storageNamespace,
-                loadedCommunitySettings.displayName,
-                user?.picture,
-                rec
-              ).catch(() => {});
+              toPublishMap.set(rec.castleId, rec);
             }
+            if (needsCoverBackfill) {
+              for (const rec of Object.values(reconciledCheckIns)) {
+                if (
+                  (rec.photos && rec.photos.length > 0) ||
+                  (rec.gojoin && rec.gojoin.length > 0) ||
+                  Boolean(rec.stampPhotoUrl)
+                ) {
+                  toPublishMap.set(rec.castleId, rec);
+                }
+              }
+            }
+
+            if (toPublishMap.size > 0) {
+              (async () => {
+                let allOk = true;
+                for (const rec of toPublishMap.values()) {
+                  if (!active) return;
+                  const res = await publishPublicCheckIn(
+                    storageNamespace,
+                    loadedCommunitySettings.displayName,
+                    user?.picture,
+                    rec
+                  );
+                  if (!res.ok) allOk = false;
+                }
+                if (allOk && needsCoverBackfill) {
+                  try {
+                    window.localStorage.setItem(coverBackfillKey, "1");
+                  } catch {}
+                }
+              })().catch(() => {});
+            } else if (needsCoverBackfill) {
+              try {
+                window.localStorage.setItem(coverBackfillKey, "1");
+              } catch {}
+            }
+
             if (
               newlyPushedCheckIns.length > 0 ||
               (!lastSyncAt && Object.keys(reconciledCheckIns).length > 0)
@@ -495,9 +544,20 @@ export function MeijoApp() {
               for (const rec of records) {
                 nextMap[rec.castleId] = rec;
               }
+              // Never wipe newer local records whose initial cloud push failed
+              for (const [cid, localRec] of protectedLocalRecords.entries()) {
+                const cloudRec = nextMap[cid];
+                if (!cloudRec || localRec.updatedAt > cloudRec.updatedAt) {
+                  nextMap[cid] = localRec;
+                } else {
+                  protectedLocalRecords.delete(cid);
+                }
+              }
               setCheckIns(nextMap);
-              setSyncError(null);
-              syncLocalCheckInsSnapshot(records, storageNamespace).catch(() => {});
+              if (protectedLocalRecords.size === 0) setSyncError(null);
+              syncLocalCheckInsSnapshot(Object.values(nextMap), storageNamespace).catch(
+                () => {}
+              );
               try {
                 window.localStorage.setItem(syncKey, new Date().toISOString());
               } catch {}
