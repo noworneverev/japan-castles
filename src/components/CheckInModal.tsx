@@ -28,7 +28,11 @@ import type {
   Locale,
 } from "@/types/castle";
 import { CastleSeal } from "./CastleSeal";
-import { compressPhotoFile } from "@/lib/storage/castleStore";
+import { StampCropModal } from "./StampCropModal";
+import {
+  compressPhotoFile,
+  readImageFileForCrop,
+} from "@/lib/storage/castleStore";
 import { MAX_GOJOIN_ENTRIES, MAX_TRAVEL_PHOTOS } from "@/lib/security";
 import { haversineKm } from "@/data/castles";
 import { formatDistance } from "@/lib/jstHours";
@@ -124,15 +128,17 @@ export function CheckInModal({
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [showStampRitual, setShowStampRitual] = useState(false);
+  const [cropSourceUrl, setCropSourceUrl] = useState<string | null>(null);
+  const rawStampSourceRef = useRef<string | null>(null);
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !saving) onClose();
+      if (e.key === "Escape" && !saving && !cropSourceUrl) onClose();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onClose, saving]);
+  }, [onClose, saving, cropSourceUrl]);
 
   useEffect(() => {
     return () => {
@@ -148,8 +154,9 @@ export function CheckInModal({
     setUploading(true);
     setUploadError(null);
     try {
-      const compressed = await compressPhotoFile(file, 840, 0.82);
-      setStampPhotoUrl(compressed);
+      const rawDataUrl = await readImageFileForCrop(file);
+      rawStampSourceRef.current = rawDataUrl;
+      setCropSourceUrl(rawDataUrl);
     } catch (err: unknown) {
       setUploadError(
         err instanceof Error ? err.message : "無法處理此圖片檔案"
@@ -365,13 +372,28 @@ export function CheckInModal({
                 {stampPhotoUrl ? t.changeStampBtn : t.scanStampBtn}
               </button>
               {stampPhotoUrl && (
-                <button
-                  type="button"
-                  onClick={() => setStampPhotoUrl(undefined)}
-                  className="text-ink-soft text-[9.5px] hover:text-shuniku"
-                >
-                  {t.resetDigitalSealBtn}
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCropSourceUrl(rawStampSourceRef.current || stampPhotoUrl)
+                    }
+                    className="text-aizome text-[9.5px] font-medium hover:underline"
+                  >
+                    {t.reCropStampBtn}
+                  </button>
+                  <span className="text-ink-soft text-[9px] opacity-50">·</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      rawStampSourceRef.current = null;
+                      setStampPhotoUrl(undefined);
+                    }}
+                    className="text-ink-soft text-[9.5px] hover:text-shuniku"
+                  >
+                    {t.resetDigitalSealBtn}
+                  </button>
+                </div>
               )}
               <input
                 ref={stampScanRef}
@@ -744,6 +766,23 @@ export function CheckInModal({
           </div>
         </form>
       </div>
+
+      {cropSourceUrl && (
+        <StampCropModal
+          sourceUrl={cropSourceUrl}
+          locale={locale}
+          sealShape={castle.sealShape}
+          onCancel={() => setCropSourceUrl(null)}
+          onApply={(cropped) => {
+            setStampPhotoUrl(cropped);
+            setCropSourceUrl(null);
+          }}
+          onError={(msg) => {
+            setUploadError(msg);
+            setCropSourceUrl(null);
+          }}
+        />
+      )}
     </div>
   );
 }

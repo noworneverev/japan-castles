@@ -309,6 +309,28 @@ export function encodeCanvasToWebpOrJpeg(
 }
 
 /**
+ * Validate and read an uploaded image file as a Data URL for the interactive
+ * Stamp Cropper before final WebP encoding.
+ */
+export async function readImageFileForCrop(file: File): Promise<string> {
+  if (file.size > MAX_IMAGE_UPLOAD_BYTES) {
+    throw new Error("圖片檔案過大（上限 12MB）");
+  }
+  if (BLOCKED_IMAGE_EXT_RE.test(file.name || "")) {
+    throw new Error("不支援的圖片格式（僅支援 JPG / PNG / WebP / HEIC）");
+  }
+  if (file.type && !ALLOWED_IMAGE_MIME_RE.test(file.type)) {
+    throw new Error("不支援的圖片格式（僅支援 JPG / PNG / WebP / HEIC）");
+  }
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("無法讀取圖片檔案"));
+    reader.onload = () => resolve(String(reader.result));
+    reader.readAsDataURL(file);
+  });
+}
+
+/**
  * Compress uploaded photo client-side using Canvas as crisp WebP (1080px HD by default)
  * so full travel albums & Gojoin calligraphy stay razor-sharp while stripping EXIF
  * metadata and blocking polyglot/SVG payloads.

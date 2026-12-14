@@ -166,7 +166,16 @@ export interface UiCopy {
   stampRitualDone: string;
   scanStampBtn: string;
   changeStampBtn: string;
+  reCropStampBtn: string;
   resetDigitalSealBtn: string;
+  cropStampTitle: string;
+  cropStampHint: string;
+  cropZoomLabel: string;
+  cropRotateBtn: string;
+  cropEnhanceBtn: string;
+  cropResetBtn: string;
+  cropCancelBtn: string;
+  cropApplyBtn: string;
   visitDateLabel: string;
   gpsVerifyBtn: string;
   gpsVerifiedBtn: string;
@@ -425,7 +434,16 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     stampRitualDone: "已記錄",
     scanStampBtn: "翻拍實體印章",
     changeStampBtn: "更換實體印",
+    reCropStampBtn: "裁切",
     resetDigitalSealBtn: "改回數位印",
+    cropStampTitle: "裁切實體印章",
+    cropStampHint: "拖曳對準紅框，雙指或滑桿縮放",
+    cropZoomLabel: "縮放",
+    cropRotateBtn: "旋轉 90°",
+    cropEnhanceBtn: "掃描增豔",
+    cropResetBtn: "重設",
+    cropCancelBtn: "取消",
+    cropApplyBtn: "套用裁切",
     visitDateLabel: "造訪日期",
     gpsVerifyBtn: "GPS 位置驗證",
     gpsVerifiedBtn: "已通過 GPS 驗證",
@@ -694,7 +712,16 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     stampRitualDone: "已记录",
     scanStampBtn: "翻拍实体印章",
     changeStampBtn: "更换实体印",
+    reCropStampBtn: "裁剪",
     resetDigitalSealBtn: "改回数位印",
+    cropStampTitle: "裁剪实体印章",
+    cropStampHint: "拖动对准红框，双指或滑杆缩放",
+    cropZoomLabel: "缩放",
+    cropRotateBtn: "旋转 90°",
+    cropEnhanceBtn: "扫描增艳",
+    cropResetBtn: "重置",
+    cropCancelBtn: "取消",
+    cropApplyBtn: "应用裁剪",
     visitDateLabel: "造访日期",
     gpsVerifyBtn: "GPS 位置验证",
     gpsVerifiedBtn: "已通过 GPS 验证",
@@ -963,7 +990,16 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     stampRitualDone: "記録しました",
     scanStampBtn: "実物スタンプ撮影",
     changeStampBtn: "印影を変更",
+    reCropStampBtn: "切り抜き",
     resetDigitalSealBtn: "デジタル印に戻す",
+    cropStampTitle: "スタンプを切り抜き",
+    cropStampHint: "ドラッグで位置調整・ピンチまたはスライダーで拡大",
+    cropZoomLabel: "拡大",
+    cropRotateBtn: "90°回転",
+    cropEnhanceBtn: "印影くっきり",
+    cropResetBtn: "リセット",
+    cropCancelBtn: "キャンセル",
+    cropApplyBtn: "この範囲で決定",
     visitDateLabel: "登城日",
     gpsVerifyBtn: "GPS距離確認",
     gpsVerifiedBtn: "GPS確認済",
@@ -1232,7 +1268,16 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     stampRitualDone: "저장됨",
     scanStampBtn: "실물 스탬프 촬영",
     changeStampBtn: "스탬프 변경",
+    reCropStampBtn: "자르기",
     resetDigitalSealBtn: "기본 인장으로",
+    cropStampTitle: "스탬프 자르기",
+    cropStampHint: "드래그하여 맞추고 핀치·슬라이더로 확대",
+    cropZoomLabel: "확대",
+    cropRotateBtn: "90° 회전",
+    cropEnhanceBtn: "스캔 보정",
+    cropResetBtn: "초기화",
+    cropCancelBtn: "취소",
+    cropApplyBtn: "적용",
     visitDateLabel: "방문 날짜",
     gpsVerifyBtn: "GPS 위치 확인",
     gpsVerifiedBtn: "GPS 확인 완료",
@@ -1501,7 +1546,16 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     stampRitualDone: "Saved",
     scanStampBtn: "Upload Stamp Photo",
     changeStampBtn: "Change Photo",
+    reCropStampBtn: "Crop",
     resetDigitalSealBtn: "Use digital seal",
+    cropStampTitle: "Crop Stamp Photo",
+    cropStampHint: "Drag to align, pinch or slide to zoom",
+    cropZoomLabel: "Zoom",
+    cropRotateBtn: "Rotate 90°",
+    cropEnhanceBtn: "Scan Enhance",
+    cropResetBtn: "Reset",
+    cropCancelBtn: "Cancel",
+    cropApplyBtn: "Apply Crop",
     visitDateLabel: "Visit Date",
     gpsVerifyBtn: "Verify GPS",
     gpsVerifiedBtn: "GPS Verified",
