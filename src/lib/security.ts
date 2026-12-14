@@ -280,6 +280,15 @@ export function sanitizePublicCheckIn(
       ? (obj.weather as CheckInRecord["weather"])
       : undefined;
 
+  const photos: string[] = [];
+  if (Array.isArray(obj.photos)) {
+    for (const rawImg of obj.photos.slice(0, MAX_TRAVEL_PHOTOS)) {
+      const clean = sanitizeImageUrl(rawImg, 220_000);
+      if (clean) photos.push(clean);
+    }
+  }
+  const stampPhoto = sanitizeImageUrl(obj.stampPhoto, 160_000);
+
   return {
     id: sanitizeShortText(obj.id, 160) || fallbackId,
     uid,
@@ -292,6 +301,8 @@ export function sanitizePublicCheckIn(
     rating: clampInt(obj.rating, 1, 5, 5) as 1 | 2 | 3 | 4 | 5,
     note: sanitizeShortText(obj.note, 2000),
     coverPhoto: sanitizeImageUrl(obj.coverPhoto, 260_000),
+    photos: photos.length > 0 ? photos : undefined,
+    stampPhoto,
     verifiedByGps: Boolean(obj.verifiedByGps),
     fieldTags: fieldTags.length > 0 ? fieldTags : undefined,
     likes,

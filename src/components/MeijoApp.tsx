@@ -450,7 +450,7 @@ export function MeijoApp() {
           // Publish delta check-ins + run a one-time background backfill so previously uploaded
           // photos, Gojoin, and physical stamps appear in Community Feed without manual re-saving.
           if (loadedCommunitySettings.isPublic) {
-            const coverBackfillKey = `meijo_pub_cover_sync_v2_${storageNamespace}`;
+            const coverBackfillKey = `meijo_pub_rich_sync_v3_${storageNamespace}`;
             let needsCoverBackfill = false;
             try {
               needsCoverBackfill = window.localStorage.getItem(coverBackfillKey) !== "1";
@@ -474,7 +474,7 @@ export function MeijoApp() {
 
             if (toPublishMap.size > 0) {
               (async () => {
-                let allOk = true;
+                let allRichOk = true;
                 for (const rec of toPublishMap.values()) {
                   if (!active) return;
                   const res = await publishPublicCheckIn(
@@ -483,9 +483,9 @@ export function MeijoApp() {
                     user?.picture,
                     rec
                   );
-                  if (!res.ok) allOk = false;
+                  if (!res.ok || res.usedFallback) allRichOk = false;
                 }
-                if (allOk && needsCoverBackfill) {
+                if (allRichOk && needsCoverBackfill) {
                   try {
                     window.localStorage.setItem(coverBackfillKey, "1");
                   } catch {}

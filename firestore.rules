@@ -126,7 +126,7 @@ service cloud.firestore {
       return data.keys().hasOnly([
         'id', 'uid', 'authorName', 'authorPhoto', 'castleId', 'stampedAt',
         'updatedAt', 'weather', 'rating', 'note', 'coverPhoto',
-        'verifiedByGps', 'fieldTags', 'likes'
+        'photos', 'stampPhoto', 'verifiedByGps', 'fieldTags', 'likes'
       ])
       && data.uid == request.auth.uid
       && isValidCastleId(data.castleId)
@@ -140,6 +140,8 @@ service cloud.firestore {
       && data.rating is int && data.rating >= 1 && data.rating <= 5
       && isShortStr(data.note, 2000)
       && (!('coverPhoto' in data) || isSafeImageStr(data.coverPhoto, 200000))
+      && (!('photos' in data) || (data.photos is list && data.photos.size() <= 3))
+      && (!('stampPhoto' in data) || isSafeImageStr(data.stampPhoto, 160000))
       && (!('verifiedByGps' in data) || data.verifiedByGps is bool)
       && (!('fieldTags' in data) || (data.fieldTags is list && data.fieldTags.size() <= 6));
     }

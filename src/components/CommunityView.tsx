@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   Heart,
   MapPin,
@@ -44,61 +45,171 @@ type CommunitySubTab = "feed" | "ranking";
 type FeedFilter = "all" | "photos" | "notes";
 type RankingMetric = "total" | "100" | "zoku" | "existing12" | "prefs";
 
-function CommunityCoverMedia({
-  src,
-  alt,
+/**
+ * Editorial photo gallery + physical stamp renderer for Community Feed cards.
+ * - Cleanly supports 1–3 travel/Gojoin photos in balanced full-width grids
+ * - Renders physical stamps as sleek, single-border compact Washi Hanko seals
+ * - Gracefully handles legacy single-coverPhoto entries (auto-detecting square stamps)
+ */
+function FeedCardMediaBody({
+  entry,
+  castleName,
+  fieldTagLabels,
   compact = false,
-  onOpen,
+  onOpenLightbox,
 }: {
-  src: string;
-  alt: string;
+  entry: PublicCheckIn;
+  castleName: string;
+  fieldTagLabels: Record<string, string>;
   compact?: boolean;
-  onOpen: () => void;
+  onOpenLightbox: (url: string) => void;
 }) {
-  const [kind, setKind] = useState<"photo" | "stamp" | "gojoin">("photo");
+  const [legacyIsStamp, setLegacyIsStamp] = useState(false);
 
-  const handleLoad = (e: React.SyntheticEvent<HTMLImageElement>) => {
-    const img = e.currentTarget;
-    const w = img.naturalWidth;
-    const h = img.naturalHeight;
-    if (!w || !h) return;
-    // Exact 512x512 (or legacy square 840x840) physical stamp -> refined compact Washi Hanko card
-    if (Math.abs(w - h) <= 2 && w <= 860) {
-      setKind("stamp");
-    } else if (h > w * 1.18) {
-      setKind("gojoin");
-    } else {
-      setKind("photo");
+  const hasRichFields = Boolean(
+    (entry.photos && entry.photos.length > 0) || entry.stampPhoto
+  );
+  const galleryPhotos: string[] = hasRichFields
+    ? entry.photos || []
+    : entry.coverPhoto && !legacyIsStamp
+      ? [entry.coverPhoto]
+      : [];
+  const stampSrc: string | undefined = hasRichFields
+    ? entry.stampPhoto
+    : entry.coverPhoto && legacyIsStamp
+      ? entry.coverPhoto
+      : undefined;
+
+  const handleLegacyDetect = (e: React.SyntheticEvent<HTMLImageElement>) => {
+    if (hasRichFields) return;
+    const w = e.currentTarget.naturalWidth;
+    const h = e.currentTarget.naturalHeight;
+    if (w > 0 && h > 0 && Math.abs(w - h) <= 2 && w <= 860) {
+      setLegacyIsStamp(true);
     }
   };
 
-  const buttonClass =
-    kind === "stamp"
-      ? `border-[var(--shuniku)]/40 group inline-flex shrink-0 items-center justify-center overflow-hidden rounded-xl border bg-[#FBF9F3] p-1.5 shadow-2xs transition hover:border-[var(--shuniku)] ${
-          compact ? "h-20 w-20" : "h-24 w-24 sm:h-28 sm:w-28"
-        }`
-      : kind === "gojoin"
-        ? "border-washi bg-washi-base group inline-block overflow-hidden rounded-xl border shadow-2xs transition hover:border-[var(--shuniku)]/50"
-        : "border-washi bg-washi-base block overflow-hidden rounded-xl border";
-
-  const imgClass =
-    kind === "stamp"
-      ? "h-full w-full rounded-lg object-cover transition duration-300 group-hover:scale-[1.03]"
-      : kind === "gojoin"
-        ? `${compact ? "max-h-40 max-w-[120px]" : "max-h-56 max-w-[172px]"} object-contain transition duration-300 group-hover:scale-[1.02]`
-        : `${compact ? "max-h-44" : "max-h-72"} max-w-full object-contain transition duration-300 hover:scale-[1.02]`;
-
   return (
-    <button type="button" onClick={onOpen} className={buttonClass} title={alt}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={src}
-        alt={alt}
-        loading="lazy"
-        onLoad={handleLoad}
-        className={imgClass}
-      />
-    </button>
+    <div className="mt-3 space-y-3">
+      {/* Row 1: Stars + Note + Field Tags on left, Compact Physical Stamp Seal on right */}
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0 flex-1 space-y-2">
+          <div className="text-shuniku flex items-center gap-0.5">
+            {Array.from({ length: entry.rating || 5 }).map((_, i) => (
+              <Star key={i} className="h-3 w-3 fill-[var(--shuniku)]" />
+            ))}
+          </div>
+
+          {entry.note && (
+            <p
+              className={`text-ink-body whitespace-pre-line leading-relaxed ${
+                compact ? "text-xs" : "text-[13.5px]"
+              }`}
+            >
+              {entry.note}
+            </p>
+          )}
+
+          {entry.fieldTags && entry.fieldTags.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {entry.fieldTags.map((tagId) => (
+                <span
+                  key={tagId}
+                  className="border-washi bg-washi-base text-ink-muted rounded-full border px-2 py-0.5 text-[10.5px] font-medium"
+                >
+                  {fieldTagLabels[tagId]}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {stampSrc && (
+          <button
+            type="button"
+            onClick={() => onOpenLightbox(stampSrc)}
+            title={`${castleName}`}
+            className={`border-[var(--shuniku)]/35 group shrink-0 overflow-hidden rounded-xl border bg-[#FBF9F3] shadow-2xs transition hover:border-[var(--shuniku)] ${
+              compact ? "h-16 w-16" : "h-[76px] w-[76px] sm:h-[84px] sm:w-[84px]"
+            }`}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={stampSrc}
+              alt={`${castleName} stamp`}
+              loading="lazy"
+              className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.04]"
+            />
+          </button>
+        )}
+      </div>
+
+      {/* Row 2: Balanced Editorial Travel Photo Gallery (1, 2, or 3 photos) */}
+      {galleryPhotos.length === 1 && (
+        <button
+          type="button"
+          onClick={() => onOpenLightbox(galleryPhotos[0])}
+          className={`border-washi bg-washi-tint group block w-full overflow-hidden rounded-xl border ${
+            compact ? "max-w-sm" : "max-w-lg"
+          }`}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={galleryPhotos[0]}
+            alt={castleName}
+            loading="lazy"
+            onLoad={handleLegacyDetect}
+            className={`w-full object-cover object-center transition duration-300 group-hover:scale-[1.015] ${
+              compact ? "aspect-[4/3] max-h-48" : "aspect-[4/3] max-h-[360px]"
+            }`}
+          />
+        </button>
+      )}
+
+      {galleryPhotos.length === 2 && (
+        <div className="grid grid-cols-2 gap-1.5">
+          {galleryPhotos.map((src, idx) => (
+            <button
+              key={idx}
+              type="button"
+              onClick={() => onOpenLightbox(src)}
+              className="border-washi bg-washi-tint group block overflow-hidden rounded-xl border"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={src}
+                alt={`${castleName} ${idx + 1}`}
+                loading="lazy"
+                className={`w-full object-cover object-center transition duration-300 group-hover:scale-[1.02] ${
+                  compact ? "aspect-[4/3]" : "aspect-[4/3]"
+                }`}
+              />
+            </button>
+          ))}
+        </div>
+      )}
+
+      {galleryPhotos.length >= 3 && (
+        <div className="grid grid-cols-3 gap-1.5">
+          {galleryPhotos.slice(0, 3).map((src, idx) => (
+            <button
+              key={idx}
+              type="button"
+              onClick={() => onOpenLightbox(src)}
+              className="border-washi bg-washi-tint group block overflow-hidden rounded-xl border"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={src}
+                alt={`${castleName} ${idx + 1}`}
+                loading="lazy"
+                className="aspect-square w-full object-cover object-center transition duration-300 group-hover:scale-[1.03]"
+              />
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -300,7 +411,11 @@ export function CommunityView({
   };
 
   const filteredFeed = useMemo(() => {
-    if (feedFilter === "photos") return feed.filter((e) => Boolean(e.coverPhoto));
+    if (feedFilter === "photos") {
+      return feed.filter((e) =>
+        Boolean(e.coverPhoto || e.stampPhoto || (e.photos && e.photos.length > 0))
+      );
+    }
     if (feedFilter === "notes") return feed.filter((e) => e.note.trim().length > 0);
     return feed;
   }, [feed, feedFilter]);
@@ -523,44 +638,13 @@ export function CommunityView({
                         </button>
                       </div>
 
-                      {/* Note + Rating */}
-                      <div className="mt-3 space-y-2.5">
-                        <div className="text-shuniku inline-flex items-center gap-0.5">
-                          {Array.from({ length: entry.rating || 5 }).map((_, i) => (
-                            <Star
-                              key={i}
-                              className="h-3 w-3 fill-[var(--shuniku)]"
-                            />
-                          ))}
-                        </div>
-
-                        {entry.note && (
-                          <p className="text-ink-body whitespace-pre-line text-[13.5px] leading-relaxed">
-                            {entry.note}
-                          </p>
-                        )}
-
-                        {entry.fieldTags && entry.fieldTags.length > 0 && (
-                          <div className="flex flex-wrap gap-1.5">
-                            {entry.fieldTags.map((tagId) => (
-                              <span
-                                key={tagId}
-                                className="border-washi bg-washi-base text-ink-muted rounded-full border px-2 py-0.5 text-[10.5px] font-medium"
-                              >
-                                {t.fieldTags[tagId]}
-                              </span>
-                            ))}
-                          </div>
-                        )}
-
-                        {entry.coverPhoto && (
-                          <CommunityCoverMedia
-                            src={entry.coverPhoto}
-                            alt={getCastleName(castle, locale)}
-                            onOpen={() => setLightboxUrl(entry.coverPhoto!)}
-                          />
-                        )}
-                      </div>
+                      {/* Rating, Note, Field Tags, Compact Physical Stamp & Photo Gallery */}
+                      <FeedCardMediaBody
+                        entry={entry}
+                        castleName={getCastleName(castle, locale)}
+                        fieldTagLabels={t.fieldTags}
+                        onOpenLightbox={(url) => setLightboxUrl(url)}
+                      />
 
                       {/* Footer Actions */}
                       <div className="border-washi mt-3.5 flex items-center justify-between border-t pt-2.5">
@@ -843,20 +927,13 @@ export function CommunityView({
                             </span>
                           </div>
 
-                          {entry.note && (
-                            <p className="text-ink-body text-xs leading-relaxed">
-                              {entry.note}
-                            </p>
-                          )}
-
-                          {entry.coverPhoto && (
-                            <CommunityCoverMedia
-                              src={entry.coverPhoto}
-                              alt={getCastleName(c, locale)}
-                              compact
-                              onOpen={() => setLightboxUrl(entry.coverPhoto!)}
-                            />
-                          )}
+                          <FeedCardMediaBody
+                            entry={entry}
+                            castleName={getCastleName(c, locale)}
+                            fieldTagLabels={t.fieldTags}
+                            compact
+                            onOpenLightbox={(url) => setLightboxUrl(url)}
+                          />
 
                           <div className="flex items-center justify-between pt-0.5">
                             <button
@@ -895,28 +972,32 @@ export function CommunityView({
         </div>
       )}
 
-      {/* Fullscreen Photo Lightbox */}
-      {lightboxUrl && (
-        <div
-          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/88 p-4 backdrop-blur-sm"
-          onClick={() => setLightboxUrl(null)}
-        >
-          <button
-            type="button"
+      {/* Fullscreen Photo Lightbox (Portaled to body so z-40 navbar never covers Close button) */}
+      {lightboxUrl &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[80] flex items-center justify-center bg-black/88 p-4 backdrop-blur-sm"
             onClick={() => setLightboxUrl(null)}
-            className="absolute right-4 top-4 rounded-full bg-white/15 p-2 text-white hover:bg-white/25"
-            aria-label="Close"
           >
-            <X className="h-5 w-5" />
-          </button>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={lightboxUrl}
-            alt="Travel photo"
-            className="max-h-[88dvh] max-w-[92vw] rounded-lg object-contain shadow-2xl"
-          />
-        </div>
-      )}
+            <button
+              type="button"
+              onClick={() => setLightboxUrl(null)}
+              className="absolute right-4 top-4 rounded-full bg-white/15 p-2 text-white hover:bg-white/25"
+              aria-label="Close"
+            >
+              <X className="h-5 w-5" />
+            </button>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={lightboxUrl}
+              alt="Travel photo"
+              className="max-h-[88dvh] max-w-[92vw] rounded-lg object-contain shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            />
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

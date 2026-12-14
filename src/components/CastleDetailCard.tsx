@@ -72,46 +72,73 @@ interface CastleDetailCardProps {
   jstTick: number;
 }
 
-function CommunityEntryThumb({
-  src,
-  alt,
+function CastleCommunityEntryMedia({
+  entry,
   onOpen,
 }: {
-  src: string;
-  alt: string;
-  onOpen: () => void;
+  entry: PublicCheckIn;
+  onOpen: (url: string) => void;
 }) {
-  const [isStamp, setIsStamp] = useState(false);
+  const [legacyIsStamp, setLegacyIsStamp] = useState(false);
+
+  const hasRich = Boolean(
+    (entry.photos && entry.photos.length > 0) || entry.stampPhoto
+  );
+  const photos = hasRich
+    ? entry.photos || []
+    : entry.coverPhoto && !legacyIsStamp
+      ? [entry.coverPhoto]
+      : [];
+  const stamp = hasRich
+    ? entry.stampPhoto
+    : entry.coverPhoto && legacyIsStamp
+      ? entry.coverPhoto
+      : undefined;
+
+  if (photos.length === 0 && !stamp) return null;
 
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className={
-        isStamp
-          ? "border-[var(--shuniku)]/40 inline-flex h-20 w-20 items-center justify-center overflow-hidden rounded-xl border bg-[#FBF9F3] p-1 shadow-2xs transition hover:border-[var(--shuniku)]"
-          : "border-washi bg-washi-base inline-block overflow-hidden rounded-lg border"
-      }
-    >
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={src}
-        alt={alt}
-        loading="lazy"
-        onLoad={(e) => {
-          const w = e.currentTarget.naturalWidth;
-          const h = e.currentTarget.naturalHeight;
-          if (w > 0 && h > 0 && Math.abs(w - h) <= 2 && w <= 860) {
-            setIsStamp(true);
-          }
-        }}
-        className={
-          isStamp
-            ? "h-full w-full rounded-md object-cover"
-            : "max-h-28 max-w-[180px] object-contain transition hover:opacity-95"
-        }
-      />
-    </button>
+    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+      {photos.map((src, idx) => (
+        <button
+          key={idx}
+          type="button"
+          onClick={() => onOpen(src)}
+          className="border-washi bg-washi-tint h-20 w-24 overflow-hidden rounded-lg border"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={src}
+            alt={`${entry.authorName} ${idx + 1}`}
+            loading="lazy"
+            onLoad={(e) => {
+              if (hasRich) return;
+              const w = e.currentTarget.naturalWidth;
+              const h = e.currentTarget.naturalHeight;
+              if (w > 0 && h > 0 && Math.abs(w - h) <= 2 && w <= 860) {
+                setLegacyIsStamp(true);
+              }
+            }}
+            className="h-full w-full object-cover transition hover:opacity-95"
+          />
+        </button>
+      ))}
+      {stamp && (
+        <button
+          type="button"
+          onClick={() => onOpen(stamp)}
+          className="border-[var(--shuniku)]/35 h-20 w-20 overflow-hidden rounded-xl border bg-[#FBF9F3] shadow-2xs transition hover:border-[var(--shuniku)]"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={stamp}
+            alt={`${entry.authorName} stamp`}
+            loading="lazy"
+            className="h-full w-full object-cover"
+          />
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -901,13 +928,10 @@ export function CastleDetailCard({
                         </div>
                       )}
 
-                      {entry.coverPhoto && (
-                        <CommunityEntryThumb
-                          src={entry.coverPhoto}
-                          alt={entry.authorName}
-                          onOpen={() => setLightboxUrl(entry.coverPhoto!)}
-                        />
-                      )}
+                      <CastleCommunityEntryMedia
+                        entry={entry}
+                        onOpen={(url) => setLightboxUrl(url)}
+                      />
 
                       <div className="pt-0.5">
                         <button

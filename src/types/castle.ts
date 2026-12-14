@@ -184,6 +184,10 @@ export interface PublicCheckIn {
   rating: 1 | 2 | 3 | 4 | 5;
   note: string;
   coverPhoto?: string;
+  /** Up to 3 travel/Gojoin photos shared in Community Feed */
+  photos?: string[];
+  /** Dedicated compact physical ink stamp scan displayed separately as a neat seal */
+  stampPhoto?: string;
   verifiedByGps?: boolean;
   fieldTags?: FieldTagId[];
   likes: Record<string, boolean>;

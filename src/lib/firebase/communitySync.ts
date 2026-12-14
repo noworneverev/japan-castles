@@ -29,6 +29,7 @@ import {
   fitImageDataUrlToBudget,
 } from "@/lib/storage/castleStore";
 import {
+  MAX_TRAVEL_PHOTOS,
   sanitizeImageUrl,
   sanitizePublicCheckIn,
   sanitizePublicProfile,
@@ -40,9 +41,8 @@ export function extractRawUid(userId: string): string {
 }
 
 /**
- * Center-crop and encode a physical stamp cover at exact 512x512 (Retina-sharp for
- * compact Washi Hanko display + Lightbox zoom, guaranteed <= 185,000 Base64 chars).
- * Exact 512x512 also lets CommunityView style physical stamps cleanly as compact seals.
+ * Center-crop and encode a physical stamp at 420x420 (3x Retina sharp for compact
+ * 80px Washi Hanko badges + crisp Lightbox zoom, guaranteed <= 145,000 Base64 chars).
  */
 async function shrinkStampCoverForFeed(dataUrl: string): Promise<string> {
   if (typeof window === "undefined") return dataUrl;
@@ -59,19 +59,19 @@ async function shrinkStampCoverForFeed(dataUrl: string): Promise<string> {
       const sx = Math.round((natW - side) / 2);
       const sy = Math.round((natH - side) / 2);
       const canvas = document.createElement("canvas");
-      canvas.width = 512;
-      canvas.height = 512;
+      canvas.width = 420;
+      canvas.height = 420;
       const ctx = canvas.getContext("2d");
       if (!ctx) {
         resolve(dataUrl);
         return;
       }
       ctx.fillStyle = "#FBF9F3";
-      ctx.fillRect(0, 0, 512, 512);
-      ctx.drawImage(img, sx, sy, side, side, 0, 0, 512, 512);
+      ctx.fillRect(0, 0, 420, 420);
+      ctx.drawImage(img, sx, sy, side, side, 0, 0, 420, 420);
       for (const q of [0.8, 0.72, 0.64, 0.56, 0.48]) {
         const encoded = encodeCanvasToWebpOrJpeg(canvas, q);
-        if (encoded.length <= 185_000) {
+        if (encoded.length <= 145_000) {
           resolve(encoded);
           return;
         }
@@ -84,11 +84,14 @@ async function shrinkStampCoverForFeed(dataUrl: string): Promise<string> {
 }
 
 /**
- * Adaptively fit community feed cover photo strictly under 185,000 Base64 chars
- * (well inside Firestore Rules 200,000 limit) while preserving max sharpness (up to 960px WebP).
+ * Adaptively fit a community feed gallery photo strictly under maxChars
+ * while preserving maximum sharpness (up to 960px WebP).
  */
-async function shrinkCoverForFeed(dataUrl: string): Promise<string> {
-  return fitImageDataUrlToBudget(dataUrl, 185_000, [
+async function shrinkCoverForFeed(
+  dataUrl: string,
+  maxChars = 165_000
+): Promise<string> {
+  return fitImageDataUrlToBudget(dataUrl, maxChars, [
     { maxDim: 960, quality: 0.78 },
     { maxDim: 820, quality: 0.72 },
     { maxDim: 680, quality: 0.66 },
@@ -210,7 +213,7 @@ export async function publishPublicCheckIn(
   displayName: string,
   photoURL: string | undefined,
   record: CheckInRecord
-): Promise<{ ok: boolean; errorCode?: string }> {
+): Promise<{ ok: boolean; usedFallback?: boolean; errorCode?: string }> {
   const db = getFirebaseDb();
   if (!db || !userId || userId === "guest") return { ok: false };
   try {
@@ -218,17 +221,28 @@ export async function publishPublicCheckIn(
     const docId = `${uid}_${record.castleId}`;
     const ref = doc(db, "public_checkins", docId);
 
-    // Showcase travel photo #1, or fall back to Gojoin / physical stamp photo (stamps encoded at 512x512 compact seal format)
-    const primaryPhoto = record.photos?.[0]?.dataUrl;
-    const primaryGojoin = record.gojoin?.[0]?.dataUrl;
-    const isStampOnly = !primaryPhoto && !primaryGojoin && Boolean(record.stampPhotoUrl);
-    const rawCover = primaryPhoto || primaryGojoin || record.stampPhotoUrl;
-    const shrunkCover = rawCover
-      ? isStampOnly
-        ? await shrinkStampCoverForFeed(rawCover)
-        : await shrinkCoverForFeed(rawCover)
+    // Prepare up to 3 travel/Gojoin gallery photos + dedicated compact physical stamp photo
+    const rawGallery: string[] = [
+      ...(record.photos || []).map((p) => p.dataUrl),
+      ...(record.gojoin || []).map((g) => g.dataUrl),
+    ].slice(0, MAX_TRAVEL_PHOTOS);
+
+    // Per-photo budget keeps total public doc well under 650 KB even with 3 photos + stamp
+    const perGalleryBudget = rawGallery.length <= 1 ? 175_000 : rawGallery.length === 2 ? 150_000 : 125_000;
+    const shrunkGallery = (
+      await Promise.all(
+        rawGallery.map(async (img) =>
+          sanitizeImageUrl(await shrinkCoverForFeed(img, perGalleryBudget), 195_000)
+        )
+      )
+    ).filter((s): s is string => Boolean(s));
+
+    const shrunkStamp = record.stampPhotoUrl
+      ? sanitizeImageUrl(await shrinkStampCoverForFeed(record.stampPhotoUrl), 155_000)
       : undefined;
-    const coverPhoto = sanitizeImageUrl(shrunkCover, 195_000);
+
+    // Keep legacy coverPhoto populated for backward compatibility & older Firestore rules
+    const coverPhoto = shrunkGallery[0] || shrunkStamp;
     const safeAuthorName = sanitizeShortText(displayName, 40).trim() || "Traveler";
     const safeAuthorPhoto = sanitizeImageUrl(photoURL, 0);
 
@@ -252,7 +266,7 @@ export async function publishPublicCheckIn(
         : new Date().toISOString();
     const safeRating = Math.min(5, Math.max(1, Math.round(record.rating || 5)));
 
-    const payload: Record<string, unknown> = {
+    const basePayload: Record<string, unknown> = {
       id: docId,
       uid,
       authorName: safeAuthorName,
@@ -272,8 +286,24 @@ export async function publishPublicCheckIn(
       ...(existsAlready ? {} : { likes: {} }),
     };
 
-    await setDoc(ref, payload, { merge: true });
-    return { ok: true };
+    const richPayload: Record<string, unknown> = {
+      ...basePayload,
+      photos: shrunkGallery.length > 0 ? shrunkGallery : deleteField(),
+      stampPhoto: shrunkStamp ?? deleteField(),
+    };
+
+    try {
+      await setDoc(ref, richPayload, { merge: true });
+      return { ok: true, usedFallback: false };
+    } catch (richErr: unknown) {
+      const code = (richErr as { code?: string })?.code || "unknown";
+      // Seamless graceful fallback if Firestore Rules in Console haven't added `photos`/`stampPhoto` yet
+      if (code === "permission-denied") {
+        await setDoc(ref, basePayload, { merge: true });
+        return { ok: true, usedFallback: true };
+      }
+      throw richErr;
+    }
   } catch (err: unknown) {
     return { ok: false, errorCode: (err as { code?: string })?.code || "unknown" };
   }
