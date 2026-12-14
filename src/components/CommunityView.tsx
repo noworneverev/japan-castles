@@ -499,14 +499,14 @@ export function CommunityView({
                           <button
                             type="button"
                             onClick={() => setLightboxUrl(entry.coverPhoto!)}
-                            className="border-washi bg-washi-tint block overflow-hidden rounded-xl border"
+                            className="border-washi bg-washi-base block overflow-hidden rounded-xl border"
                           >
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img
                               src={entry.coverPhoto}
                               alt={getCastleName(castle, locale)}
                               loading="lazy"
-                              className="max-h-80 w-full object-cover transition duration-300 hover:scale-[1.02]"
+                              className="max-h-80 max-w-full object-contain transition duration-300 hover:scale-[1.02]"
                             />
                           </button>
                         )}
@@ -803,13 +803,13 @@ export function CommunityView({
                             <button
                               type="button"
                               onClick={() => setLightboxUrl(entry.coverPhoto!)}
-                              className="block overflow-hidden rounded-lg"
+                              className="border-washi bg-washi-base block overflow-hidden rounded-lg border"
                             >
                               {/* eslint-disable-next-line @next/next/no-img-element */}
                               <img
                                 src={entry.coverPhoto}
                                 alt={getCastleName(c, locale)}
-                                className="max-h-44 w-full object-cover"
+                                className="max-h-48 max-w-full object-contain"
                               />
                             </button>
                           )}

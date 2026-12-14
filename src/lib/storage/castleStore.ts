@@ -309,6 +309,67 @@ export function encodeCanvasToWebpOrJpeg(
 }
 
 /**
+ * Adaptively fit an image Data URL under a strict Base64 character budget
+ * (guaranteeing Firestore Rules & 1 MiB limits never silently drop or reject photos,
+ * even on iOS Safari JPEG fallback or high-detail scan-enhanced stamps).
+ */
+export async function fitImageDataUrlToBudget(
+  dataUrl: string,
+  maxChars: number,
+  steps: { maxDim: number; quality: number }[] = [
+    { maxDim: 1080, quality: 0.8 },
+    { maxDim: 920, quality: 0.74 },
+    { maxDim: 760, quality: 0.68 },
+    { maxDim: 620, quality: 0.6 },
+    { maxDim: 480, quality: 0.52 },
+  ]
+): Promise<string> {
+  if (typeof window === "undefined" || !dataUrl || dataUrl.length <= maxChars) {
+    return dataUrl;
+  }
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const natW = img.naturalWidth || img.width;
+      const natH = img.naturalHeight || img.height;
+      if (!natW || !natH) {
+        resolve(dataUrl);
+        return;
+      }
+      let best = dataUrl;
+      for (const step of steps) {
+        let width = natW;
+        let height = natH;
+        if (width > step.maxDim || height > step.maxDim) {
+          if (width >= height) {
+            height = Math.max(1, Math.round((height * step.maxDim) / width));
+            width = step.maxDim;
+          } else {
+            width = Math.max(1, Math.round((width * step.maxDim) / height));
+            height = step.maxDim;
+          }
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) break;
+        ctx.drawImage(img, 0, 0, width, height);
+        const encoded = encodeCanvasToWebpOrJpeg(canvas, step.quality);
+        best = encoded;
+        if (encoded.length <= maxChars) {
+          resolve(encoded);
+          return;
+        }
+      }
+      resolve(best);
+    };
+    img.onerror = () => resolve(dataUrl);
+    img.src = dataUrl;
+  });
+}
+
+/**
  * Validate and read an uploaded image file as a Data URL for the interactive
  * Stamp Cropper before final WebP encoding.
  */

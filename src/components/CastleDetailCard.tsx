@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -602,9 +603,10 @@ export function CastleDetailCard({
             )}
           </section>
 
-          {/* Traveler's Own Photos, Gojoin, Field Tags & Notes */}
+          {/* Traveler's Own Photos, Physical Stamp, Gojoin, Field Tags & Notes */}
           {checkIn &&
             (checkIn.note ||
+              checkIn.stampPhotoUrl ||
               checkIn.photos.length > 0 ||
               (checkIn.gojoin && checkIn.gojoin.length > 0) ||
               (checkIn.fieldTags && checkIn.fieldTags.length > 0)) && (
@@ -655,9 +657,27 @@ export function CastleDetailCard({
                 </div>
               )}
 
-              {checkIn.gojoin && checkIn.gojoin.length > 0 && (
+              {(checkIn.stampPhotoUrl ||
+                (checkIn.gojoin && checkIn.gojoin.length > 0)) && (
                 <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
-                  {checkIn.gojoin.map((gj) => (
+                  {checkIn.stampPhotoUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setLightboxUrl(checkIn.stampPhotoUrl!)}
+                      className="border-[var(--shuniku)]/45 relative h-24 w-24 shrink-0 overflow-hidden rounded-lg border bg-[#FBF9F3]"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={checkIn.stampPhotoUrl}
+                        alt={`${displayName} ${t.stampbookModeStamp}`}
+                        className="h-full w-full object-cover"
+                      />
+                      <span className="absolute inset-x-0 bottom-0 truncate bg-[#1A1916]/75 px-1 py-0.5 text-[8.5px] text-[#FBF9F3]">
+                        {t.legendStampSpot}
+                      </span>
+                    </button>
+                  )}
+                  {checkIn.gojoin?.map((gj) => (
                     <button
                       key={gj.id}
                       type="button"
@@ -913,28 +933,32 @@ export function CastleDetailCard({
         </div>
       </div>
 
-      {/* Lightbox */}
-      {lightboxUrl && (
-        <div
-          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/88 p-4 backdrop-blur-sm"
-          onClick={() => setLightboxUrl(null)}
-        >
-          <button
-            type="button"
+      {/* Full-Viewport Lightbox (Portaled to body so sidebar CSS transform never clips it) */}
+      {lightboxUrl &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[80] flex items-center justify-center bg-black/88 p-4 backdrop-blur-sm"
             onClick={() => setLightboxUrl(null)}
-            className="absolute right-4 top-4 rounded-full bg-white/15 p-2 text-white hover:bg-white/25"
-            aria-label="Close"
           >
-            <X className="h-5 w-5" />
-          </button>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={lightboxUrl}
-            alt={displayName}
-            className="max-h-[88dvh] max-w-[92vw] rounded-lg object-contain shadow-2xl"
-          />
-        </div>
-      )}
+            <button
+              type="button"
+              onClick={() => setLightboxUrl(null)}
+              className="absolute right-4 top-4 rounded-full bg-white/15 p-2 text-white hover:bg-white/25"
+              aria-label="Close"
+            >
+              <X className="h-5 w-5" />
+            </button>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={lightboxUrl}
+              alt={displayName}
+              className="max-h-[88dvh] max-w-[92vw] rounded-lg object-contain shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            />
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

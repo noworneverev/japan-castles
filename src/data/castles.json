@@ -1794,8 +1794,8 @@
     "prefectureCode": "19",
     "prefectureZh": "山梨縣",
     "prefectureJa": "山梨県",
-    "cityZh": "{{plainlist| * 舞鶴城公園管理事務所 * 甲府城稻荷櫓 }}",
-    "cityJa": "{{plainlist| * 舞鶴城公園管理事務所 * 甲府城稲荷櫓 }}",
+    "cityZh": "甲府市",
+    "cityJa": "甲府市",
     "oldProvince": "甲斐國",
     "lat": 35.665289,
     "lng": 138.571339,
@@ -1807,7 +1807,7 @@
     "difficulty": 3,
     "tags": [],
     "summaryZh": "甲府城是山梨縣甲府市的古城。別名舞鶴城。",
-    "stampTipZh": "印章設於「國指定史跡」，請留意開館時間（09:00–16:30）與休館日。",
+    "stampTipZh": "印章設於舞鶴城公園內「管理事務所」（南側遊龜橋旁）及北側復元「稻荷櫓」，皆免費區域。",
     "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3b/Koufu_Castle_%284936837377%29.jpg/960px-Koufu_Castle_%284936837377%29.jpg?utm_source=ja.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
     "wikiUrlJa": "https://ja.wikipedia.org/wiki/%E7%94%B2%E5%BA%9C%E5%9F%8E",
     "sealMotif": "yamajiro",
@@ -1815,20 +1815,37 @@
     "stamps": [
       {
         "id": "25-stamp-1",
-        "nameJa": "国指定史跡",
-        "nameZh": "國指定史跡",
-        "lat": 35.664839,
-        "lng": 138.571719,
+        "nameJa": "舞鶴城公園管理事務所",
+        "nameZh": "舞鶴城公園管理事務所",
+        "lat": 35.66392,
+        "lng": 138.57135,
         "isPrimary": true,
         "isOffsite": false,
-        "distanceFromCastleM": 61,
+        "distanceFromCastleM": 152,
+        "openTime": "08:30",
+        "closeTime": "17:00",
+        "is24h": false,
+        "closedWeekdays": [],
+        "closedNoteZh": "原則無休（年末年初除外）",
+        "winterClosed": false,
+        "admissionRequired": false
+      },
+      {
+        "id": "25-stamp-2",
+        "nameJa": "甲府城 稲荷櫓",
+        "nameZh": "甲府城 稻荷櫓",
+        "lat": 35.66589,
+        "lng": 138.57204,
+        "isPrimary": false,
+        "isOffsite": false,
+        "distanceFromCastleM": 92,
         "openTime": "09:00",
         "closeTime": "16:30",
         "is24h": false,
         "closedWeekdays": [
           1
         ],
-        "closedNoteZh": "週一可能休館，出發前請留意替代蓋章處",
+        "closedNoteZh": "週一公休（遇國定假日順延至次日）及年末年初",
         "winterClosed": false,
         "admissionRequired": false
       }
@@ -2824,7 +2841,7 @@
         "closedWeekdays": [
           1
         ],
-        "closedNoteZh": "週一公休（遇國定假日順延至次日）及年末年初",
+        "closedNoteZh": "週一公休（天守閣與資料館整修休館期間請於美術館或纜車山頂站蓋章）",
         "winterClosed": false,
         "admissionRequired": false
       },
@@ -2841,28 +2858,9 @@
         "closeTime": "17:30",
         "is24h": false,
         "closedWeekdays": [],
-        "closedNoteZh": "原則無休（年末年初除外）",
+        "closedNoteZh": "原則無休（天守閣整修期間亦可於纜車山頂站蓋章）",
         "winterClosed": false,
         "admissionRequired": false
-      },
-      {
-        "id": "39-stamp-3",
-        "nameJa": "※令和9年10月下旬まで改修工事のため天守閣ならびに資料館は休館中です。",
-        "nameZh": "※令和9年10月下旬まで改修工事のため天守閣ならびに資料館は休館中です。",
-        "lat": 35.434622,
-        "lng": 136.781594,
-        "isPrimary": false,
-        "isOffsite": false,
-        "distanceFromCastleM": 83,
-        "openTime": "09:00",
-        "closeTime": "16:30",
-        "is24h": false,
-        "closedWeekdays": [
-          1
-        ],
-        "closedNoteZh": "週一公休（遇國定假日順延至次日）及年末年初",
-        "winterClosed": false,
-        "admissionRequired": true
       }
     ],
     "nameEn": "Gifu Castle",
@@ -3567,33 +3565,14 @@
         "closeTime": "16:30",
         "is24h": false,
         "closedWeekdays": [
-          1
+          2
         ],
-        "closedNoteZh": "週一公休（遇國定假日順延至次日）及年末年初",
+        "closedNoteZh": "週二公休（遇國定假日順延）及年末年初，休館日可改至替代印章點",
         "winterClosed": false,
         "admissionRequired": true
       },
       {
         "id": "49-stamp-2",
-        "nameJa": "休館日（火曜日）は以下の場所にて対応",
-        "nameZh": "休館日（火曜日）は以下の場所にて對應",
-        "lat": 35.458809,
-        "lng": 136.276452,
-        "isPrimary": false,
-        "isOffsite": false,
-        "distanceFromCastleM": 83,
-        "openTime": "09:00",
-        "closeTime": "16:30",
-        "is24h": false,
-        "closedWeekdays": [
-          1
-        ],
-        "closedNoteZh": "週一可能休館，出發前請留意替代蓋章處",
-        "winterClosed": false,
-        "admissionRequired": false
-      },
-      {
-        "id": "49-stamp-3",
         "nameJa": "長浜市役所湖北支所",
         "nameZh": "長濱市役所湖北支所",
         "lat": 35.459909,
@@ -3613,7 +3592,7 @@
         "admissionRequired": false
       },
       {
-        "id": "49-stamp-4",
+        "id": "49-stamp-3",
         "nameJa": "JR河毛駅コミュニティハウス",
         "nameZh": "JR河毛站コミュニティハウス",
         "lat": 35.458809,
@@ -3630,7 +3609,7 @@
         "admissionRequired": false
       },
       {
-        "id": "49-stamp-5",
+        "id": "49-stamp-4",
         "nameJa": "戦国ガイドステーション",
         "nameZh": "戰國ガイドステーション",
         "lat": 35.459909,
@@ -3848,8 +3827,8 @@
     "prefectureCode": "25",
     "prefectureZh": "滋賀縣",
     "prefectureJa": "滋賀県",
-    "cityZh": "{{plainlist| * 石寺樂市會館 (12月中旬～3月中旬は休館) * 觀音正寺 * 桑實寺 * 安土城郭資料館 }}",
-    "cityJa": "{{plainlist| * 石寺楽市会館 (12月中旬～3月中旬は休館) * 観音正寺 * 桑実寺 * 安土城郭資料館 }}",
+    "cityZh": "近江八幡市",
+    "cityJa": "近江八幡市",
     "oldProvince": "近江國",
     "lat": 35.145444,
     "lng": 136.162931,
@@ -3861,7 +3840,7 @@
     "difficulty": 3,
     "tags": [],
     "summaryZh": "觀音寺城是位於滋賀縣近江八幡市安土町的一座山城，為國家指定史跡。另有和田山城、佐生城、箕作城等支城。",
-    "stampTipZh": "印章設於山腳石寺樂市與桑實寺，登頂觀音正寺需約 40 分鐘山路。",
+    "stampTipZh": "主要印章可於 JR 安土站前「安土城郭資料館」（離城約 2.6 km），或於山頂「觀音正寺」、「桑實寺」蓋印。",
     "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/4/4b/Kan-nonjijou001.jpg?utm_source=ja.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled",
     "wikiUrlJa": "https://ja.wikipedia.org/wiki/%E8%A6%B3%E9%9F%B3%E5%AF%BA%E5%9F%8E",
     "sealMotif": "yamajiro",
@@ -3869,41 +3848,56 @@
     "stamps": [
       {
         "id": "52-stamp-1",
-        "nameJa": "国指定史跡",
-        "nameZh": "國指定史跡",
-        "lat": 35.143,
-        "lng": 136.156,
+        "nameJa": "安土城郭資料館",
+        "nameZh": "安土城郭資料館（JR安土站南口）",
+        "lat": 35.14045,
+        "lng": 136.13552,
         "isPrimary": true,
         "isOffsite": true,
-        "distanceFromCastleM": 686,
+        "distanceFromCastleM": 2555,
         "openTime": "09:00",
-        "closeTime": "16:30",
+        "closeTime": "17:00",
         "is24h": false,
         "closedWeekdays": [
           1
         ],
-        "closedNoteZh": "週一可能休館，出發前請留意替代蓋章處",
+        "closedNoteZh": "週一公休（遇國定假日順延至次日）及年末年初",
         "winterClosed": false,
-        "admissionRequired": false
+        "admissionRequired": true
       },
       {
         "id": "52-stamp-2",
-        "nameJa": "日本五大山城",
-        "nameZh": "日本五大山城",
-        "lat": 35.144894,
-        "lng": 136.162311,
+        "nameJa": "観音正寺",
+        "nameZh": "觀音正寺（山頂）",
+        "lat": 35.14308,
+        "lng": 136.16058,
         "isPrimary": false,
         "isOffsite": false,
-        "distanceFromCastleM": 83,
+        "distanceFromCastleM": 338,
+        "openTime": "08:00",
+        "closeTime": "17:00",
+        "is24h": false,
+        "closedWeekdays": [],
+        "closedNoteZh": "原則無休（需參拜費）",
+        "winterClosed": false,
+        "admissionRequired": true
+      },
+      {
+        "id": "52-stamp-3",
+        "nameJa": "桑實寺",
+        "nameZh": "桑實寺",
+        "lat": 35.14891,
+        "lng": 136.15386,
+        "isPrimary": false,
+        "isOffsite": true,
+        "distanceFromCastleM": 911,
         "openTime": "09:00",
         "closeTime": "16:30",
         "is24h": false,
-        "closedWeekdays": [
-          1
-        ],
-        "closedNoteZh": "週一可能休館，出發前請留意替代蓋章處",
+        "closedWeekdays": [],
+        "closedNoteZh": "原則無休（需參拜費）",
         "winterClosed": false,
-        "admissionRequired": false
+        "admissionRequired": true
       }
     ],
     "nameEn": "Kannonji Castle",
@@ -5895,7 +5889,7 @@
       "日本三大平山城"
     ],
     "summaryZh": "伊予松山市中心勝山之巔的連立式現存天守，搭單人纜車緩升入城，筒井門與隱門交織出的嚴密防禦動線極富觀賞趣味。",
-    "stampTipZh": "主要印章設於「國指定史跡」，遇休館日或非營業時間可改至「重要文化財」。",
+    "stampTipZh": "印章設於山頂本丸「松山城天守售票處旁」（免費區域，免購天守門票即可蓋章），可搭纜車或吊椅上山。",
     "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/07/%E6%9D%BE%E5%B1%B1%E5%9F%8E%E5%A4%A9%E5%AE%88_%282372904566%29.jpg/960px-%E6%9D%BE%E5%B1%B1%E5%9F%8E%E5%A4%A9%E5%AE%88_%282372904566%29.jpg?utm_source=ja.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
     "wikiUrlJa": "https://ja.wikipedia.org/wiki/%E6%9D%BE%E5%B1%B1%E5%9F%8E",
     "sealMotif": "tenshu",
@@ -5903,86 +5897,18 @@
     "stamps": [
       {
         "id": "81-stamp-1",
-        "nameJa": "国指定史跡",
-        "nameZh": "國指定史跡",
-        "lat": 33.84505,
-        "lng": 132.76608,
+        "nameJa": "松山城天守きっぷ売場横（山頂・本丸）",
+        "nameZh": "松山城天守售票處旁（山頂本丸）",
+        "lat": 33.84552,
+        "lng": 132.76574,
         "isPrimary": true,
         "isOffsite": false,
-        "distanceFromCastleM": 61,
-        "openTime": "08:30",
-        "closeTime": "17:00",
+        "distanceFromCastleM": 25,
+        "openTime": "09:00",
+        "closeTime": "16:30",
         "is24h": false,
         "closedWeekdays": [],
-        "closedNoteZh": "年末年初休館（旺季延長開放）",
-        "winterClosed": false,
-        "admissionRequired": false
-      },
-      {
-        "id": "81-stamp-2",
-        "nameJa": "重要文化財",
-        "nameZh": "重要文化財",
-        "lat": 33.84495,
-        "lng": 132.76508,
-        "isPrimary": false,
-        "isOffsite": false,
-        "distanceFromCastleM": 84,
-        "openTime": "08:30",
-        "closeTime": "17:00",
-        "is24h": false,
-        "closedWeekdays": [],
-        "closedNoteZh": "年末年初休館（旺季延長開放）",
-        "winterClosed": false,
-        "admissionRequired": false
-      },
-      {
-        "id": "81-stamp-3",
-        "nameJa": "三大平山城",
-        "nameZh": "三大平山城",
-        "lat": 33.84605,
-        "lng": 132.76508,
-        "isPrimary": false,
-        "isOffsite": false,
-        "distanceFromCastleM": 84,
-        "openTime": "08:30",
-        "closeTime": "17:00",
-        "is24h": false,
-        "closedWeekdays": [],
-        "closedNoteZh": "年末年初休館（旺季延長開放）",
-        "winterClosed": false,
-        "admissionRequired": false
-      },
-      {
-        "id": "81-stamp-4",
-        "nameJa": "現存天守",
-        "nameZh": "現存天守",
-        "lat": 33.84495,
-        "lng": 132.76508,
-        "isPrimary": false,
-        "isOffsite": false,
-        "distanceFromCastleM": 84,
-        "openTime": "08:30",
-        "closeTime": "17:00",
-        "is24h": false,
-        "closedWeekdays": [],
-        "closedNoteZh": "年末年初休館（旺季延長開放）",
-        "winterClosed": false,
-        "admissionRequired": true
-      },
-      {
-        "id": "81-stamp-5",
-        "nameJa": "三大連立式平山城",
-        "nameZh": "三大連立式平山城",
-        "lat": 33.84605,
-        "lng": 132.76508,
-        "isPrimary": false,
-        "isOffsite": false,
-        "distanceFromCastleM": 84,
-        "openTime": "08:30",
-        "closeTime": "17:00",
-        "is24h": false,
-        "closedWeekdays": [],
-        "closedNoteZh": "年末年初休館（旺季延長開放）",
+        "closedNoteZh": "每年 12 月第 3 個週三公休（依季節 16:00–17:00 結束售票）",
         "winterClosed": false,
         "admissionRequired": false
       }
@@ -6285,8 +6211,8 @@
     "prefectureCode": "40",
     "prefectureZh": "福岡縣",
     "prefectureJa": "福岡県",
-    "cityZh": "{{plainlist| * 太宰府市 * 大野城市 * 宇美町 }}",
-    "cityJa": "{{plainlist| * 太宰府市 * 大野城市 * 宇美町 }}",
+    "cityZh": "太宰府市・大野城市・宇美町",
+    "cityJa": "太宰府市・大野城市・宇美町",
     "oldProvince": "筑前・筑後國",
     "lat": 33.54,
     "lng": 130.51,
@@ -7406,26 +7332,7 @@
         "closedWeekdays": [
           1
         ],
-        "closedNoteZh": "週一公休（遇國定假日順延至次日）及年末年初",
-        "winterClosed": false,
-        "admissionRequired": false
-      },
-      {
-        "id": "102-stamp-3",
-        "nameJa": "（ガイダンス施設休館日ならびに閉館期間）",
-        "nameZh": "（ガイダンス施設休館日ならびに閉館期間）",
-        "lat": 41.801383,
-        "lng": 140.098824,
-        "isPrimary": false,
-        "isOffsite": false,
-        "distanceFromCastleM": 80,
-        "openTime": "09:00",
-        "closeTime": "16:30",
-        "is24h": false,
-        "closedWeekdays": [
-          1
-        ],
-        "closedNoteZh": "週一可能休館，出發前請留意替代蓋章處",
+        "closedNoteZh": "ガイダンス施設休館日及冬季閉館期間可於此蓋印（週一及年末年初休）",
         "winterClosed": false,
         "admissionRequired": false
       }

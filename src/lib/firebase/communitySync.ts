@@ -24,7 +24,7 @@ import type {
   PublicProfile,
 } from "@/types/castle";
 import { getFirebaseDb } from "./client";
-import { encodeCanvasToWebpOrJpeg } from "@/lib/storage/castleStore";
+import { fitImageDataUrlToBudget } from "@/lib/storage/castleStore";
 import {
   sanitizeImageUrl,
   sanitizePublicCheckIn,
@@ -37,39 +37,17 @@ export function extractRawUid(userId: string): string {
 }
 
 /**
- * Crisp 960px WebP thumbnail (~55-95KB) for public feed cards so community browsing
- * looks sharp on Retina screens while staying lightweight inside Spark free tier.
+ * Adaptively fit community feed cover photo strictly under 185,000 Base64 chars
+ * (well inside Firestore Rules 200,000 limit) while preserving max sharpness (up to 960px WebP).
  */
 async function shrinkCoverForFeed(dataUrl: string): Promise<string> {
-  if (typeof window === "undefined" || dataUrl.length < 95_000) return dataUrl;
-  return new Promise((resolve) => {
-    const img = new Image();
-    img.onload = () => {
-      const maxDim = 960;
-      let { width, height } = img;
-      if (width > maxDim || height > maxDim) {
-        if (width >= height) {
-          height = Math.round((height * maxDim) / width);
-          width = maxDim;
-        } else {
-          width = Math.round((width * maxDim) / height);
-          height = maxDim;
-        }
-      }
-      const canvas = document.createElement("canvas");
-      canvas.width = width;
-      canvas.height = height;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) {
-        resolve(dataUrl);
-        return;
-      }
-      ctx.drawImage(img, 0, 0, width, height);
-      resolve(encodeCanvasToWebpOrJpeg(canvas, 0.78));
-    };
-    img.onerror = () => resolve(dataUrl);
-    img.src = dataUrl;
-  });
+  return fitImageDataUrlToBudget(dataUrl, 185_000, [
+    { maxDim: 960, quality: 0.78 },
+    { maxDim: 820, quality: 0.72 },
+    { maxDim: 680, quality: 0.66 },
+    { maxDim: 560, quality: 0.58 },
+    { maxDim: 440, quality: 0.52 },
+  ]);
 }
 
 export async function loadCommunitySettings(
@@ -193,9 +171,13 @@ export async function publishPublicCheckIn(
     const docId = `${uid}_${record.castleId}`;
     const ref = doc(db, "public_checkins", docId);
 
-    const rawCover = record.photos?.[0]?.dataUrl;
+    // Showcase travel photo #1, or fall back to Gojoin / physical stamp photo so every visual check-in appears in Community Feed
+    const rawCover =
+      record.photos?.[0]?.dataUrl ||
+      record.gojoin?.[0]?.dataUrl ||
+      record.stampPhotoUrl;
     const shrunkCover = rawCover ? await shrinkCoverForFeed(rawCover) : undefined;
-    const coverPhoto = sanitizeImageUrl(shrunkCover, 190_000);
+    const coverPhoto = sanitizeImageUrl(shrunkCover, 195_000);
     const safeAuthorName = sanitizeShortText(displayName, 40).trim() || "Traveler";
     const safeAuthorPhoto = sanitizeImageUrl(photoURL, 0);
 

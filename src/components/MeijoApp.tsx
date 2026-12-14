@@ -664,11 +664,15 @@ export function MeijoApp() {
         const cs = communitySettingsRef.current;
         if (cs.isPublic) {
           const pubName = cs.displayName || user?.name || "Traveler";
-          publishPublicCheckIn(storageNamespace, pubName, user?.picture, record).catch(
-            () => {}
+          publishPublicCheckIn(storageNamespace, pubName, user?.picture, record).then(
+            (res) => {
+              if (!res.ok && res.errorCode) setSyncError(res.errorCode);
+            }
           );
-          publishPublicProfile(storageNamespace, pubName, user?.picture, nextAll).catch(
-            () => {}
+          publishPublicProfile(storageNamespace, pubName, user?.picture, nextAll).then(
+            (res) => {
+              if (!res.ok && res.errorCode) setSyncError(res.errorCode);
+            }
           );
         }
       }
@@ -1738,11 +1742,22 @@ export function MeijoApp() {
               <input
                 type="text"
                 value={query}
-                onFocus={() => {
+                onClick={() => {
+                  if (selectedCastle) setSelectedCastle(null);
                   setMobileSheet("expanded");
                   setShowMobileFilterBar(false);
                 }}
-                onChange={(e) => setQuery(e.target.value)}
+                onFocus={() => {
+                  if (selectedCastle) setSelectedCastle(null);
+                  setMobileSheet("expanded");
+                  setShowMobileFilterBar(false);
+                }}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  if (selectedCastle) setSelectedCastle(null);
+                  setMobileSheet("expanded");
+                  setShowMobileFilterBar(false);
+                }}
                 placeholder={t.searchPlaceholderMobile}
                 className={`bg-washi-tint text-ink placeholder:text-ink-soft w-full rounded-xl py-1.5 pl-8 text-[16px] leading-snug focus:outline-none sm:text-sm ${
                   query ? "pr-8" : "pr-2.5"
@@ -1751,7 +1766,11 @@ export function MeijoApp() {
               {query && (
                 <button
                   type="button"
-                  onClick={() => setQuery("")}
+                  onClick={() => {
+                    setQuery("");
+                    if (selectedCastle) setSelectedCastle(null);
+                    setMobileSheet("expanded");
+                  }}
                   className="text-ink-soft absolute right-2 top-1/2 -translate-y-1/2 p-1"
                   aria-label="Clear search"
                 >

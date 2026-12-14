@@ -107,7 +107,7 @@ export function CastleSeal({
         <img
           src={stampPhotoUrl}
           alt={`${castle.nameZh} 實體登城印章`}
-          className="h-full w-full rounded-lg object-cover mix-blend-multiply contrast-110"
+          className="h-full w-full rounded-lg object-cover"
         />
         {stampedDate && size >= 70 && (
           <span className="absolute bottom-1 right-1 rounded bg-[#1A1916]/72 px-1 py-0.5 font-tabular text-[8px] text-[#FBF9F3]">

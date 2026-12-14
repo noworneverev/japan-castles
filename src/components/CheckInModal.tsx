@@ -97,10 +97,19 @@ export function CheckInModal({
   const [stampedAt, setStampedAt] = useState(
     existing?.stampedAt || getTodayJstIso()
   );
-  const [stampSpotName, setStampSpotName] = useState(
-    existing?.stampSpotName ||
-      (castle.stamps[0] ? getStampSpotName(castle.stamps[0], locale) : "")
-  );
+  const [stampSpotName, setStampSpotName] = useState(() => {
+    const validNames = new Set(
+      castle.stamps.flatMap((s) => [
+        s.nameZh,
+        s.nameJa,
+        getStampSpotName(s, locale),
+      ])
+    );
+    if (existing?.stampSpotName && validNames.has(existing.stampSpotName)) {
+      return existing.stampSpotName;
+    }
+    return castle.stamps[0] ? getStampSpotName(castle.stamps[0], locale) : "";
+  });
   const [stampPhotoUrl, setStampPhotoUrl] = useState<string | undefined>(
     existing?.stampPhotoUrl
   );

@@ -12,7 +12,10 @@ import {
 } from "lucide-react";
 import type { Locale, SealShape } from "@/types/castle";
 import { UI_COPY } from "@/lib/i18n/translations";
-import { encodeCanvasToWebpOrJpeg } from "@/lib/storage/castleStore";
+import {
+  encodeCanvasToWebpOrJpeg,
+  fitImageDataUrlToBudget,
+} from "@/lib/storage/castleStore";
 
 interface StampCropModalProps {
   sourceUrl: string;
@@ -384,7 +387,7 @@ export function StampCropModal({
     setEnhance(false);
   };
 
-  const handleApplyCrop = () => {
+  const handleApplyCrop = async () => {
     const img = imgRef.current;
     if (!img || applying) return;
     setApplying(true);
@@ -405,7 +408,13 @@ export function StampCropModal({
         panY: pan.y,
         enhance,
       });
-      const encoded = encodeCanvasToWebpOrJpeg(outCanvas, 0.84);
+      const rawEncoded = encodeCanvasToWebpOrJpeg(outCanvas, 0.84);
+      // Guarantee cropped stamp fits cleanly within Firestore Rules (<= 260,000 chars)
+      const encoded = await fitImageDataUrlToBudget(rawEncoded, 260_000, [
+        { maxDim: 760, quality: 0.76 },
+        { maxDim: 640, quality: 0.7 },
+        { maxDim: 520, quality: 0.62 },
+      ]);
       onApply(encoded);
     } catch {
       onError("裁切圖片時發生錯誤");

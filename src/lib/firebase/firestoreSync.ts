@@ -17,7 +17,7 @@ import type {
   WishlistItem,
 } from "@/types/castle";
 import { getFirebaseDb } from "./client";
-import { encodeCanvasToWebpOrJpeg } from "@/lib/storage/castleStore";
+import { fitImageDataUrlToBudget } from "@/lib/storage/castleStore";
 import {
   MAX_GOJOIN_ENTRIES,
   MAX_TRAVEL_PHOTOS,
@@ -28,46 +28,6 @@ import {
 
 function extractUid(userId: string): string {
   return userId.startsWith("fb_") ? userId.slice(3) : userId;
-}
-
-/**
- * Encode synced photos as crisp 1080px WebP for Cloud Firestore so up to
- * 3 travel photos + 2 Gojoin + 1 stamp scan stay razor-sharp and well under 1 MiB.
- */
-async function shrinkPhotoForFirestore(
-  dataUrl: string,
-  maxDim = 1080,
-  quality = 0.8,
-  skipBelowChars = 135_000
-): Promise<string> {
-  if (typeof window === "undefined" || dataUrl.length < skipBelowChars) return dataUrl;
-  return new Promise((resolve) => {
-    const img = new Image();
-    img.onload = () => {
-      let { width, height } = img;
-      if (width > maxDim || height > maxDim) {
-        if (width >= height) {
-          height = Math.round((height * maxDim) / width);
-          width = maxDim;
-        } else {
-          width = Math.round((width * maxDim) / height);
-          height = maxDim;
-        }
-      }
-      const canvas = document.createElement("canvas");
-      canvas.width = width;
-      canvas.height = height;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) {
-        resolve(dataUrl);
-        return;
-      }
-      ctx.drawImage(img, 0, 0, width, height);
-      resolve(encodeCanvasToWebpOrJpeg(canvas, quality));
-    };
-    img.onerror = () => resolve(dataUrl);
-    img.src = dataUrl;
-  });
 }
 
 export async function pushCheckInToFirestore(
@@ -81,17 +41,33 @@ export async function pushCheckInToFirestore(
     let syncedPhotos: CheckInPhoto[] = await Promise.all(
       (record.photos || []).slice(0, MAX_TRAVEL_PHOTOS).map(async (p) => ({
         ...p,
-        dataUrl: await shrinkPhotoForFirestore(p.dataUrl, 1080, 0.8, 135_000),
+        dataUrl: await fitImageDataUrlToBudget(p.dataUrl, 210_000, [
+          { maxDim: 1080, quality: 0.8 },
+          { maxDim: 900, quality: 0.74 },
+          { maxDim: 740, quality: 0.66 },
+          { maxDim: 580, quality: 0.58 },
+        ]),
       }))
     );
     let syncedGojoin: GojoinEntry[] = await Promise.all(
       (record.gojoin || []).slice(0, MAX_GOJOIN_ENTRIES).map(async (g) => ({
         ...g,
-        dataUrl: await shrinkPhotoForFirestore(g.dataUrl, 1080, 0.82, 135_000),
+        dataUrl: await fitImageDataUrlToBudget(g.dataUrl, 210_000, [
+          { maxDim: 1080, quality: 0.82 },
+          { maxDim: 900, quality: 0.74 },
+          { maxDim: 740, quality: 0.66 },
+          { maxDim: 580, quality: 0.58 },
+        ]),
       }))
     );
+    // Strictly cap stampPhotoUrl <= 270,000 chars so Firestore Rules (300,000) NEVER reject it
     let syncedStampPhoto = record.stampPhotoUrl
-      ? await shrinkPhotoForFirestore(record.stampPhotoUrl, 840, 0.8, 110_000)
+      ? await fitImageDataUrlToBudget(record.stampPhotoUrl, 270_000, [
+          { maxDim: 840, quality: 0.8 },
+          { maxDim: 720, quality: 0.72 },
+          { maxDim: 600, quality: 0.66 },
+          { maxDim: 480, quality: 0.58 },
+        ])
       : undefined;
 
     // Hard budget guard: ensure combined images never approach Firestore's 1 MiB doc cap
@@ -100,25 +76,33 @@ export async function pushCheckInToFirestore(
       syncedGojoin.reduce((sum, g) => sum + g.dataUrl.length, 0) +
       (syncedStampPhoto?.length || 0);
 
-    if (totalImageChars > 760_000) {
+    if (totalImageChars > 740_000) {
+      const imgCount =
+        syncedPhotos.length + syncedGojoin.length + (syncedStampPhoto ? 1 : 0);
+      const perImageBudget = Math.max(95_000, Math.floor(700_000 / Math.max(1, imgCount)));
+      const compactSteps = [
+        { maxDim: 840, quality: 0.72 },
+        { maxDim: 680, quality: 0.64 },
+        { maxDim: 540, quality: 0.56 },
+        { maxDim: 420, quality: 0.5 },
+      ];
       syncedPhotos = await Promise.all(
         syncedPhotos.map(async (p) => ({
           ...p,
-          dataUrl: await shrinkPhotoForFirestore(p.dataUrl, 880, 0.72, 85_000),
+          dataUrl: await fitImageDataUrlToBudget(p.dataUrl, perImageBudget, compactSteps),
         }))
       );
       syncedGojoin = await Promise.all(
         syncedGojoin.map(async (g) => ({
           ...g,
-          dataUrl: await shrinkPhotoForFirestore(g.dataUrl, 880, 0.74, 85_000),
+          dataUrl: await fitImageDataUrlToBudget(g.dataUrl, perImageBudget, compactSteps),
         }))
       );
       if (syncedStampPhoto) {
-        syncedStampPhoto = await shrinkPhotoForFirestore(
+        syncedStampPhoto = await fitImageDataUrlToBudget(
           syncedStampPhoto,
-          720,
-          0.72,
-          75_000
+          Math.min(260_000, perImageBudget),
+          compactSteps
         );
       }
     }
