@@ -450,7 +450,7 @@ export function MeijoApp() {
           // Publish delta check-ins + run a one-time background backfill so previously uploaded
           // photos, Gojoin, and physical stamps appear in Community Feed without manual re-saving.
           if (loadedCommunitySettings.isPublic) {
-            const coverBackfillKey = `meijo_pub_cover_sync_v1_${storageNamespace}`;
+            const coverBackfillKey = `meijo_pub_cover_sync_v2_${storageNamespace}`;
             let needsCoverBackfill = false;
             try {
               needsCoverBackfill = window.localStorage.getItem(coverBackfillKey) !== "1";

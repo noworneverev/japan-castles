@@ -44,6 +44,64 @@ type CommunitySubTab = "feed" | "ranking";
 type FeedFilter = "all" | "photos" | "notes";
 type RankingMetric = "total" | "100" | "zoku" | "existing12" | "prefs";
 
+function CommunityCoverMedia({
+  src,
+  alt,
+  compact = false,
+  onOpen,
+}: {
+  src: string;
+  alt: string;
+  compact?: boolean;
+  onOpen: () => void;
+}) {
+  const [kind, setKind] = useState<"photo" | "stamp" | "gojoin">("photo");
+
+  const handleLoad = (e: React.SyntheticEvent<HTMLImageElement>) => {
+    const img = e.currentTarget;
+    const w = img.naturalWidth;
+    const h = img.naturalHeight;
+    if (!w || !h) return;
+    // Exact 512x512 (or legacy square 840x840) physical stamp -> refined compact Washi Hanko card
+    if (Math.abs(w - h) <= 2 && w <= 860) {
+      setKind("stamp");
+    } else if (h > w * 1.18) {
+      setKind("gojoin");
+    } else {
+      setKind("photo");
+    }
+  };
+
+  const buttonClass =
+    kind === "stamp"
+      ? `border-[var(--shuniku)]/40 group inline-flex shrink-0 items-center justify-center overflow-hidden rounded-xl border bg-[#FBF9F3] p-1.5 shadow-2xs transition hover:border-[var(--shuniku)] ${
+          compact ? "h-20 w-20" : "h-24 w-24 sm:h-28 sm:w-28"
+        }`
+      : kind === "gojoin"
+        ? "border-washi bg-washi-base group inline-block overflow-hidden rounded-xl border shadow-2xs transition hover:border-[var(--shuniku)]/50"
+        : "border-washi bg-washi-base block overflow-hidden rounded-xl border";
+
+  const imgClass =
+    kind === "stamp"
+      ? "h-full w-full rounded-lg object-cover transition duration-300 group-hover:scale-[1.03]"
+      : kind === "gojoin"
+        ? `${compact ? "max-h-40 max-w-[120px]" : "max-h-56 max-w-[172px]"} object-contain transition duration-300 group-hover:scale-[1.02]`
+        : `${compact ? "max-h-44" : "max-h-72"} max-w-full object-contain transition duration-300 hover:scale-[1.02]`;
+
+  return (
+    <button type="button" onClick={onOpen} className={buttonClass} title={alt}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={src}
+        alt={alt}
+        loading="lazy"
+        onLoad={handleLoad}
+        className={imgClass}
+      />
+    </button>
+  );
+}
+
 function AvatarBadge({
   name,
   photoURL,
@@ -496,19 +554,11 @@ export function CommunityView({
                         )}
 
                         {entry.coverPhoto && (
-                          <button
-                            type="button"
-                            onClick={() => setLightboxUrl(entry.coverPhoto!)}
-                            className="border-washi bg-washi-base block overflow-hidden rounded-xl border"
-                          >
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src={entry.coverPhoto}
-                              alt={getCastleName(castle, locale)}
-                              loading="lazy"
-                              className="max-h-80 max-w-full object-contain transition duration-300 hover:scale-[1.02]"
-                            />
-                          </button>
+                          <CommunityCoverMedia
+                            src={entry.coverPhoto}
+                            alt={getCastleName(castle, locale)}
+                            onOpen={() => setLightboxUrl(entry.coverPhoto!)}
+                          />
                         )}
                       </div>
 
@@ -800,18 +850,12 @@ export function CommunityView({
                           )}
 
                           {entry.coverPhoto && (
-                            <button
-                              type="button"
-                              onClick={() => setLightboxUrl(entry.coverPhoto!)}
-                              className="border-washi bg-washi-base block overflow-hidden rounded-lg border"
-                            >
-                              {/* eslint-disable-next-line @next/next/no-img-element */}
-                              <img
-                                src={entry.coverPhoto}
-                                alt={getCastleName(c, locale)}
-                                className="max-h-48 max-w-full object-contain"
-                              />
-                            </button>
+                            <CommunityCoverMedia
+                              src={entry.coverPhoto}
+                              alt={getCastleName(c, locale)}
+                              compact
+                              onOpen={() => setLightboxUrl(entry.coverPhoto!)}
+                            />
                           )}
 
                           <div className="flex items-center justify-between pt-0.5">

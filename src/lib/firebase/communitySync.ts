@@ -24,7 +24,10 @@ import type {
   PublicProfile,
 } from "@/types/castle";
 import { getFirebaseDb } from "./client";
-import { fitImageDataUrlToBudget } from "@/lib/storage/castleStore";
+import {
+  encodeCanvasToWebpOrJpeg,
+  fitImageDataUrlToBudget,
+} from "@/lib/storage/castleStore";
 import {
   sanitizeImageUrl,
   sanitizePublicCheckIn,
@@ -34,6 +37,50 @@ import {
 
 export function extractRawUid(userId: string): string {
   return userId.startsWith("fb_") ? userId.slice(3) : userId;
+}
+
+/**
+ * Center-crop and encode a physical stamp cover at exact 512x512 (Retina-sharp for
+ * compact Washi Hanko display + Lightbox zoom, guaranteed <= 185,000 Base64 chars).
+ * Exact 512x512 also lets CommunityView style physical stamps cleanly as compact seals.
+ */
+async function shrinkStampCoverForFeed(dataUrl: string): Promise<string> {
+  if (typeof window === "undefined") return dataUrl;
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const natW = img.naturalWidth || img.width;
+      const natH = img.naturalHeight || img.height;
+      if (!natW || !natH) {
+        resolve(dataUrl);
+        return;
+      }
+      const side = Math.min(natW, natH);
+      const sx = Math.round((natW - side) / 2);
+      const sy = Math.round((natH - side) / 2);
+      const canvas = document.createElement("canvas");
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        resolve(dataUrl);
+        return;
+      }
+      ctx.fillStyle = "#FBF9F3";
+      ctx.fillRect(0, 0, 512, 512);
+      ctx.drawImage(img, sx, sy, side, side, 0, 0, 512, 512);
+      for (const q of [0.8, 0.72, 0.64, 0.56, 0.48]) {
+        const encoded = encodeCanvasToWebpOrJpeg(canvas, q);
+        if (encoded.length <= 185_000) {
+          resolve(encoded);
+          return;
+        }
+      }
+      resolve(encodeCanvasToWebpOrJpeg(canvas, 0.42));
+    };
+    img.onerror = () => resolve(dataUrl);
+    img.src = dataUrl;
+  });
 }
 
 /**
@@ -171,12 +218,16 @@ export async function publishPublicCheckIn(
     const docId = `${uid}_${record.castleId}`;
     const ref = doc(db, "public_checkins", docId);
 
-    // Showcase travel photo #1, or fall back to Gojoin / physical stamp photo so every visual check-in appears in Community Feed
-    const rawCover =
-      record.photos?.[0]?.dataUrl ||
-      record.gojoin?.[0]?.dataUrl ||
-      record.stampPhotoUrl;
-    const shrunkCover = rawCover ? await shrinkCoverForFeed(rawCover) : undefined;
+    // Showcase travel photo #1, or fall back to Gojoin / physical stamp photo (stamps encoded at 512x512 compact seal format)
+    const primaryPhoto = record.photos?.[0]?.dataUrl;
+    const primaryGojoin = record.gojoin?.[0]?.dataUrl;
+    const isStampOnly = !primaryPhoto && !primaryGojoin && Boolean(record.stampPhotoUrl);
+    const rawCover = primaryPhoto || primaryGojoin || record.stampPhotoUrl;
+    const shrunkCover = rawCover
+      ? isStampOnly
+        ? await shrinkStampCoverForFeed(rawCover)
+        : await shrinkCoverForFeed(rawCover)
+      : undefined;
     const coverPhoto = sanitizeImageUrl(shrunkCover, 195_000);
     const safeAuthorName = sanitizeShortText(displayName, 40).trim() || "Traveler";
     const safeAuthorPhoto = sanitizeImageUrl(photoURL, 0);

@@ -72,6 +72,49 @@ interface CastleDetailCardProps {
   jstTick: number;
 }
 
+function CommunityEntryThumb({
+  src,
+  alt,
+  onOpen,
+}: {
+  src: string;
+  alt: string;
+  onOpen: () => void;
+}) {
+  const [isStamp, setIsStamp] = useState(false);
+
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className={
+        isStamp
+          ? "border-[var(--shuniku)]/40 inline-flex h-20 w-20 items-center justify-center overflow-hidden rounded-xl border bg-[#FBF9F3] p-1 shadow-2xs transition hover:border-[var(--shuniku)]"
+          : "border-washi bg-washi-base inline-block overflow-hidden rounded-lg border"
+      }
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={src}
+        alt={alt}
+        loading="lazy"
+        onLoad={(e) => {
+          const w = e.currentTarget.naturalWidth;
+          const h = e.currentTarget.naturalHeight;
+          if (w > 0 && h > 0 && Math.abs(w - h) <= 2 && w <= 860) {
+            setIsStamp(true);
+          }
+        }}
+        className={
+          isStamp
+            ? "h-full w-full rounded-md object-cover"
+            : "max-h-28 max-w-[180px] object-contain transition hover:opacity-95"
+        }
+      />
+    </button>
+  );
+}
+
 export function CastleDetailCard({
   castle,
   locale,
@@ -859,19 +902,11 @@ export function CastleDetailCard({
                       )}
 
                       {entry.coverPhoto && (
-                        <button
-                          type="button"
-                          onClick={() => setLightboxUrl(entry.coverPhoto!)}
-                          className="block overflow-hidden rounded-lg"
-                        >
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={entry.coverPhoto}
-                            alt={entry.authorName}
-                            loading="lazy"
-                            className="h-28 w-44 object-cover transition hover:opacity-95"
-                          />
-                        </button>
+                        <CommunityEntryThumb
+                          src={entry.coverPhoto}
+                          alt={entry.authorName}
+                          onOpen={() => setLightboxUrl(entry.coverPhoto!)}
+                        />
                       )}
 
                       <div className="pt-0.5">
