@@ -117,3 +117,14 @@ export async function signOutFirebase(): Promise<void> {
   if (!auth) return;
   await signOut(auth);
 }
+
+export async function getFirebaseIdToken(): Promise<string | null> {
+  const auth = getFirebaseAuth();
+  const current = auth?.currentUser;
+  if (!current) return null;
+  try {
+    return await current.getIdToken();
+  } catch {
+    return null;
+  }
+}

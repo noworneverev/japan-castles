@@ -1,0 +1,22 @@
+{
+  "name": "japan-castles-photos-worker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "cf dev",
+    "build": "cf build",
+    "deploy": "cf deploy",
+    "types": "cf workers types --no-include-runtime",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/worker.test.ts",
+    "db:create": "cf d1 create --name japan-castles-photos --primary-location-hint apac"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "latest",
+    "@cloudflare/workers-types": "latest",
+    "cf": "latest",
+    "typescript": "^5.8.0",
+    "vite": "^7.0.0"
+  }
+}

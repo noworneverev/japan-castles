@@ -324,7 +324,12 @@ export async function fitImageDataUrlToBudget(
     { maxDim: 480, quality: 0.52 },
   ]
 ): Promise<string> {
-  if (typeof window === "undefined" || !dataUrl || dataUrl.length <= maxChars) {
+  if (
+    typeof window === "undefined" ||
+    !dataUrl ||
+    /^https?:\/\//i.test(dataUrl) ||
+    dataUrl.length <= maxChars
+  ) {
     return dataUrl;
   }
   return new Promise((resolve) => {

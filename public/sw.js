@@ -1,4 +1,5 @@
 const BUILD_VERSION = "__BUILD_VERSION__";
+const PHOTO_API_ORIGIN = "__PHOTO_API_ORIGIN__";
 const APP_CACHE = `meijo-techo-shell-${BUILD_VERSION}`;
 const MEDIA_CACHE = "meijo-techo-media-v1";
 const MAX_APP_ASSETS = 80;
@@ -158,6 +159,31 @@ self.addEventListener("fetch", (event) => {
             })
             .catch(() => cached || new Response("", { status: 504 }));
           return cached || networkPromise;
+        })
+      )
+    );
+    return;
+  }
+
+  // Immutable user photos served from configured Cloudflare D1 photo Worker (Cache-First for offline PWA)
+  if (
+    PHOTO_API_ORIGIN.startsWith("https://") &&
+    url.origin === PHOTO_API_ORIGIN &&
+    url.pathname.startsWith("/api/photos/")
+  ) {
+    event.respondWith(
+      caches.open(MEDIA_CACHE).then((cache) =>
+        cache.match(request).then((cached) => {
+          if (cached) return cached;
+          return fetch(request)
+            .then((res) => {
+              if (res.ok) {
+                cache.put(request, res.clone());
+                trimCache(MEDIA_CACHE, MAX_MEDIA_ITEMS);
+              }
+              return res;
+            })
+            .catch(() => new Response("", { status: 504 }));
         })
       )
     );

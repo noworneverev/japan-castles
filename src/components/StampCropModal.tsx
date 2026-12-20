@@ -188,6 +188,9 @@ export function StampCropModal({
   useEffect(() => {
     let active = true;
     const img = new Image();
+    if (/^https?:\/\//i.test(sourceUrl)) {
+      img.crossOrigin = "anonymous";
+    }
     img.onload = () => {
       if (!active) return;
       if (img.naturalWidth <= 0 || img.naturalHeight <= 0) {

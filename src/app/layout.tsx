@@ -7,8 +7,27 @@ const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
 const googleVerification =
   process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION?.trim() || undefined;
 
+const photoApiOrigin = (() => {
+  const raw = process.env.NEXT_PUBLIC_PHOTO_API_URL?.trim() || "";
+  if (!raw) return "";
+  try {
+    const parsed = new URL(raw);
+    if (
+      parsed.protocol === "https:" ||
+      (parsed.protocol === "http:" &&
+        (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1"))
+    ) {
+      return parsed.origin;
+    }
+  } catch {
+    // Ignore malformed env var
+  }
+  return "";
+})();
+
 // Strict Content Security Policy compatible with Next.js static export,
-// MapLibre WebGL workers, GSI/OpenFreeMap tiles, Wikimedia photos, and Firebase Auth/Firestore.
+// MapLibre WebGL workers, GSI/OpenFreeMap tiles, Wikimedia photos, Firebase Auth/Firestore,
+// and exact-origin Cloudflare D1 photo Worker (when configured).
 const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
   "base-uri 'self'",
@@ -17,8 +36,8 @@ const CONTENT_SECURITY_POLICY = [
   "script-src 'self' 'unsafe-inline' https://apis.google.com https://accounts.google.com https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' data: https://fonts.gstatic.com",
-  "img-src 'self' data: blob: https://upload.wikimedia.org https://thumb.wikimedia.org https://cyberjapandata.gsi.go.jp https://*.openfreemap.org https://*.googleusercontent.com",
-  "connect-src 'self' blob: https://cyberjapandata.gsi.go.jp https://*.openfreemap.org https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com wss://*.firebaseio.com https://upload.wikimedia.org https://thumb.wikimedia.org https://accounts.google.com",
+  `img-src 'self' data: blob: https://upload.wikimedia.org https://thumb.wikimedia.org https://cyberjapandata.gsi.go.jp https://*.openfreemap.org https://*.googleusercontent.com${photoApiOrigin ? ` ${photoApiOrigin}` : ""}`,
+  `connect-src 'self' blob: https://cyberjapandata.gsi.go.jp https://*.openfreemap.org https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com wss://*.firebaseio.com https://upload.wikimedia.org https://thumb.wikimedia.org https://accounts.google.com${photoApiOrigin ? ` ${photoApiOrigin}` : ""}`,
   "worker-src 'self' blob:",
   "child-src 'self' blob:",
   "frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://www.google.com/recaptcha/ https://recaptcha.google.com/",

@@ -45,7 +45,9 @@ export function extractRawUid(userId: string): string {
  * 80px Washi Hanko badges + crisp Lightbox zoom, guaranteed <= 145,000 Base64 chars).
  */
 async function shrinkStampCoverForFeed(dataUrl: string): Promise<string> {
-  if (typeof window === "undefined") return dataUrl;
+  if (typeof window === "undefined" || /^https?:\/\//i.test(dataUrl)) {
+    return dataUrl;
+  }
   return new Promise((resolve) => {
     const img = new Image();
     img.onload = () => {

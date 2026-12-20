@@ -78,6 +78,13 @@ import {
   saveCommunitySettings,
 } from "@/lib/firebase/communitySync";
 import {
+  cleanupCastlePhotosInCloud,
+  collectCloudPhotoIds,
+  hasInlineDataUrlImages,
+  isPhotoCloudConfigured,
+  uploadCheckInImagesToCloud,
+} from "@/lib/photos/photoClient";
+import {
   evaluateStampStatus,
   getJstParts,
   isStampOpenNow,
@@ -512,6 +519,47 @@ export function MeijoApp() {
             }
           }
 
+          // Background Base64 -> Cloudflare D1 photo migration (idempotent, zero user action)
+          if (isPhotoCloudConfigured()) {
+            const toMigrate = Object.values(reconciledCheckIns).filter((rec) =>
+              hasInlineDataUrlImages(rec)
+            );
+            if (toMigrate.length > 0) {
+              (async () => {
+                for (const rec of toMigrate) {
+                  if (!active) return;
+                  const { record: migrated, uploadedCount } =
+                    await uploadCheckInImagesToCloud(rec);
+                  if (!active || uploadedCount === 0) continue;
+                  // Skip if user edited or deleted this castle while upload was in flight
+                  if (checkInsRef.current[rec.castleId]?.updatedAt !== rec.updatedAt) {
+                    continue;
+                  }
+                  await saveUserCheckIn(migrated, storageNamespace);
+                  const nextMap = {
+                    ...checkInsRef.current,
+                    [migrated.castleId]: migrated,
+                  };
+                  checkInsRef.current = nextMap;
+                  if (active) setCheckIns(nextMap);
+                  await pushCheckInToFirestore(storageNamespace, migrated);
+                  if (communitySettingsRef.current.isPublic) {
+                    const pubName =
+                      communitySettingsRef.current.displayName ||
+                      user?.name ||
+                      "Traveler";
+                    await publishPublicCheckIn(
+                      storageNamespace,
+                      pubName,
+                      user?.picture,
+                      migrated
+                    );
+                  }
+                }
+              })().catch(() => {});
+            }
+          }
+
           if (remoteWishlistRes.data) {
             const mergedW: Record<number, WishlistItem> = {};
             const remoteWIds = new Set(remoteWishlistRes.data.map((w) => w.castleId));
@@ -719,24 +767,57 @@ export function MeijoApp() {
       checkInsRef.current = nextAll;
       setCheckIns(nextAll);
       if (storageNamespace !== "guest" && isFirebaseConfigured()) {
-        pushCheckInToFirestore(storageNamespace, record).then((res) => {
-          if (!res.ok && res.errorCode) setSyncError(res.errorCode);
-          else if (res.ok) setSyncError(null);
-        });
-        const cs = communitySettingsRef.current;
-        if (cs.isPublic) {
-          const pubName = cs.displayName || user?.name || "Traveler";
-          publishPublicCheckIn(storageNamespace, pubName, user?.picture, record).then(
-            (res) => {
-              if (!res.ok && res.errorCode) setSyncError(res.errorCode);
+        (async () => {
+          let recordToSync = record;
+          if (isPhotoCloudConfigured()) {
+            const { record: cloudRecord, uploadedCount } =
+              await uploadCheckInImagesToCloud(record);
+            recordToSync = cloudRecord;
+            if (
+              uploadedCount > 0 &&
+              checkInsRef.current[record.castleId]?.updatedAt === record.updatedAt
+            ) {
+              await saveUserCheckIn(cloudRecord, storageNamespace);
+              const upgradedAll = {
+                ...checkInsRef.current,
+                [cloudRecord.castleId]: cloudRecord,
+              };
+              checkInsRef.current = upgradedAll;
+              setCheckIns(upgradedAll);
             }
+            cleanupCastlePhotosInCloud(
+              record.castleId,
+              collectCloudPhotoIds(recordToSync)
+            ).catch(() => {});
+          }
+
+          const pushRes = await pushCheckInToFirestore(
+            storageNamespace,
+            recordToSync
           );
-          publishPublicProfile(storageNamespace, pubName, user?.picture, nextAll).then(
-            (res) => {
-              if (!res.ok && res.errorCode) setSyncError(res.errorCode);
-            }
-          );
-        }
+          if (!pushRes.ok && pushRes.errorCode) setSyncError(pushRes.errorCode);
+          else if (pushRes.ok) setSyncError(null);
+
+          const cs = communitySettingsRef.current;
+          if (cs.isPublic) {
+            const pubName = cs.displayName || user?.name || "Traveler";
+            const pubRes = await publishPublicCheckIn(
+              storageNamespace,
+              pubName,
+              user?.picture,
+              recordToSync
+            );
+            if (!pubRes.ok && pubRes.errorCode) setSyncError(pubRes.errorCode);
+
+            const profRes = await publishPublicProfile(
+              storageNamespace,
+              pubName,
+              user?.picture,
+              checkInsRef.current
+            );
+            if (!profRes.ok && profRes.errorCode) setSyncError(profRes.errorCode);
+          }
+        })().catch(() => {});
       }
       const c = CASTLE_BY_ID.get(record.castleId);
       if (c) showToast(t.toastSaved(c.code, getCastleName(c, locale)));
@@ -752,6 +833,9 @@ export function MeijoApp() {
       checkInsRef.current = nextAll;
       setCheckIns(nextAll);
       if (storageNamespace !== "guest" && isFirebaseConfigured()) {
+        if (isPhotoCloudConfigured()) {
+          cleanupCastlePhotosInCloud(castleId, []).catch(() => {});
+        }
         deleteCheckInFromFirestore(storageNamespace, castleId).then((res) => {
           if (!res.ok && res.errorCode) setSyncError(res.errorCode);
           else if (res.ok) setSyncError(null);
