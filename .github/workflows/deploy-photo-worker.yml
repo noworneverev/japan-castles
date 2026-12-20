@@ -54,6 +54,7 @@ jobs:
     steps:
       - name: Check Cloudflare credentials
         id: check
+        working-directory: .
         env:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
