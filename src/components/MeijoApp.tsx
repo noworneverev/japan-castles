@@ -27,6 +27,7 @@ import {
   Moon,
   Globe,
   Route,
+  Star,
 } from "lucide-react";
 import type {
   AuthUser,
@@ -83,6 +84,7 @@ import {
   isStampOpenNow,
 } from "@/lib/jstHours";
 import { UI_COPY, LOCALES, REGION_NAMES } from "@/lib/i18n/translations";
+import { GITHUB_REPO_URL } from "@/lib/seo";
 import { MAX_BACKUP_FILE_BYTES } from "@/lib/security";
 import {
   getCastleName,
@@ -99,6 +101,7 @@ import { StampBookView } from "./StampBookView";
 import { ConquestDashboard } from "./ConquestDashboard";
 import { CommunityView } from "./CommunityView";
 import { AuthModal } from "./AuthModal";
+import { GitHubIcon } from "./GitHubIcon";
 import {
   TripPlannerModal,
   optimizeCastleRouteOrder,
@@ -1302,11 +1305,11 @@ export function MeijoApp() {
           })
         )}
 
-        {/* Crawlable static directory link for full 200-castle index */}
-        <div className="py-4 text-center">
+        {/* Crawlable static directory & GitHub Star links */}
+        <div className="flex items-center justify-center gap-2.5 py-4 text-[11px]">
           <Link
             href="/castles/"
-            className="text-ink-soft hover:text-shuniku text-[11px] transition"
+            className="text-ink-soft hover:text-shuniku transition"
           >
             {locale === "en"
               ? "Browse all 200 castle guides →"
@@ -1318,6 +1321,17 @@ export function MeijoApp() {
                     ? "查看 200 座名城完整总览 →"
                     : "查看 200 座名城完整總覽 →"}
           </Link>
+          <span className="text-ink-soft/50" aria-hidden="true">·</span>
+          <a
+            href={GITHUB_REPO_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={t.githubStarTooltip}
+            className="text-ink-soft hover:text-ink inline-flex items-center gap-1 transition"
+          >
+            <GitHubIcon className="h-3.5 w-3.5" />
+            <span>Star</span>
+          </a>
         </div>
       </div>
     </div>
@@ -1517,6 +1531,20 @@ export function MeijoApp() {
             <Moon className="h-4 w-4 text-aizome" />
           )}
         </button>
+
+        {/* GitHub Star Link */}
+        <a
+          href={GITHUB_REPO_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          title={t.githubStarTooltip}
+          aria-label={t.githubStarTooltip}
+          className="washi-surface border-washi-strong text-ink group inline-flex h-[34px] w-[34px] items-center justify-center gap-1.5 rounded-full border shadow-sm transition hover:border-[var(--shuniku)]/60 xl:w-auto xl:px-3"
+        >
+          <GitHubIcon className="h-3.5 w-3.5 shrink-0" />
+          <Star className="hidden h-3 w-3 shrink-0 text-[#C98A2B] transition group-hover:fill-[#C98A2B] dark:text-[#E2A354] dark:group-hover:fill-[#E2A354] xl:inline" />
+          <span className="hidden text-xs font-semibold xl:inline">Star</span>
+        </a>
 
         {/* Google Account Pill */}
         <button

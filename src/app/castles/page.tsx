@@ -4,9 +4,11 @@ import { CASTLES, REGIONS } from "@/data/castles";
 import {
   buildDirectoryJsonLd,
   getCanonicalUrl,
+  GITHUB_REPO_URL,
   OG_IMAGE_URL,
 } from "@/lib/seo";
 import { serializeJsonLd } from "@/lib/security";
+import { GitHubIcon } from "@/components/GitHubIcon";
 
 export const metadata: Metadata = {
   title: "日本100名城・續100名城 200座完整總覽與印章位置",
@@ -48,12 +50,25 @@ export default function CastlesDirectoryPage() {
             </span>
           </Link>
 
-          <Link
-            href="/"
-            className="bg-shuniku inline-flex items-center rounded-full px-4 py-1.5 text-xs font-semibold text-[#FBF9F3] transition hover:bg-[var(--shuniku-dark)]"
-          >
-            開啟互動地圖
-          </Link>
+          <div className="flex items-center gap-2">
+            <a
+              href={GITHUB_REPO_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="在 GitHub 給顆星支持"
+              aria-label="在 GitHub 給顆星支持"
+              className="border-washi-strong bg-washi-base text-ink hover:border-[var(--shuniku)]/60 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition"
+            >
+              <GitHubIcon className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Star</span>
+            </a>
+            <Link
+              href="/"
+              className="bg-shuniku inline-flex items-center rounded-full px-4 py-1.5 text-xs font-semibold text-[#FBF9F3] transition hover:bg-[var(--shuniku-dark)]"
+            >
+              開啟互動地圖
+            </Link>
+          </div>
         </div>
       </header>
 

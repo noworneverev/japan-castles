@@ -9,9 +9,11 @@ import {
 import {
   buildCastleJsonLd,
   getCanonicalUrl,
+  GITHUB_REPO_URL,
   OG_IMAGE_URL,
 } from "@/lib/seo";
 import { serializeJsonLd } from "@/lib/security";
+import { GitHubIcon } from "@/components/GitHubIcon";
 
 export const dynamicParams = false;
 
@@ -140,12 +142,25 @@ export default async function CastleGuidePage({
             </Link>
           </div>
 
-          <Link
-            href={`/?castle=${castle.id}`}
-            className="bg-shuniku inline-flex items-center rounded-full px-3.5 py-1.5 text-xs font-semibold text-[#FBF9F3] transition hover:bg-[var(--shuniku-dark)]"
-          >
-            在地圖開啟並打卡
-          </Link>
+          <div className="flex items-center gap-2">
+            <a
+              href={GITHUB_REPO_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="在 GitHub 給顆星支持"
+              aria-label="在 GitHub 給顆星支持"
+              className="border-washi-strong bg-washi-base text-ink hover:border-[var(--shuniku)]/60 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs font-semibold transition sm:px-3"
+            >
+              <GitHubIcon className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Star</span>
+            </a>
+            <Link
+              href={`/?castle=${castle.id}`}
+              className="bg-shuniku inline-flex items-center rounded-full px-3.5 py-1.5 text-xs font-semibold text-[#FBF9F3] transition hover:bg-[var(--shuniku-dark)]"
+            >
+              在地圖開啟並打卡
+            </Link>
+          </div>
         </div>
       </header>
 

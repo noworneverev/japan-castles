@@ -3,6 +3,8 @@ import type { Castle } from "@/types/castle";
 
 const DEFAULT_SITE_URL = "https://noworneverev.github.io/japan-castles";
 
+export const GITHUB_REPO_URL = "https://github.com/noworneverev/japan-castles";
+
 export const SITE_URL = (
   process.env.NEXT_PUBLIC_SITE_URL || DEFAULT_SITE_URL
 ).replace(/\/+$/, "");
@@ -41,6 +43,8 @@ export function buildWebsiteJsonLd() {
         applicationCategory: "TravelApplication",
         operatingSystem: "Web, iOS, Android",
         browserRequirements: "Requires JavaScript and WebGL",
+        codeRepository: GITHUB_REPO_URL,
+        sameAs: [GITHUB_REPO_URL],
         inLanguage: ["zh-Hant", "zh-Hans", "ja", "ko", "en"],
         offers: {
           "@type": "Offer",

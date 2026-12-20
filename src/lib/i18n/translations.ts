@@ -251,6 +251,10 @@ export interface UiCopy {
   backupImportedMsg: string;
   backupInvalidMsg: string;
   syncingCloudLabel: string;
+  // GitHub Star
+  githubStarTooltip: string;
+  githubSectionTitle: string;
+  githubStarDesc: string;
   // Toasts
   toastSignedIn: string;
   toastSignedOut: string;
@@ -520,6 +524,9 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     backupImportedMsg: "已匯入備份紀錄",
     backupInvalidMsg: "檔案格式不符，請選擇名城手帖匯出的 JSON 檔。",
     syncingCloudLabel: "同步中…",
+    githubStarTooltip: "在 GitHub 給顆星支持",
+    githubSectionTitle: "開源專案",
+    githubStarDesc: "覺得好用歡迎按顆 Star 支持",
     toastSignedIn: "已登入 Google 帳號",
     toastSignedOut: "已登出",
     toastSaved: (code, name) => `已記錄 NO.${code} ${name}`,
@@ -798,6 +805,9 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     backupImportedMsg: "已导入备份记录",
     backupInvalidMsg: "文件格式不符，请选择名城手帖导出的 JSON 文件。",
     syncingCloudLabel: "同步中…",
+    githubStarTooltip: "在 GitHub 点颗星支持",
+    githubSectionTitle: "开源项目",
+    githubStarDesc: "觉得好用欢迎点颗 Star 支持",
     toastSignedIn: "已登录 Google 账号",
     toastSignedOut: "已退出登录",
     toastSaved: (code, name) => `已记录 NO.${code} ${name}`,
@@ -1076,6 +1086,9 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     backupImportedMsg: "バックアップを読み込みました",
     backupInvalidMsg: "名城手帖のバックアップファイルを選択してください。",
     syncingCloudLabel: "同期中…",
+    githubStarTooltip: "GitHub で Star を贈る",
+    githubSectionTitle: "オープンソース",
+    githubStarDesc: "気に入ったら GitHub で Star を",
     toastSignedIn: "Google でログインしました",
     toastSignedOut: "ログアウトしました",
     toastSaved: (code, name) => `記録しました：NO.${code} ${name}`,
@@ -1354,6 +1367,9 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     backupImportedMsg: "백업을 복원했습니다",
     backupInvalidMsg: "올바른 명성수첩 백업 파일이 아닙니다.",
     syncingCloudLabel: "동기화 중…",
+    githubStarTooltip: "GitHub에서 Star 누르기",
+    githubSectionTitle: "오픈소스",
+    githubStarDesc: "유용했다면 GitHub Star로 응원해 주세요",
     toastSignedIn: "Google 계정으로 로그인되었습니다",
     toastSignedOut: "로그아웃되었습니다",
     toastSaved: (code, name) => `기록 완료: NO.${code} ${name}`,
@@ -1632,6 +1648,9 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     backupImportedMsg: "Backup imported",
     backupInvalidMsg: "Invalid backup file format.",
     syncingCloudLabel: "Syncing…",
+    githubStarTooltip: "Star on GitHub",
+    githubSectionTitle: "Open Source",
+    githubStarDesc: "Enjoying the app? Star it on GitHub",
     toastSignedIn: "Signed in with Google",
     toastSignedOut: "Signed out",
     toastSaved: (code, name) => `Saved NO.${code} ${name}`,
