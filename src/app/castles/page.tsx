@@ -55,12 +55,11 @@ export default function CastlesDirectoryPage() {
               href={GITHUB_REPO_URL}
               target="_blank"
               rel="noopener noreferrer"
-              title="在 GitHub 給顆星支持"
-              aria-label="在 GitHub 給顆星支持"
-              className="border-washi-strong bg-washi-base text-ink hover:border-[var(--shuniku)]/60 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition"
+              title="GitHub"
+              aria-label="GitHub"
+              className="border-washi-strong bg-washi-base text-ink hover:border-[var(--shuniku)]/60 inline-flex h-8 w-8 items-center justify-center rounded-full border transition"
             >
-              <GitHubIcon className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Star</span>
+              <GitHubIcon className="h-4 w-4" />
             </a>
             <Link
               href="/"

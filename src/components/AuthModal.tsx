@@ -13,7 +13,7 @@ import {
   Moon,
   Globe,
   Lock,
-  Star,
+  ArrowUpRight,
 } from "lucide-react";
 import type {
   AuthUser,
@@ -470,7 +470,7 @@ export function AuthModal({
             )}
           </div>
 
-          {/* Open Source / GitHub Star */}
+          {/* Open Source / GitHub */}
           <div className="border-washi space-y-2 border-t pt-4">
             <p className="text-ink-muted text-[11px] font-semibold tracking-wider">
               {t.githubSectionTitle}
@@ -479,14 +479,14 @@ export function AuthModal({
               href={GITHUB_REPO_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="border-washi-strong bg-washi-base hover:border-[var(--shuniku)]/60 group flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 transition"
+              className="border-washi-strong bg-washi-base hover:bg-[var(--washi-tint)] group flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 transition"
             >
-              <div className="flex min-w-0 items-center gap-2">
+              <div className="flex min-w-0 items-center gap-2.5">
                 <span className="border-washi bg-washi-card text-ink flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border">
                   <GitHubIcon className="h-4 w-4" />
                 </span>
                 <div className="min-w-0">
-                  <p className="text-ink truncate text-[11.5px] font-semibold sm:text-xs">
+                  <p className="text-ink truncate text-xs font-semibold">
                     noworneverev/japan-castles
                   </p>
                   <p className="text-ink-soft truncate text-[11px]">
@@ -494,10 +494,7 @@ export function AuthModal({
                   </p>
                 </div>
               </div>
-              <span className="border-washi-strong bg-washi-card text-ink group-hover:border-[var(--shuniku)]/50 group-hover:text-shuniku inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition">
-                <Star className="h-3 w-3 text-[#C98A2B] transition group-hover:fill-[#C98A2B] dark:text-[#E2A354] dark:group-hover:fill-[#E2A354]" />
-                Star
-              </span>
+              <ArrowUpRight className="text-ink-soft group-hover:text-ink h-4 w-4 shrink-0 transition" />
             </a>
           </div>
         </div>

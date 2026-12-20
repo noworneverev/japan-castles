@@ -27,7 +27,6 @@ import {
   Moon,
   Globe,
   Route,
-  Star,
 } from "lucide-react";
 import type {
   AuthUser,
@@ -1326,11 +1325,11 @@ export function MeijoApp() {
             href={GITHUB_REPO_URL}
             target="_blank"
             rel="noopener noreferrer"
-            title={t.githubStarTooltip}
+            title="GitHub"
             className="text-ink-soft hover:text-ink inline-flex items-center gap-1 transition"
           >
             <GitHubIcon className="h-3.5 w-3.5" />
-            <span>Star</span>
+            <span>GitHub</span>
           </a>
         </div>
       </div>
@@ -1532,18 +1531,16 @@ export function MeijoApp() {
           )}
         </button>
 
-        {/* GitHub Star Link */}
+        {/* GitHub Link */}
         <a
           href={GITHUB_REPO_URL}
           target="_blank"
           rel="noopener noreferrer"
-          title={t.githubStarTooltip}
-          aria-label={t.githubStarTooltip}
-          className="washi-surface border-washi-strong text-ink group inline-flex h-[34px] w-[34px] items-center justify-center gap-1.5 rounded-full border shadow-sm transition hover:border-[var(--shuniku)]/60 xl:w-auto xl:px-3"
+          title="GitHub"
+          aria-label="GitHub"
+          className="washi-surface border-washi-strong text-ink inline-flex h-[34px] w-[34px] items-center justify-center rounded-full border shadow-sm transition hover:border-[var(--shuniku)]/60"
         >
-          <GitHubIcon className="h-3.5 w-3.5 shrink-0" />
-          <Star className="hidden h-3 w-3 shrink-0 text-[#C98A2B] transition group-hover:fill-[#C98A2B] dark:text-[#E2A354] dark:group-hover:fill-[#E2A354] xl:inline" />
-          <span className="hidden text-xs font-semibold xl:inline">Star</span>
+          <GitHubIcon className="h-4 w-4" />
         </a>
 
         {/* Google Account Pill */}
