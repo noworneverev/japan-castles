@@ -36,6 +36,7 @@ export function CastleImage({
       {!showFallback ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
+          key={src}
           src={src}
           alt={`${displayName} (${prefName})`}
           loading="lazy"

@@ -237,6 +237,7 @@ export interface UiCopy {
   // Account Modal
   accountTitleSignedIn: string;
   accountTitleGuest: string;
+  langThemeSectionTitle: string;
   accountSignedInBadge: string;
   accountSyncErrorBadge: string;
   accountSummary: (castles: number, photos: number) => string;
@@ -274,6 +275,8 @@ export interface UiCopy {
   feedFilterNotes: string;
   feedEmptyTitle: string;
   feedEmptyDesc: string;
+  feedFilterEmptyTitle: string;
+  feedFilterClearBtn: string;
   feedSignInToLike: string;
   feedViewOnMap: string;
   rankingSortAll: string;
@@ -365,7 +368,7 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     legendStamped: "已打卡",
     legendStampSpot: "印章處",
     searchPlaceholder: "搜尋城名、編號、都道府縣…",
-    searchPlaceholderMobile: "搜尋日本 200 名城…",
+    searchPlaceholderMobile: "搜尋名城或編號…",
     filterAll200: "全200",
     filter100: "100名城",
     filterZoku: "續100",
@@ -509,7 +512,8 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     prefLegendFull: "完成",
     recentSectionTitle: "最近打卡",
     accountTitleSignedIn: "帳號",
-    accountTitleGuest: "登入",
+    accountTitleGuest: "帳號與設定",
+    langThemeSectionTitle: "語言與外觀",
     accountSignedInBadge: "已開啟跨裝置即時同步",
     accountSyncErrorBadge: "雲端同步受限，請檢查 Firestore 權限規則",
     accountSummary: (c, p) => `已打卡 ${c} 城 · ${p} 張照片`,
@@ -544,6 +548,8 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     feedFilterNotes: "有心得",
     feedEmptyTitle: "尚無公開紀錄",
     feedEmptyDesc: "登入 Google 帳號並打卡後，你的紀錄就會出現在這裡。",
+    feedFilterEmptyTitle: "此篩選條件尚無符合紀錄",
+    feedFilterClearBtn: "顯示全部動態",
     feedSignInToLike: "請先登入 Google 帳號再按讚",
     feedViewOnMap: "地圖查看",
     rankingSortAll: "全200名城",
@@ -646,7 +652,7 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     legendStamped: "已打卡",
     legendStampSpot: "印章处",
     searchPlaceholder: "搜索城名、编号、都道府县…",
-    searchPlaceholderMobile: "搜索日本 200 名城…",
+    searchPlaceholderMobile: "搜索名城或编号…",
     filterAll200: "全200",
     filter100: "100名城",
     filterZoku: "续100",
@@ -790,7 +796,8 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     prefLegendFull: "完成",
     recentSectionTitle: "最近打卡",
     accountTitleSignedIn: "账号",
-    accountTitleGuest: "登录",
+    accountTitleGuest: "账号与设置",
+    langThemeSectionTitle: "语言与外观",
     accountSignedInBadge: "已开启跨设备实时同步",
     accountSyncErrorBadge: "云端同步受限，请检查 Firestore 权限规则",
     accountSummary: (c, p) => `已打卡 ${c} 城 · ${p} 张照片`,
@@ -825,6 +832,8 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     feedFilterNotes: "有心得",
     feedEmptyTitle: "暂无公开记录",
     feedEmptyDesc: "登录 Google 账号并打卡后，你的记录就会出现在这里。",
+    feedFilterEmptyTitle: "此筛选条件下暂无符合记录",
+    feedFilterClearBtn: "显示全部动态",
     feedSignInToLike: "请先登录 Google 账号再点赞",
     feedViewOnMap: "地图查看",
     rankingSortAll: "全200名城",
@@ -927,7 +936,7 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     legendStamped: "登城済",
     legendStampSpot: "スタンプ場所",
     searchPlaceholder: "城名・番号・都道府県で検索…",
-    searchPlaceholderMobile: "日本200名城を検索…",
+    searchPlaceholderMobile: "城名・番号を検索…",
     filterAll200: "全200",
     filter100: "100名城",
     filterZoku: "続100",
@@ -1071,7 +1080,8 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     prefLegendFull: "完了",
     recentSectionTitle: "最近の記録",
     accountTitleSignedIn: "アカウント",
-    accountTitleGuest: "ログイン",
+    accountTitleGuest: "アカウント・設定",
+    langThemeSectionTitle: "言語と外観",
     accountSignedInBadge: "複数端末でリアルタイム同期中",
     accountSyncErrorBadge: "同期権限が未設定のため端末内のみ保存中",
     accountSummary: (c, p) => `${c} 城記録済 · 写真 ${p} 枚`,
@@ -1106,6 +1116,8 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     feedFilterNotes: "メモあり",
     feedEmptyTitle: "まだ公開記録がありません",
     feedEmptyDesc: "Google ログインして登城記録を保存するとここに表示されます。",
+    feedFilterEmptyTitle: "条件に一致する記録がありません",
+    feedFilterClearBtn: "すべて表示",
     feedSignInToLike: "いいねするには Google ログインが必要です",
     feedViewOnMap: "地図で見る",
     rankingSortAll: "全200城",
@@ -1208,7 +1220,7 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     legendStamped: "방문 완료",
     legendStampSpot: "스탬프 위치",
     searchPlaceholder: "성 이름, 번호, 도도부현 검색…",
-    searchPlaceholderMobile: "일본 200명성 검색…",
+    searchPlaceholderMobile: "성 이름·번호 검색…",
     filterAll200: "전체 200",
     filter100: "100명성",
     filterZoku: "속 100",
@@ -1352,7 +1364,8 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     prefLegendFull: "완료",
     recentSectionTitle: "최근 기록",
     accountTitleSignedIn: "계정",
-    accountTitleGuest: "로그인",
+    accountTitleGuest: "계정 및 설정",
+    langThemeSectionTitle: "언어 및 테마",
     accountSignedInBadge: "기기 간 실시간 동기화 활성",
     accountSyncErrorBadge: "동기화 권한이 없어 기기 내에만 저장 중",
     accountSummary: (c, p) => `${c}곳 기록 · 사진 ${p}장`,
@@ -1387,6 +1400,8 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     feedFilterNotes: "메모 있음",
     feedEmptyTitle: "아직 공개 기록이 없습니다",
     feedEmptyDesc: "Google 로그인 후 방문을 기록하면 여기에 표시됩니다.",
+    feedFilterEmptyTitle: "선택한 조건에 맞는 기록이 없습니다",
+    feedFilterClearBtn: "전체 보기",
     feedSignInToLike: "좋아요를 누르려면 Google 로그인을 해주세요",
     feedViewOnMap: "지도 보기",
     rankingSortAll: "전체 200",
@@ -1489,7 +1504,7 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     legendStamped: "Visited",
     legendStampSpot: "Stamp Desk",
     searchPlaceholder: "Search castle, #059, prefecture…",
-    searchPlaceholderMobile: "Search 200 Japan castles…",
+    searchPlaceholderMobile: "Search castles, #001…",
     filterAll200: "All 200",
     filter100: "Top 100",
     filterZoku: "Cont. 100",
@@ -1633,7 +1648,8 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     prefLegendFull: "Complete",
     recentSectionTitle: "Recent Visits",
     accountTitleSignedIn: "Account",
-    accountTitleGuest: "Sign In",
+    accountTitleGuest: "Account & Settings",
+    langThemeSectionTitle: "Language & Theme",
     accountSignedInBadge: "Real-time cross-device sync active",
     accountSyncErrorBadge: "Cloud sync restricted — saved locally only",
     accountSummary: (c, p) => `${c} visited · ${p} photos`,
@@ -1668,6 +1684,8 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     feedFilterNotes: "Notes",
     feedEmptyTitle: "No public entries yet",
     feedEmptyDesc: "Sign in with Google and log a visit to share with fellow travelers.",
+    feedFilterEmptyTitle: "No entries match this filter",
+    feedFilterClearBtn: "Show all entries",
     feedSignInToLike: "Sign in with Google to like entries",
     feedViewOnMap: "View on map",
     rankingSortAll: "All 200",

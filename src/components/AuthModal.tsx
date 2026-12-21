@@ -118,8 +118,8 @@ export function AuthModal({
         onClose();
       }
     };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => document.removeEventListener("keydown", onKeyDown, true);
   }, [open, onClose]);
 
   if (!open) return null;
@@ -186,18 +186,24 @@ export function AuthModal({
       onClick={handleClose}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="auth-modal-title"
         className="washi-surface border-washi-strong relative w-full max-w-md overflow-hidden overscroll-contain rounded-2xl border shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div className="border-washi flex items-center justify-between border-b px-6 py-4">
-          <h2 className="text-ink font-editorial text-lg font-bold">
+          <h2
+            id="auth-modal-title"
+            className="text-ink font-editorial text-lg font-bold"
+          >
             {user ? t.accountTitleSignedIn : t.accountTitleGuest}
           </h2>
           <button
             type="button"
             onClick={handleClose}
-            className="text-ink-muted rounded-lg p-1.5 transition hover:bg-[var(--washi-tint)] hover:text-ink"
+            className="text-ink-muted inline-flex h-9 w-9 items-center justify-center rounded-xl transition hover:bg-[var(--washi-tint)] hover:text-ink"
             aria-label="Close"
           >
             <X className="h-4 w-4" />
@@ -376,15 +382,15 @@ export function AuthModal({
 
           {/* Language & Appearance Preferences */}
           <div className="border-washi space-y-3 border-t pt-4">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <span className="text-ink-muted inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-wider">
                 <Globe className="h-3.5 w-3.5" />
-                Language / 語言
+                {t.langThemeSectionTitle}
               </span>
               <button
                 type="button"
                 onClick={onToggleTheme}
-                className="border-washi-strong bg-washi-base text-ink inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-medium transition hover:border-[var(--shuniku)]"
+                className="border-washi-strong bg-washi-base text-ink inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition hover:border-[var(--shuniku)]"
               >
                 {themeMode === "dark" ? (
                   <>
@@ -406,7 +412,7 @@ export function AuthModal({
                   key={loc.id}
                   type="button"
                   onClick={() => onChangeLocale(loc.id)}
-                  className={`rounded-lg border py-1.5 text-center text-[11px] font-semibold transition ${
+                  className={`rounded-lg border py-2 text-center text-xs font-semibold transition ${
                     locale === loc.id
                       ? "border-[var(--shuniku)] bg-shuniku text-[#FBF9F3]"
                       : "border-washi bg-washi-base text-ink-muted hover:text-ink"

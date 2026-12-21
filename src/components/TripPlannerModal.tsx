@@ -138,8 +138,8 @@ export function TripPlannerModal({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => document.removeEventListener("keydown", onKeyDown, true);
   }, [open, onClose]);
 
   const stops = useMemo(() => {
@@ -195,6 +195,9 @@ export function TripPlannerModal({
       onClick={onClose}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="trip-modal-title"
         className="washi-surface border-washi-strong flex max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden overscroll-contain rounded-t-3xl border pb-[env(safe-area-inset-bottom,0px)] shadow-2xl sm:rounded-2xl sm:pb-0"
         onClick={(e) => e.stopPropagation()}
       >
@@ -202,14 +205,17 @@ export function TripPlannerModal({
         <div className="border-washi flex items-center justify-between border-b px-5 py-4">
           <div className="flex items-center gap-2">
             <Route className="text-shuniku h-4 w-4" />
-            <h2 className="text-ink font-editorial text-lg font-bold">
+            <h2
+              id="trip-modal-title"
+              className="text-ink font-editorial text-lg font-bold"
+            >
               {t.tripTitle}
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="text-ink-muted rounded-lg p-1.5 hover:bg-[var(--washi-tint)]"
+            className="text-ink-muted inline-flex h-9 w-9 items-center justify-center rounded-xl transition hover:bg-[var(--washi-tint)] hover:text-ink"
             aria-label="Close"
           >
             <X className="h-4 w-4" />
@@ -328,12 +334,12 @@ export function TripPlannerModal({
                         )}
                       </div>
 
-                      <div className="flex shrink-0 items-center gap-0.5">
+                      <div className="flex shrink-0 items-center gap-1">
                         <button
                           type="button"
                           disabled={idx === 0}
                           onClick={() => moveStop(idx, -1)}
-                          className="text-ink-muted hover:text-ink rounded p-1 disabled:opacity-25"
+                          className="border-washi bg-washi-base text-ink-muted hover:text-ink inline-flex h-8 w-8 items-center justify-center rounded-lg border transition disabled:opacity-25"
                           aria-label="Move up"
                         >
                           <ArrowUp className="h-3.5 w-3.5" />
@@ -342,7 +348,7 @@ export function TripPlannerModal({
                           type="button"
                           disabled={idx === stops.length - 1}
                           onClick={() => moveStop(idx, 1)}
-                          className="text-ink-muted hover:text-ink rounded p-1 disabled:opacity-25"
+                          className="border-washi bg-washi-base text-ink-muted hover:text-ink inline-flex h-8 w-8 items-center justify-center rounded-lg border transition disabled:opacity-25"
                           aria-label="Move down"
                         >
                           <ArrowDown className="h-3.5 w-3.5" />
@@ -350,7 +356,7 @@ export function TripPlannerModal({
                         <button
                           type="button"
                           onClick={() => onRemoveCastle(castle.id)}
-                          className="text-ink-soft hover:text-shuniku rounded p-1"
+                          className="text-ink-soft hover:bg-shuniku-tint hover:text-shuniku ml-1 inline-flex h-8 w-8 items-center justify-center rounded-lg transition"
                           aria-label="Remove stop"
                         >
                           <X className="h-3.5 w-3.5" />
@@ -374,26 +380,16 @@ export function TripPlannerModal({
         {/* Footer Actions */}
         {stops.length > 0 && (
           <div className="border-washi space-y-2.5 border-t px-5 py-3.5">
-            <div className="flex items-center gap-2">
-              {stops.length >= 3 && (
-                <button
-                  type="button"
-                  onClick={onOptimize}
-                  className="border-washi-strong bg-washi-base text-ink hover:border-[var(--shuniku)] hover:text-shuniku inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-xs font-semibold transition"
-                >
-                  <ArrowUpDown className="h-3.5 w-3.5" />
-                  {t.tripOptimizeBtn}
-                </button>
-              )}
+            {stops.length >= 3 && (
               <button
                 type="button"
-                onClick={onClearAll}
-                className="border-washi text-ink-muted hover:border-[var(--shuniku)] hover:text-shuniku inline-flex items-center justify-center gap-1 rounded-xl border px-3.5 py-2.5 text-xs font-medium transition"
+                onClick={onOptimize}
+                className="border-washi-strong bg-washi-base text-ink hover:border-[var(--shuniku)] hover:text-shuniku inline-flex w-full items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-xs font-semibold transition"
               >
-                <Trash2 className="h-3.5 w-3.5" />
-                {t.tripClearBtn}
+                <ArrowUpDown className="h-3.5 w-3.5" />
+                {t.tripOptimizeBtn}
               </button>
-            </div>
+            )}
 
             {stops.length > 10 && (
               <p className="text-ink-soft text-center text-[10.5px]">
@@ -409,15 +405,25 @@ export function TripPlannerModal({
               </p>
             )}
 
-            <a
-              href={multiStopUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--sumi-ink)] px-4 py-3 text-xs font-semibold text-[var(--washi-card)] transition hover:opacity-90"
-            >
-              <Navigation className="h-3.5 w-3.5" />
-              <span>{t.tripOpenGoogleRouteBtn}</span>
-            </a>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onClearAll}
+                className="border-washi text-ink-muted hover:border-[var(--shuniku)] hover:text-shuniku inline-flex shrink-0 items-center justify-center gap-1 rounded-xl border px-3.5 py-3 text-xs font-medium transition"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                {t.tripClearBtn}
+              </button>
+              <a
+                href={multiStopUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--sumi-ink)] px-4 py-3 text-xs font-semibold text-[var(--washi-card)] transition hover:opacity-90"
+              >
+                <Navigation className="h-3.5 w-3.5" />
+                <span>{t.tripOpenGoogleRouteBtn}</span>
+              </a>
+            </div>
           </div>
         )}
       </div>

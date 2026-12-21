@@ -344,22 +344,22 @@ export function CastleDetailCard({
 
   return (
     <div className="flex h-full flex-col">
-      {/* Minimal Top Bar */}
-      <div className="border-washi bg-washi-card flex shrink-0 items-center justify-between border-b px-4 py-2.5">
+      {/* Minimal Top Bar with proper >=36px touch targets */}
+      <div className="border-washi bg-washi-card flex shrink-0 items-center justify-between gap-1 border-b px-3 py-1.5">
         <button
           type="button"
           onClick={onBack}
-          className="text-ink-muted hover:text-ink inline-flex items-center gap-1.5 text-xs font-medium transition"
+          className="text-ink-muted hover:bg-[var(--washi-tint)] hover:text-ink inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium transition"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           {t.backToList}
         </button>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={onToggleTrip}
-            className={`inline-flex items-center gap-1 text-xs font-medium transition ${
+            className={`hover:bg-[var(--washi-tint)] inline-flex min-h-[36px] items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
               isInTrip
                 ? "text-shuniku"
                 : "text-ink-muted hover:text-ink"
@@ -372,7 +372,7 @@ export function CastleDetailCard({
           <button
             type="button"
             onClick={onToggleWishlist}
-            className={`inline-flex items-center gap-1 text-xs font-medium transition ${
+            className={`hover:bg-[var(--washi-tint)] inline-flex min-h-[36px] items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
               isWishlisted
                 ? "text-[var(--kuchiba)]"
                 : "text-ink-muted hover:text-ink"
@@ -457,8 +457,8 @@ export function CastleDetailCard({
             <button
               type="button"
               onClick={onOpenCheckIn}
-              title={t.stampCtaBtn}
-              className="shrink-0 transition hover:opacity-85"
+              aria-label={`${displayName} ${t.stampRadarTitle}`}
+              className="shrink-0 rounded-xl transition hover:opacity-85"
             >
               <CastleSeal
                 castle={castle}
@@ -470,56 +470,45 @@ export function CastleDetailCard({
             </button>
           </div>
 
-          {/* Primary Check-in Row */}
-          <div className="mt-4">
-            {checkIn ? (
-              <div className="border-washi flex items-center justify-between gap-2 border-y py-3">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="text-shuniku inline-flex items-center gap-1 text-xs font-semibold">
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                      {t.stampedTitle}
+          {/* Compact Stamped Summary Row (when already stamped; primary CTA lives in sticky footer) */}
+          {checkIn && (
+            <div className="border-washi mt-4 flex items-center justify-between gap-2 border-y py-3">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-shuniku inline-flex items-center gap-1 text-xs font-semibold">
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    {t.stampedTitle}
+                  </span>
+                  <span className="text-ink-muted font-tabular text-xs">
+                    {checkIn.stampedAt}
+                  </span>
+                  {checkIn.verifiedByGps && (
+                    <span className="text-[10.5px] font-medium text-[var(--tokiwa)]">
+                      · {t.gpsVerifiedBadge}
                     </span>
-                    <span className="text-ink-muted font-tabular text-xs">
-                      {checkIn.stampedAt}
-                    </span>
-                    {checkIn.verifiedByGps && (
-                      <span className="text-[10.5px] font-medium text-[var(--tokiwa)]">
-                        · {t.gpsVerifiedBadge}
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-ink-soft mt-1 flex items-center gap-2.5 text-[11px]">
-                    <span className="text-shuniku inline-flex items-center gap-0.5">
-                      {Array.from({ length: checkIn.rating }).map((_, i) => (
-                        <Star key={i} className="h-2.5 w-2.5 fill-[var(--shuniku)]" />
-                      ))}
-                    </span>
-                    {checkIn.weather && (
-                      <span>{t.weatherOptions[checkIn.weather]}</span>
-                    )}
-                    <span>{t.photosCount(checkIn.photos.length)}</span>
-                  </div>
+                  )}
                 </div>
-                <button
-                  type="button"
-                  onClick={onOpenCheckIn}
-                  className="border-washi-strong text-ink hover:border-[var(--shuniku)] hover:text-shuniku shrink-0 rounded-lg border px-3 py-1.5 text-xs font-medium transition"
-                >
-                  {t.editJournalBtn}
-                </button>
+                <div className="text-ink-soft mt-1 flex items-center gap-2.5 text-[11px]">
+                  <span className="text-shuniku inline-flex items-center gap-0.5">
+                    {Array.from({ length: checkIn.rating }).map((_, i) => (
+                      <Star key={i} className="h-2.5 w-2.5 fill-[var(--shuniku)]" />
+                    ))}
+                  </span>
+                  {checkIn.weather && (
+                    <span>{t.weatherOptions[checkIn.weather]}</span>
+                  )}
+                  <span>{t.photosCount(checkIn.photos.length)}</span>
+                </div>
               </div>
-            ) : (
               <button
                 type="button"
                 onClick={onOpenCheckIn}
-                className="bg-shuniku flex w-full items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium text-[#FBF9F3] transition hover:bg-[var(--shuniku-dark)]"
+                className="border-washi-strong text-ink hover:border-[var(--shuniku)] hover:text-shuniku inline-flex min-h-[34px] shrink-0 items-center rounded-lg border px-3 py-1.5 text-xs font-medium transition"
               >
-                <Stamp className="h-4 w-4" />
-                {t.stampCtaBtn}
+                {t.editJournalBtn}
               </button>
-            )}
-          </div>
+            </div>
+          )}
 
           {/* ============================================================== */}
           {/* STAMP LOCATION SECTION (Flat, clean, zero nested rounded boxes!) */}
@@ -532,7 +521,7 @@ export function CastleDetailCard({
               <button
                 type="button"
                 onClick={onFocusDualPin}
-                className="text-aizome text-xs font-medium hover:underline"
+                className="text-aizome hover:bg-[var(--washi-tint)] inline-flex min-h-[32px] items-center rounded-lg px-2.5 py-1 text-xs font-medium transition"
               >
                 {t.compareDualPinBtn}
               </button>
@@ -797,19 +786,19 @@ export function CastleDetailCard({
               ))}
             </dl>
 
-            <div className="flex flex-wrap items-center gap-4">
+            <div className="flex flex-wrap items-center gap-2">
               <a
                 href={castle.wikiUrlJa}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-ink-muted hover:text-ink inline-flex items-center gap-1 text-xs transition"
+                className="border-washi bg-washi-base text-ink-muted hover:text-ink inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs transition"
               >
                 {t.wikiLink}
                 <ExternalLink className="h-3 w-3" />
               </a>
               <Link
                 href={`/castles/${castle.code}/`}
-                className="text-ink-muted hover:text-shuniku inline-flex items-center gap-1 text-xs transition"
+                className="border-washi bg-washi-base text-ink-muted hover:text-shuniku inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs transition"
               >
                 {locale === "en"
                   ? "Permalink & Guide"
@@ -990,6 +979,34 @@ export function CastleDetailCard({
             </div>
           </section>
         </div>
+      </div>
+
+      {/* Sticky Bottom Primary Action Bar (Always 1-tap reachable while scrolling) */}
+      <div className="border-washi bg-washi-card/95 flex shrink-0 items-center gap-2 border-t px-4 py-2.5 backdrop-blur-sm">
+        <button
+          type="button"
+          onClick={onOpenCheckIn}
+          className={`inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition ${
+            checkIn
+              ? "border-washi-strong bg-washi-base text-ink hover:border-[var(--shuniku)] hover:text-shuniku border"
+              : "bg-shuniku text-[#FBF9F3] hover:bg-[var(--shuniku-dark)]"
+          }`}
+        >
+          <Stamp className="h-3.5 w-3.5" />
+          <span>{checkIn ? t.editJournalBtn : t.stampCtaBtn}</span>
+        </button>
+        <a
+          href={buildGoogleMapsDirectionUrl(
+            activeSpot?.isOffsite ? activeSpot.lat : castle.lat,
+            activeSpot?.isOffsite ? activeSpot.lng : castle.lng
+          )}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[var(--sumi-ink)] px-3.5 py-2 text-xs font-semibold text-[var(--washi-card)] transition hover:opacity-90"
+        >
+          <Navigation className="h-3.5 w-3.5" />
+          <span>{activeSpot?.isOffsite ? t.navToStampBtn : t.navToCastleBtn}</span>
+        </a>
       </div>
 
       {/* Full-Viewport Lightbox (Portaled to body so sidebar CSS transform never clips it) */}

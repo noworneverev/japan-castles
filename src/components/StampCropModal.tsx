@@ -431,13 +431,19 @@ export function StampCropModal({
       onClick={onCancel}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="crop-modal-title"
         className="washi-surface border-washi-strong flex w-full max-w-md flex-col overflow-hidden overscroll-contain rounded-t-3xl border pb-[env(safe-area-inset-bottom,0px)] shadow-2xl sm:rounded-2xl sm:pb-0"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div className="border-washi flex items-center justify-between border-b px-5 py-3.5">
           <div>
-            <h3 className="text-ink font-editorial text-base font-bold">
+            <h3
+              id="crop-modal-title"
+              className="text-ink font-editorial text-base font-bold"
+            >
               {t.cropStampTitle}
             </h3>
             <p className="text-ink-soft mt-0.5 text-[11px]">{t.cropStampHint}</p>
@@ -445,7 +451,7 @@ export function StampCropModal({
           <button
             type="button"
             onClick={onCancel}
-            className="text-ink-muted rounded-lg p-1.5 transition hover:bg-[var(--washi-tint)]"
+            className="text-ink-muted inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition hover:bg-[var(--washi-tint)] hover:text-ink"
             aria-label="Close"
           >
             <X className="h-4 w-4" />

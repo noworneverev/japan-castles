@@ -100,11 +100,11 @@ export function JapanPrefectureMap({
   const H = pad * 2 + 12 * cell + 11 * gap;
 
   return (
-    <div className="w-full overflow-x-auto pb-1 no-scrollbar">
+    <div className="w-full">
       <svg
         viewBox={`0 0 ${W} ${H}`}
-        className="mx-auto h-auto w-full min-w-[560px] max-w-[780px] select-none"
-        role="img"
+        className="mx-auto block h-auto w-full max-w-[740px] select-none"
+        role="group"
         aria-label="Japan 47 Prefectures Castle Map"
       >
         {/* Subtle inset divider around Okinawa */}
@@ -151,13 +151,16 @@ export function JapanPrefectureMap({
               ? "var(--shuniku)"
               : "var(--sumi-muted)";
 
+          const fullName = getPrefectureName(tile.code, locale);
+
           return (
             <g
               key={tile.code}
               onClick={() => onSelectPrefecture(tile.code)}
-              className="cursor-pointer transition-opacity hover:opacity-85"
+              className="cursor-pointer transition-opacity hover:opacity-85 focus:outline-none"
               role="button"
               tabIndex={0}
+              aria-label={`${fullName} (${stat.stamped}/${stat.total})`}
               onKeyDown={(e) => {
                 if (e.key === "Enter" || e.key === " ") {
                   e.preventDefault();
@@ -165,7 +168,7 @@ export function JapanPrefectureMap({
                 }
               }}
             >
-              <title>{`${label} (${stat.stamped}/${stat.total})`}</title>
+              <title>{`${fullName} (${stat.stamped}/${stat.total})`}</title>
               <rect
                 x={x}
                 y={y}

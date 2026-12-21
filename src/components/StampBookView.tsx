@@ -108,8 +108,8 @@ export function StampBookView({
   return (
     <div className="washi-paper h-full w-full overflow-y-auto overscroll-contain pt-[calc(env(safe-area-inset-top,0px)+76px)] pb-[calc(env(safe-area-inset-bottom,0px)+84px)] lg:pt-20 lg:pb-12 washi-scroll">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        {/* Minimal Header (Zero AI eyebrow / marketing pitch) */}
-        <header className="border-washi flex flex-col justify-between gap-4 border-b pb-5 md:flex-row md:items-end">
+        {/* Minimal Header (div instead of duplicate banner landmark) */}
+        <div className="border-washi flex flex-col justify-between gap-4 border-b pb-5 md:flex-row md:items-end">
           <div>
             <div className="flex flex-wrap items-center gap-3">
               <h1 className="text-ink font-editorial text-2xl font-bold sm:text-3xl">
@@ -166,36 +166,36 @@ export function StampBookView({
               </p>
             </div>
           </div>
-        </header>
+        </div>
 
-        {/* Filter Toolbar */}
+        {/* Filter Toolbar (Grouped pill tracks — no orphaned pipe wrap!) */}
         <div className="mt-5 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div className="flex flex-wrap items-center gap-2">
-            {(
-              [
-                { id: "all", label: t.filterAll200 },
-                { id: "100", label: t.metric100 },
-                { id: "zoku100", label: t.metricZoku },
-              ] as const
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setSeriesTab(tab.id)}
-                className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
-                  seriesTab === tab.id
-                    ? "border-[var(--sumi-ink)] bg-[var(--sumi-ink)] text-[var(--washi-card)]"
-                    : "border-washi bg-washi-card text-ink-muted hover:text-ink"
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
+            <div className="bg-washi-tint inline-flex items-center rounded-full p-0.5">
+              {(
+                [
+                  { id: "all", label: t.filterAll200 },
+                  { id: "100", label: t.metric100 },
+                  { id: "zoku100", label: t.metricZoku },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setSeriesTab(tab.id)}
+                  className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                    seriesTab === tab.id
+                      ? "bg-[var(--sumi-ink)] text-[var(--washi-card)]"
+                      : "text-ink-muted hover:text-ink"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
 
             {viewMode === "stamps" && (
-              <>
-                <span className="bg-[var(--washi-line)] mx-1 h-4 w-px" />
-
+              <div className="bg-washi-tint inline-flex items-center rounded-full p-0.5">
                 {(
                   [
                     { id: "all", label: t.filterStatusAll },
@@ -207,16 +207,16 @@ export function StampBookView({
                     key={st.id}
                     type="button"
                     onClick={() => setStatusTab(st.id)}
-                    className={`rounded-full border px-3 py-1.5 text-xs font-medium transition ${
+                    className={`rounded-full px-3 py-1.5 text-xs font-medium transition ${
                       statusTab === st.id
-                        ? "border-[var(--shuniku)] bg-shuniku-tint text-shuniku"
-                        : "border-washi bg-washi-card text-ink-muted hover:text-ink"
+                        ? "bg-shuniku text-[#FBF9F3] font-semibold"
+                        : "text-ink-muted hover:text-ink"
                     }`}
                   >
                     {st.label}
                   </button>
                 ))}
-              </>
+              </div>
             )}
           </div>
 
@@ -232,12 +232,12 @@ export function StampBookView({
           </div>
         </div>
 
-        {/* Region Filter Chips */}
-        <div className="mt-3 flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+        {/* Region Filter Chips with right-edge scroll fade affordance */}
+        <div className="scroll-fade-x mt-3 flex items-center gap-1.5 overflow-x-auto pb-1 pr-6 no-scrollbar">
           <button
             type="button"
             onClick={() => setRegionFilter("all")}
-            className={`shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-medium transition ${
+            className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
               regionFilter === "all"
                 ? "bg-washi-tint text-ink font-semibold"
                 : "text-ink-muted hover:bg-[var(--washi-tint)]/60"
@@ -250,7 +250,7 @@ export function StampBookView({
               key={reg.id}
               type="button"
               onClick={() => setRegionFilter(reg.id)}
-              className={`shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-medium transition ${
+              className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
                 regionFilter === reg.id
                   ? "bg-washi-tint text-ink font-semibold"
                   : "text-ink-muted hover:bg-[var(--washi-tint)]/60"
@@ -384,7 +384,7 @@ export function StampBookView({
                     type="button"
                     onClick={() => onOpenCheckIn(castle)}
                     className="my-2.5 flex items-center justify-center transition duration-200 group-hover:scale-105"
-                    title={isStamped ? t.cardNoteBtn : t.cardStampBtn}
+                    aria-label={`NO.${castle.code} ${name}`}
                   >
                     <CastleSeal
                       castle={castle}
@@ -409,7 +409,7 @@ export function StampBookView({
                     <button
                       type="button"
                       onClick={() => onSelectOnMap(castle)}
-                      className="bg-washi-base text-ink-muted inline-flex items-center justify-center gap-1 rounded-lg py-1.5 text-[10.5px] font-medium transition hover:bg-[var(--washi-tint)] hover:text-ink"
+                      className="bg-washi-base text-ink-muted inline-flex min-h-[34px] items-center justify-center gap-1 rounded-lg py-1.5 text-[11px] font-medium transition hover:bg-[var(--washi-tint)] hover:text-ink"
                     >
                       <MapPin className="h-3 w-3" />
                       {t.cardMapBtn}
@@ -417,7 +417,7 @@ export function StampBookView({
                     <button
                       type="button"
                       onClick={() => onOpenCheckIn(castle)}
-                      className={`inline-flex items-center justify-center gap-1 rounded-lg py-1.5 text-[10.5px] font-semibold transition ${
+                      className={`inline-flex min-h-[34px] items-center justify-center gap-1 rounded-lg py-1.5 text-[11px] font-semibold transition ${
                         isStamped
                           ? "bg-shuniku-tint text-shuniku hover:bg-[var(--shuniku)] hover:text-[#FBF9F3]"
                           : "bg-[var(--sumi-ink)] text-[var(--washi-card)] hover:bg-[var(--shuniku)] hover:text-[#FBF9F3]"

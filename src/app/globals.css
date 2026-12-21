@@ -31,6 +31,7 @@
 }
 
 html.dark {
+  color-scheme: dark;
   /* Sumi-Night Palette (墨染夜城 — Warm Charcoal Ink × Black Lacquer × Luminous Vermilion) */
   --washi-base: #151411;
   --washi-card: #1E1C18;
@@ -169,6 +170,12 @@ html.dark .washi-paper {
   scrollbar-width: none;
 }
 
+/* Subtle right-edge scroll fade affordance for horizontal chip bars */
+.scroll-fade-x {
+  -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 22px), transparent 100%);
+  mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 22px), transparent 100%);
+}
+
 /* Tactile vermilion stamp press ritual animation */
 @keyframes stampPress {
   0% {
@@ -215,17 +222,39 @@ html.dark .washi-paper {
 }
 
 .maplibregl-ctrl-attrib {
-  background: rgba(251, 249, 243, 0.78) !important;
+  background: rgba(251, 249, 243, 0.86) !important;
   backdrop-filter: blur(6px);
   color: #6b6459 !important;
   font-size: 10px !important;
-  border-top-left-radius: 6px !important;
-  padding: 2px 6px !important;
+  border-radius: 999px !important;
+  line-height: 22px !important;
+}
+
+.maplibregl-ctrl-attrib.maplibregl-compact {
+  min-height: 24px !important;
+  padding: 0 !important;
+}
+
+.maplibregl-ctrl-attrib.maplibregl-compact-show {
+  padding: 0 28px 0 10px !important;
+  max-width: min(320px, calc(100vw - 24px)) !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.maplibregl-ctrl-attrib-button {
+  width: 24px !important;
+  height: 24px !important;
 }
 
 html.dark .maplibregl-ctrl-attrib {
-  background: rgba(30, 28, 24, 0.84) !important;
+  background: rgba(30, 28, 24, 0.88) !important;
   color: #aba394 !important;
+}
+
+html.dark .maplibregl-ctrl-attrib-button {
+  filter: invert(0.85) sepia(0.1);
 }
 
 .maplibregl-ctrl-attrib a {

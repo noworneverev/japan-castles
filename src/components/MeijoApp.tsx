@@ -1111,9 +1111,9 @@ export function MeijoApp() {
           )}
         </div>
 
-        {/* Series Switch + Direct Toggle Filters (Zero filler "全部/不限" clutter) */}
-        <div className="flex items-center justify-between gap-2">
-          <div className="bg-washi-tint inline-flex rounded-lg p-0.5">
+        {/* Series Switch + Direct Toggle Filters (nowrap + clean flex-wrap at narrow widths) */}
+        <div className="flex flex-wrap items-center justify-between gap-1.5">
+          <div className="bg-washi-tint inline-flex shrink-0 rounded-lg p-0.5">
             {(
               [
                 { id: "all", label: t.filterAll200 },
@@ -1125,7 +1125,7 @@ export function MeijoApp() {
                 key={s.id}
                 type="button"
                 onClick={() => setSeriesFilter(s.id)}
-                className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
+                className={`whitespace-nowrap rounded-md px-2 py-1 text-[10.5px] font-semibold transition xl:px-2.5 xl:text-[11px] ${
                   seriesFilter === s.id
                     ? "bg-washi-card text-ink shadow-2xs"
                     : "text-ink-muted hover:text-ink"
@@ -1136,7 +1136,7 @@ export function MeijoApp() {
             ))}
           </div>
 
-          <div className="flex items-center gap-1">
+          <div className="flex shrink-0 items-center gap-1">
             {(
               [
                 { id: "unstamped", label: t.filterUnstamped },
@@ -1150,7 +1150,7 @@ export function MeijoApp() {
                   key={st.id}
                   type="button"
                   onClick={() => setStatusFilter(active ? "all" : st.id)}
-                  className={`rounded-md border px-2 py-1 text-[10.5px] font-medium transition ${
+                  className={`whitespace-nowrap rounded-md border px-2 py-1 text-[10.5px] font-medium transition ${
                     active
                       ? "border-[var(--shuniku)] bg-shuniku-tint text-shuniku"
                       : "border-washi text-ink-muted hover:text-ink"
@@ -1163,8 +1163,8 @@ export function MeijoApp() {
           </div>
         </div>
 
-        {/* Toggleable Architectural & Live Open-Now Filter Chips */}
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+        {/* Toggleable Architectural & Live Open-Now Filter Chips (wrap cleanly — zero clipped words!) */}
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             onClick={() => {
@@ -1172,7 +1172,8 @@ export function MeijoApp() {
               setOpenNowOnly(next);
               setSelectedCastle(null);
             }}
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10.5px] font-medium transition ${
+            aria-pressed={openNowOnly}
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
               openNowOnly
                 ? "border-[var(--tokiwa)] bg-[var(--tokiwa-tint)] text-[var(--tokiwa)]"
                 : "border-washi text-ink-muted bg-transparent hover:border-[var(--washi-line-strong)] hover:text-ink"
@@ -1194,6 +1195,7 @@ export function MeijoApp() {
               <button
                 key={chip.id}
                 type="button"
+                aria-pressed={active}
                 onClick={() => {
                   const next = active ? "all" : chip.id;
                   setCuratedTag(next);
@@ -1204,7 +1206,7 @@ export function MeijoApp() {
                     setFocusRequest({ type: "japan", nonce: Date.now() });
                   }
                 }}
-                className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[10.5px] font-medium transition ${
+                className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
                   active
                     ? chip.id === "offsite"
                       ? "border-[var(--kuchiba)] bg-[var(--kuchiba-tint)] text-[var(--kuchiba)]"
@@ -1498,7 +1500,9 @@ export function MeijoApp() {
               setActiveTab("map");
               setIsDesktopSidebarOpen(true);
             }}
-            className="washi-surface border-washi-strong flex items-center gap-2.5 rounded-full border px-4 py-2 shadow-sm transition hover:border-[var(--shuniku)]/50"
+            className="washi-surface border-washi-strong group flex items-center gap-2 rounded-full border px-3.5 py-2 shadow-sm transition hover:border-[var(--shuniku)]/50"
+            title={t.expandSheet}
+            aria-label={`${t.brandName} — ${t.expandSheet}`}
           >
             <span className="bg-shuniku flex h-6 w-6 items-center justify-center rounded-md font-editorial text-xs font-bold text-[#FBF9F3]">
               城
@@ -1509,6 +1513,7 @@ export function MeijoApp() {
             <span className="bg-washi-base text-shuniku rounded-full px-2 py-0.5 font-tabular text-[11px] font-semibold">
               {stampedCount}/200
             </span>
+            <ChevronRight className="text-ink-soft h-3.5 w-3.5 transition group-hover:translate-x-0.5 group-hover:text-ink" />
           </button>
         </div>
       )}
@@ -1516,7 +1521,7 @@ export function MeijoApp() {
       {/* ==================================================================== */}
       {/* DESKTOP FLOATING TOP-RIGHT NAV + LANG + DARK MODE + GOOGLE ACCOUNT   */}
       {/* ==================================================================== */}
-      <header className="fixed right-5 top-3.5 z-40 hidden items-center gap-2 lg:flex">
+      <header className="fixed right-4 top-3.5 z-40 hidden items-center gap-1.5 lg:flex xl:right-5 xl:gap-2">
         {/* Live JST Time Pill */}
         <div
           className="washi-surface border-washi text-ink-muted hidden items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] shadow-xs 2xl:flex"
@@ -1552,7 +1557,7 @@ export function MeijoApp() {
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-semibold transition xl:gap-1.5 xl:px-3.5 ${
                   active
                     ? "bg-[var(--sumi-ink)] text-[var(--washi-card)]"
                     : "text-ink-muted hover:text-ink"
@@ -1630,8 +1635,11 @@ export function MeijoApp() {
         {/* Google Account Pill */}
         <button
           type="button"
-          onClick={() => setAuthModalOpen(true)}
-          className="washi-surface border-washi-strong text-ink inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold shadow-sm transition hover:border-[var(--shuniku)]/60"
+          onClick={() => {
+            setTripModalOpen(false);
+            setAuthModalOpen(true);
+          }}
+          className="washi-surface border-washi-strong text-ink inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs font-semibold shadow-sm transition hover:border-[var(--shuniku)]/60 xl:gap-2 xl:px-3.5"
         >
           {user ? (
             <>
@@ -1647,7 +1655,7 @@ export function MeijoApp() {
                   {user.name.slice(0, 1)}
                 </span>
               )}
-              <span className="max-w-[96px] truncate">{user.name}</span>
+              <span className="max-w-[72px] truncate xl:max-w-[96px]">{user.name}</span>
             </>
           ) : (
             <>
@@ -1667,7 +1675,7 @@ export function MeijoApp() {
             isDesktopSidebarOpen ? "translate-x-0" : "-translate-x-[calc(100%+20px)]"
           }`}
         >
-          <div className="washi-surface border-washi-strong flex h-full w-[400px] flex-col overflow-hidden rounded-2xl border shadow-[0_14px_44px_rgba(0,0,0,0.16)]">
+          <div className="washi-surface border-washi-strong flex h-full w-[344px] flex-col overflow-hidden rounded-2xl border shadow-[0_14px_44px_rgba(0,0,0,0.16)] xl:w-[392px]">
             {!selectedCastle && (
               <div className="border-washi flex shrink-0 items-baseline justify-between border-b px-4 py-3.5">
                 <div className="flex items-baseline gap-2.5">
@@ -1763,8 +1771,10 @@ export function MeijoApp() {
       {activeTab === "map" && (
         <>
           <div
-            className={`pointer-events-none fixed bottom-5 z-10 hidden transition-all duration-300 lg:flex ${
-              isDesktopSidebarOpen ? "left-[432px] right-28" : "left-6 right-28"
+            className={`pointer-events-none fixed bottom-9 z-10 hidden transition-all duration-300 lg:flex ${
+              isDesktopSidebarOpen
+                ? "left-[386px] right-16 xl:left-[432px] xl:right-20"
+                : "left-6 right-16 xl:right-20"
             } items-end justify-start`}
           >
             <div className="washi-surface border-washi-strong pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto rounded-full border px-2 py-1.5 shadow-sm no-scrollbar">
@@ -1861,12 +1871,14 @@ export function MeijoApp() {
             <button
               type="button"
               onClick={() => {
+                setAuthModalOpen(false);
                 setTripModalOpen(true);
                 if (tripPlan.castleIds.length > 0) {
                   setFocusRequest({ type: "fit-trip", nonce: Date.now() });
                 }
               }}
               title={t.tripBtnLabel(tripPlan.castleIds.length)}
+              aria-label={t.tripBtnLabel(tripPlan.castleIds.length)}
               className={`relative inline-flex h-10 w-10 items-center justify-center gap-1.5 rounded-xl border text-[11px] font-semibold shadow-sm transition lg:h-auto lg:w-auto lg:px-3 lg:py-2 ${
                 tripPlan.castleIds.length > 0
                   ? "border-[var(--shuniku)] bg-shuniku text-[#FBF9F3] hover:bg-[var(--shuniku-dark)]"
@@ -1878,7 +1890,10 @@ export function MeijoApp() {
                 {t.tripBtnLabel(tripPlan.castleIds.length)}
               </span>
               {tripPlan.castleIds.length > 0 && (
-                <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[var(--sumi-ink)] px-1 font-tabular text-[9.5px] font-bold text-[var(--washi-card)] lg:hidden">
+                <span
+                  aria-hidden="true"
+                  className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[var(--sumi-ink)] px-1 font-tabular text-[9.5px] font-bold text-[var(--washi-card)] lg:hidden"
+                >
                   {tripPlan.castleIds.length}
                 </span>
               )}
@@ -2012,7 +2027,7 @@ export function MeijoApp() {
 
         {/* Collapsible Mobile Quick Filter Ribbon */}
         {activeTab === "map" && showMobileFilterBar && mobileSheet !== "expanded" && (
-          <div className="mx-auto mt-2 flex max-w-2xl items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+          <div className="scroll-fade-x mx-auto mt-2 flex max-w-2xl items-center gap-1.5 overflow-x-auto pb-1 pr-6 no-scrollbar">
             {[
               {
                 label: t.filterOpenNow,
@@ -2058,8 +2073,9 @@ export function MeijoApp() {
               <button
                 key={chip.label}
                 type="button"
+                aria-pressed={chip.active}
                 onClick={chip.onClick}
-                className={`shrink-0 rounded-full border px-3 py-1 text-[11px] font-semibold shadow-xs ${
+                className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold shadow-xs ${
                   chip.active
                     ? "border-[var(--shuniku)] bg-shuniku text-[#FBF9F3]"
                     : "border-washi-strong bg-washi-card/95 text-ink-muted"
@@ -2142,7 +2158,7 @@ export function MeijoApp() {
                 )}
               </button>
 
-              <div className="flex shrink-0 items-center gap-2">
+              <div className="flex shrink-0 items-center gap-1">
                 <button
                   type="button"
                   onClick={() => {
@@ -2151,7 +2167,7 @@ export function MeijoApp() {
                     setMobileSheet(next);
                     if (next === "expanded") setShowMobileFilterBar(false);
                   }}
-                  className="text-ink-muted hover:text-ink inline-flex items-center gap-0.5 rounded-lg px-1.5 py-0.5 text-[11.5px] font-medium"
+                  className="text-ink-muted hover:bg-[var(--washi-tint)] hover:text-ink inline-flex min-h-[32px] items-center gap-0.5 rounded-lg px-2 py-1 text-xs font-medium transition"
                 >
                   {mobileSheet === "expanded" ? (
                     <>
@@ -2169,10 +2185,10 @@ export function MeijoApp() {
                   <button
                     type="button"
                     onClick={() => setSelectedCastle(null)}
-                    className="text-ink-soft hover:text-ink rounded-full p-1"
+                    className="text-ink-soft hover:bg-[var(--washi-tint)] hover:text-ink inline-flex h-8 w-8 items-center justify-center rounded-full transition"
                     aria-label="Close preview"
                   >
-                    <X className="h-3.5 w-3.5" />
+                    <X className="h-4 w-4" />
                   </button>
                 )}
               </div>
@@ -2180,54 +2196,45 @@ export function MeijoApp() {
           </div>
 
           {mobileSheet === "collapsed" && selectedCastle ? (
-            <div
-              role="button"
-              tabIndex={0}
-              onClick={() => {
-                setMobileSheet("expanded");
-                setShowMobileFilterBar(false);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  setMobileSheet("expanded");
-                  setShowMobileFilterBar(false);
-                }
-              }}
-              className="flex cursor-pointer items-center gap-3 px-4 py-2.5"
-            >
-              <div className="border-washi relative h-14 w-16 shrink-0 overflow-hidden rounded-xl border">
-                <CastleImage
-                  castle={selectedCastle}
-                  locale={locale}
-                  userPhotoUrl={checkIns[selectedCastle.id]?.photos?.[0]?.dataUrl}
-                  aspectClass="h-full w-full"
-                />
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-ink truncate text-xs font-medium">
-                  {t.stampLabelPrefix}
-                  {selectedCastle.stamps[0]
-                    ? getStampSpotName(selectedCastle.stamps[0], locale)
-                    : ""}
-                </p>
-                <p className="text-ink-soft mt-1 text-[11px]">
-                  {t.tapExpandHint}
-                </p>
-              </div>
+            <div className="flex items-center gap-3 px-4 py-2.5">
               <button
                 type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setCheckInModalCastle(selectedCastle);
+                onClick={() => {
+                  setMobileSheet("expanded");
+                  setShowMobileFilterBar(false);
                 }}
-                className="bg-shuniku inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2.5 text-xs font-semibold text-[#FBF9F3]"
+                className="flex min-w-0 flex-1 items-center gap-3 text-left"
+              >
+                <div className="border-washi relative h-14 w-16 shrink-0 overflow-hidden rounded-xl border">
+                  <CastleImage
+                    castle={selectedCastle}
+                    locale={locale}
+                    userPhotoUrl={checkIns[selectedCastle.id]?.photos?.[0]?.dataUrl}
+                    aspectClass="h-full w-full"
+                  />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-ink truncate text-xs font-medium">
+                    {t.stampLabelPrefix}
+                    {selectedCastle.stamps[0]
+                      ? getStampSpotName(selectedCastle.stamps[0], locale)
+                      : ""}
+                  </p>
+                  <p className="text-ink-soft mt-1 text-[11px]">
+                    {t.tapExpandHint}
+                  </p>
+                </div>
+              </button>
+              <button
+                type="button"
+                onClick={() => setCheckInModalCastle(selectedCastle)}
+                className="bg-shuniku inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2.5 text-xs font-semibold text-[#FBF9F3]"
               >
                 <Stamp className="h-3.5 w-3.5" />
                 {checkIns[selectedCastle.id] ? t.stampedShort : t.quickStampBtn}
               </button>
             </div>
-          ) : (
+          ) : mobileSheet === "expanded" ? (
             <div className="min-h-0 flex-1">
               {selectedCastle ? (
                 <CastleDetailCard
@@ -2262,7 +2269,7 @@ export function MeijoApp() {
                 renderCastleList()
               )}
             </div>
-          )}
+          ) : null}
         </div>
       )}
 

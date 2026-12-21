@@ -312,6 +312,9 @@ export function CheckInModal({
       }}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="checkin-modal-title"
         className="washi-surface border-washi-strong relative flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden overscroll-contain rounded-t-3xl border pb-[env(safe-area-inset-bottom,0px)] shadow-2xl sm:rounded-2xl sm:pb-0"
         onClick={(e) => e.stopPropagation()}
       >
@@ -342,7 +345,10 @@ export function CheckInModal({
               NO.{castle.code} ·{" "}
               {castle.series === "100" ? t.metric100 : t.metricZoku}
             </p>
-            <h2 className="text-ink truncate font-editorial text-lg font-bold">
+            <h2
+              id="checkin-modal-title"
+              className="text-ink truncate font-editorial text-lg font-bold"
+            >
               {existing
                 ? t.checkInEditTitle(displayName)
                 : t.checkInNewTitle(displayName)}
@@ -351,18 +357,19 @@ export function CheckInModal({
           <button
             type="button"
             onClick={onClose}
-            className="text-ink-muted rounded-lg p-1.5 transition hover:bg-[var(--washi-tint)]"
+            className="text-ink-muted inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition hover:bg-[var(--washi-tint)] hover:text-ink"
             aria-label="Close"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        {/* Form Body */}
+        {/* Form Body + Sticky Save Footer */}
         <form
           onSubmit={handleSubmit}
-          className="flex-1 space-y-5 overflow-y-auto px-5 py-5 washi-scroll"
+          className="flex min-h-0 flex-1 flex-col overflow-hidden"
         >
+          <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5 washi-scroll">
           {/* Preview Seal + Real Physical Stamp Scan + Date & GPS Verify */}
           <div className="border-washi bg-washi-base/85 flex items-start gap-4 rounded-xl border p-3.5">
             <div className="flex shrink-0 flex-col items-center gap-1.5">
@@ -376,7 +383,7 @@ export function CheckInModal({
               <button
                 type="button"
                 onClick={() => stampScanRef.current?.click()}
-                className="border-washi-strong bg-washi-card text-ink-muted hover:border-[var(--shuniku)] hover:text-shuniku rounded-md border px-2 py-0.5 text-[10px] font-medium transition"
+                className="border-washi-strong bg-washi-card text-ink-muted hover:border-[var(--shuniku)] hover:text-shuniku rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition"
               >
                 {stampPhotoUrl ? t.changeStampBtn : t.scanStampBtn}
               </button>
@@ -428,7 +435,7 @@ export function CheckInModal({
               <button
                 type="button"
                 onClick={handleGpsVerify}
-                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
                   verifiedByGps
                     ? "border-[var(--tokiwa)]/40 bg-[var(--tokiwa-tint)] text-[var(--tokiwa)]"
                     : "border-washi-strong bg-washi-card text-ink-muted hover:text-ink"
@@ -619,10 +626,12 @@ export function CheckInModal({
                   type="button"
                   disabled={uploading}
                   onClick={() => gojoinRef.current?.click()}
-                  className="border-washi-strong bg-washi-base text-ink-muted flex aspect-[2/3] flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed p-3 text-center transition hover:border-[var(--shuniku)] hover:text-shuniku"
+                  className={`border-washi-strong bg-washi-base text-ink-muted flex flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed p-3 text-center transition hover:border-[var(--shuniku)] hover:text-shuniku ${
+                    gojoin.length === 0 ? "col-span-2 h-24" : "min-h-[120px]"
+                  }`}
                 >
                   <ScrollText className="h-4 w-4" />
-                  <span className="text-[11px] font-medium">
+                  <span className="text-xs font-medium">
                     {uploading ? t.processingPhoto : t.gojoinAddBtn}
                   </span>
                 </button>
@@ -652,7 +661,7 @@ export function CheckInModal({
                     key={tagId}
                     type="button"
                     onClick={() => toggleFieldTag(tagId)}
-                    className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
+                    className={`rounded-full border px-3 py-1.5 text-[11.5px] font-medium transition ${
                       active
                         ? "border-[var(--shuniku)] bg-shuniku-tint text-shuniku"
                         : "border-washi bg-washi-card text-ink-muted hover:text-ink"
@@ -680,7 +689,7 @@ export function CheckInModal({
                       key={w.id}
                       type="button"
                       onClick={() => setWeather(w.id)}
-                      className={`inline-flex items-center justify-center gap-1 rounded-lg border py-1.5 text-[11px] font-medium transition ${
+                      className={`inline-flex items-center justify-center gap-1 rounded-lg border py-2 text-xs font-medium transition ${
                         active
                           ? "border-[var(--sumi-ink)] bg-[var(--sumi-ink)] text-[var(--washi-card)]"
                           : "border-washi bg-washi-card text-ink-muted hover:border-[var(--washi-line-strong)]"
@@ -698,13 +707,13 @@ export function CheckInModal({
               <label className="text-ink block text-xs font-semibold">
                 {t.ratingLabel}
               </label>
-              <div className="border-washi bg-washi-base/70 mt-2 flex items-center gap-1.5 rounded-xl border px-3 py-2">
+              <div className="border-washi bg-washi-base/70 mt-2 flex items-center gap-1 rounded-xl border px-2 py-1">
                 {([1, 2, 3, 4, 5] as const).map((star) => (
                   <button
                     key={star}
                     type="button"
                     onClick={() => setRating(star)}
-                    className="p-0.5 transition hover:scale-110"
+                    className="inline-flex h-10 w-10 items-center justify-center rounded-lg transition hover:bg-[var(--washi-tint)]"
                     aria-label={`${star}`}
                   >
                     <Star
@@ -716,7 +725,7 @@ export function CheckInModal({
                     />
                   </button>
                 ))}
-                <span className="text-ink-muted ml-auto font-tabular text-xs font-semibold">
+                <span className="text-ink-muted ml-auto pr-1.5 font-tabular text-xs font-semibold">
                   {rating}.0
                 </span>
               </div>
@@ -744,8 +753,10 @@ export function CheckInModal({
             />
           </div>
 
-          {/* Footer Buttons */}
-          <div className="flex items-center gap-2.5 pt-1">
+          </div>
+
+          {/* Sticky Footer Buttons — Always reachable without scrolling */}
+          <div className="border-washi bg-washi-card/95 flex shrink-0 items-center gap-2.5 border-t px-5 py-3.5 backdrop-blur-sm">
             {existing && onDelete && (
               <button
                 type="button"

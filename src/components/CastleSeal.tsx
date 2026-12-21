@@ -118,8 +118,12 @@ export function CastleSeal({
     );
   }
 
-  const inkColor = stamped ? "var(--shuniku)" : "var(--washi-line-strong)";
-  const shortName = castle.nameZh.replace(/跡群|（.*）|\(.*\)/g, "").slice(0, 5);
+  const inkColor = stamped ? "var(--shuniku)" : "var(--sumi-soft)";
+  const cleanedName = castle.nameZh.replace(/跡群|（.*）|\(.*\)/g, "").trim();
+  const shortName = cleanedName.length > 7 ? cleanedName.slice(0, 6) : cleanedName;
+  const nameFontSize =
+    shortName.length >= 6 ? "9.5" : shortName.length === 5 ? "11.5" : "14.5";
+  const nameLetterSpacing = shortName.length >= 6 ? "0.3" : "1.2";
   const kanjiNo = toKanjiNumber(castle.id);
 
   const renderOuterBorder = () => {
@@ -188,7 +192,7 @@ export function CastleSeal({
             stamped && !animate
               ? `rotate(${((castle.id % 7) - 3) * 1.4}deg)`
               : undefined,
-          opacity: stamped ? 0.95 : 0.72,
+          opacity: stamped ? 0.96 : 0.84,
         }}
         role="img"
         aria-label={stamped ? `${castle.nameZh} Digital Commemorative Seal` : `${castle.nameZh} Unstamped Seal`}
@@ -240,9 +244,9 @@ export function CastleSeal({
             y="88"
             textAnchor="middle"
             fill={inkColor}
-            fontSize={shortName.length >= 5 ? "12" : "14.5"}
+            fontSize={nameFontSize}
             fontWeight="700"
-            letterSpacing="1.2"
+            letterSpacing={nameLetterSpacing}
             style={{ fontFamily: "var(--font-mincho), serif" }}
           >
             {shortName}

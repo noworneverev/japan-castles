@@ -406,22 +406,33 @@ export function ConquestDashboard({
   return (
     <div className="washi-paper h-full w-full overflow-y-auto overscroll-contain pt-[calc(env(safe-area-inset-top,0px)+76px)] pb-[calc(env(safe-area-inset-bottom,0px)+84px)] lg:pt-20 lg:pb-12 washi-scroll">
       <div className="mx-auto max-w-6xl space-y-8 px-4 sm:px-6 lg:px-8">
-        {/* Clean Editorial Header */}
-        <header className="border-washi flex flex-col justify-between gap-4 border-b pb-5 md:flex-row md:items-end">
+        {/* Clean Editorial Header with Co-located Share Card Signature + Export CTA */}
+        <div className="border-washi flex flex-col justify-between gap-4 border-b pb-5 md:flex-row md:items-end">
           <h1 className="text-ink font-editorial text-2xl font-bold sm:text-3xl">
             {t.conquestTitle}
           </h1>
 
-          <button
-            type="button"
-            disabled={exporting}
-            onClick={handleDownloadShareCard}
-            className="bg-shuniku inline-flex items-center gap-2 self-start rounded-xl px-4 py-2.5 text-xs font-semibold tracking-wider text-[#FBF9F3] shadow-xs transition hover:bg-[var(--shuniku-dark)] md:self-auto"
-          >
-            <Download className="h-4 w-4" />
-            {exporting ? t.exportingCardBtn : t.exportCardBtn}
-          </button>
-        </header>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <input
+              type="text"
+              maxLength={28}
+              value={customTitleName}
+              onChange={(e) => setCustomTitleName(e.target.value)}
+              aria-label={t.cardSignatureLabel}
+              placeholder={`${t.cardSignatureLabel}：${user?.name || t.cardSignaturePlaceholder}`}
+              className="border-washi-strong bg-washi-card text-ink placeholder:text-ink-soft min-h-[40px] w-full rounded-xl border px-3 py-2 text-[16px] sm:w-52 sm:text-xs focus:border-[var(--shuniku)] focus:outline-none"
+            />
+            <button
+              type="button"
+              disabled={exporting}
+              onClick={handleDownloadShareCard}
+              className="bg-shuniku inline-flex min-h-[40px] shrink-0 items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold tracking-wider text-[#FBF9F3] shadow-xs transition hover:bg-[var(--shuniku-dark)]"
+            >
+              <Download className="h-4 w-4" />
+              {exporting ? t.exportingCardBtn : t.exportCardBtn}
+            </button>
+          </div>
+        </div>
 
         {/* Primary Progress & Metrics */}
         <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
@@ -450,26 +461,12 @@ export function ConquestDashboard({
                   }}
                 />
               </div>
-              <div className="text-ink-muted mt-3 flex items-center justify-between text-[11.5px]">
+              <div className="text-ink-muted mt-3 flex items-center justify-between text-xs">
                 <span>{t.prefecturesVisited(stats.conqueredPrefs)}</span>
-                <span className="font-tabular font-semibold text-[var(--tokiwa)]">
+                <span className="font-semibold text-[var(--tokiwa)]">
                   {t.prefecturesFull(stats.fullyConqueredPrefs)}
                 </span>
               </div>
-            </div>
-
-            <div className="border-washi mt-6 border-t pt-4">
-              <label className="text-ink-muted block text-[11px] font-medium">
-                {t.cardSignatureLabel}
-              </label>
-              <input
-                type="text"
-                maxLength={28}
-                value={customTitleName}
-                onChange={(e) => setCustomTitleName(e.target.value)}
-                placeholder={user?.name || t.cardSignaturePlaceholder}
-                className="border-washi-strong bg-washi-base text-ink placeholder:text-ink-soft mt-1.5 w-full rounded-xl border px-3 py-2 text-[16px] sm:text-xs focus:border-[var(--shuniku)] focus:outline-none"
-              />
             </div>
           </div>
 
