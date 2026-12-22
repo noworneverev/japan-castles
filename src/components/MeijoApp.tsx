@@ -1454,6 +1454,8 @@ export function MeijoApp() {
           <StampBookView
             castles={CASTLES}
             locale={locale}
+            themeMode={themeMode}
+            user={user}
             checkIns={checkIns}
             onSelectOnMap={handleSelectCastle}
             onOpenCheckIn={(c) => setCheckInModalCastle(c)}

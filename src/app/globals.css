@@ -216,6 +216,73 @@ html.dark .washi-paper {
   animation: inkRipple 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+/* Tactile Passport Booklet Spine & Smooth Page Turn */
+@keyframes pageTurnNext {
+  0% {
+    opacity: 0.45;
+    transform: translateX(14px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes pageTurnPrev {
+  0% {
+    opacity: 0.45;
+    transform: translateX(-14px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.animate-page-next {
+  animation: pageTurnNext 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-page-prev {
+  animation: pageTurnPrev 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.passport-gutter-left {
+  background-image: linear-gradient(
+    to left,
+    rgba(26, 25, 22, 0.085) 0%,
+    rgba(26, 25, 22, 0.025) 14px,
+    transparent 34px
+  );
+}
+
+.passport-gutter-right {
+  background-image: linear-gradient(
+    to right,
+    rgba(26, 25, 22, 0.075) 0%,
+    rgba(26, 25, 22, 0.02) 14px,
+    transparent 34px
+  );
+}
+
+html.dark .passport-gutter-left {
+  background-image: linear-gradient(
+    to left,
+    rgba(0, 0, 0, 0.36) 0%,
+    rgba(0, 0, 0, 0.12) 14px,
+    transparent 34px
+  );
+}
+
+html.dark .passport-gutter-right {
+  background-image: linear-gradient(
+    to right,
+    rgba(0, 0, 0, 0.32) 0%,
+    rgba(0, 0, 0, 0.1) 14px,
+    transparent 34px
+  );
+}
+
 /* MapLibre custom editorial theme overrides (Day + Sumi-Night) */
 .maplibregl-canvas {
   outline: none;

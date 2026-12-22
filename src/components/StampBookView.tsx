@@ -12,11 +12,13 @@ import {
   X,
 } from "lucide-react";
 import type {
+  AuthUser,
   Castle,
   CheckInRecord,
   GojoinEntry,
   Locale,
   RegionId,
+  ThemeMode,
 } from "@/types/castle";
 import { REGIONS } from "@/data/castles";
 import { REGION_NAMES, UI_COPY } from "@/lib/i18n/translations";
@@ -26,10 +28,13 @@ import {
   getPrefectureName,
 } from "@/lib/i18n/castleText";
 import { CastleSeal } from "./CastleSeal";
+import { CastlePassportView } from "./CastlePassportView";
 
 interface StampBookViewProps {
   castles: Castle[];
   locale: Locale;
+  themeMode: ThemeMode;
+  user: AuthUser | null;
   checkIns: Record<number, CheckInRecord>;
   onSelectOnMap: (castle: Castle) => void;
   onOpenCheckIn: (castle: Castle) => void;
@@ -38,12 +43,16 @@ interface StampBookViewProps {
 export function StampBookView({
   castles,
   locale,
+  themeMode,
+  user,
   checkIns,
   onSelectOnMap,
   onOpenCheckIn,
 }: StampBookViewProps) {
   const t = UI_COPY[locale];
-  const [viewMode, setViewMode] = useState<"stamps" | "gojoin">("stamps");
+  const [viewMode, setViewMode] = useState<"passport" | "stamps" | "gojoin">(
+    "passport"
+  );
   const [seriesTab, setSeriesTab] = useState<"all" | "100" | "zoku100">("all");
   const [statusTab, setStatusTab] = useState<"all" | "stamped" | "unstamped">("all");
   const [regionFilter, setRegionFilter] = useState<RegionId | "all">("all");
@@ -109,13 +118,28 @@ export function StampBookView({
     <div className="washi-paper h-full w-full overflow-y-auto overscroll-contain pt-[calc(env(safe-area-inset-top,0px)+76px)] pb-[calc(env(safe-area-inset-bottom,0px)+84px)] lg:pt-20 lg:pb-12 washi-scroll">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         {/* Minimal Header (div instead of duplicate banner landmark) */}
-        <div className="border-washi flex flex-col justify-between gap-4 border-b pb-5 md:flex-row md:items-end">
+        <div
+          className={`border-washi flex flex-col justify-between gap-4 border-b md:flex-row md:items-end ${
+            viewMode === "passport" ? "pb-3.5" : "pb-5"
+          }`}
+        >
           <div>
             <div className="flex flex-wrap items-center gap-3">
               <h1 className="text-ink font-editorial text-2xl font-bold sm:text-3xl">
                 {t.stampbookTitle}
               </h1>
-              <div className="bg-washi-tint inline-flex rounded-full p-0.5">
+              <div className="bg-washi-tint inline-flex flex-wrap items-center rounded-full p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setViewMode("passport")}
+                  className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
+                    viewMode === "passport"
+                      ? "bg-shuniku text-[#FBF9F3]"
+                      : "text-ink-muted hover:text-ink"
+                  }`}
+                >
+                  {t.stampbookModePassport}
+                </button>
                 <button
                   type="button"
                   onClick={() => setViewMode("stamps")}
@@ -150,119 +174,135 @@ export function StampBookView({
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
-            <div className="border-washi bg-washi-card rounded-xl border px-4 py-2.5 text-right">
-              <p className="text-ink-soft text-[10px] tracking-wider">{t.metric100}</p>
-              <p className="text-ink font-tabular text-lg font-bold">
-                <span className="text-shuniku">{stamped100}</span>
-                <span className="text-ink-soft text-xs font-normal"> / 100</span>
-              </p>
+          {viewMode !== "passport" && (
+            <div className="flex items-center gap-3">
+              <div className="border-washi bg-washi-card rounded-xl border px-4 py-2.5 text-right">
+                <p className="text-ink-soft text-[10px] tracking-wider">{t.metric100}</p>
+                <p className="text-ink font-tabular text-lg font-bold">
+                  <span className="text-shuniku">{stamped100}</span>
+                  <span className="text-ink-soft text-xs font-normal"> / 100</span>
+                </p>
+              </div>
+              <div className="border-washi bg-washi-card rounded-xl border px-4 py-2.5 text-right">
+                <p className="text-ink-soft text-[10px] tracking-wider">{t.metricZoku}</p>
+                <p className="text-aizome font-tabular text-lg font-bold">
+                  <span className="text-shuniku">{stampedZoku}</span>
+                  <span className="text-ink-soft text-xs font-normal"> / 100</span>
+                </p>
+              </div>
             </div>
-            <div className="border-washi bg-washi-card rounded-xl border px-4 py-2.5 text-right">
-              <p className="text-ink-soft text-[10px] tracking-wider">{t.metricZoku}</p>
-              <p className="text-aizome font-tabular text-lg font-bold">
-                <span className="text-shuniku">{stampedZoku}</span>
-                <span className="text-ink-soft text-xs font-normal"> / 100</span>
-              </p>
-            </div>
-          </div>
+          )}
         </div>
 
-        {/* Filter Toolbar (Grouped pill tracks — no orphaned pipe wrap!) */}
-        <div className="mt-5 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="bg-washi-tint inline-flex items-center rounded-full p-0.5">
-              {(
-                [
-                  { id: "all", label: t.filterAll200 },
-                  { id: "100", label: t.metric100 },
-                  { id: "zoku100", label: t.metricZoku },
-                ] as const
-              ).map((tab) => (
+        {/* Filter Toolbar & Region Chips (only for flat Stamp Grid & Gojoin Gallery) */}
+        {viewMode !== "passport" && (
+          <>
+            <div className="mt-5 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="bg-washi-tint inline-flex items-center rounded-full p-0.5">
+                  {(
+                    [
+                      { id: "all", label: t.filterAll200 },
+                      { id: "100", label: t.metric100 },
+                      { id: "zoku100", label: t.metricZoku },
+                    ] as const
+                  ).map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setSeriesTab(tab.id)}
+                      className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                        seriesTab === tab.id
+                          ? "bg-[var(--sumi-ink)] text-[var(--washi-card)]"
+                          : "text-ink-muted hover:text-ink"
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+
+                {viewMode === "stamps" && (
+                  <div className="bg-washi-tint inline-flex items-center rounded-full p-0.5">
+                    {(
+                      [
+                        { id: "all", label: t.filterStatusAll },
+                        { id: "stamped", label: t.filterStamped },
+                        { id: "unstamped", label: t.filterUnstamped },
+                      ] as const
+                    ).map((st) => (
+                      <button
+                        key={st.id}
+                        type="button"
+                        onClick={() => setStatusTab(st.id)}
+                        className={`rounded-full px-3 py-1.5 text-xs font-medium transition ${
+                          statusTab === st.id
+                            ? "bg-shuniku text-[#FBF9F3] font-semibold"
+                            : "text-ink-muted hover:text-ink"
+                        }`}
+                      >
+                        {st.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="relative w-full md:w-64">
+                <Search className="text-ink-soft pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder={t.stampbookSearchPlaceholder}
+                  className="border-washi-strong bg-washi-card text-ink placeholder:text-ink-soft w-full rounded-full border py-1.5 pl-9 pr-3 text-[16px] sm:text-xs focus:border-[var(--shuniku)] focus:outline-none"
+                />
+              </div>
+            </div>
+
+            {/* Region Filter Chips with right-edge scroll fade affordance */}
+            <div className="scroll-fade-x mt-3 flex items-center gap-1.5 overflow-x-auto pb-1 pr-6 no-scrollbar">
+              <button
+                type="button"
+                onClick={() => setRegionFilter("all")}
+                className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                  regionFilter === "all"
+                    ? "bg-washi-tint text-ink font-semibold"
+                    : "text-ink-muted hover:bg-[var(--washi-tint)]/60"
+                }`}
+              >
+                {t.allJapan}
+              </button>
+              {REGIONS.map((reg) => (
                 <button
-                  key={tab.id}
+                  key={reg.id}
                   type="button"
-                  onClick={() => setSeriesTab(tab.id)}
-                  className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-                    seriesTab === tab.id
-                      ? "bg-[var(--sumi-ink)] text-[var(--washi-card)]"
-                      : "text-ink-muted hover:text-ink"
+                  onClick={() => setRegionFilter(reg.id)}
+                  className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                    regionFilter === reg.id
+                      ? "bg-washi-tint text-ink font-semibold"
+                      : "text-ink-muted hover:bg-[var(--washi-tint)]/60"
                   }`}
                 >
-                  {tab.label}
+                  {REGION_NAMES[locale][reg.id]}
                 </button>
               ))}
             </div>
+          </>
+        )}
 
-            {viewMode === "stamps" && (
-              <div className="bg-washi-tint inline-flex items-center rounded-full p-0.5">
-                {(
-                  [
-                    { id: "all", label: t.filterStatusAll },
-                    { id: "stamped", label: t.filterStamped },
-                    { id: "unstamped", label: t.filterUnstamped },
-                  ] as const
-                ).map((st) => (
-                  <button
-                    key={st.id}
-                    type="button"
-                    onClick={() => setStatusTab(st.id)}
-                    className={`rounded-full px-3 py-1.5 text-xs font-medium transition ${
-                      statusTab === st.id
-                        ? "bg-shuniku text-[#FBF9F3] font-semibold"
-                        : "text-ink-muted hover:text-ink"
-                    }`}
-                  >
-                    {st.label}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
-          <div className="relative w-full md:w-64">
-            <Search className="text-ink-soft pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2" />
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={t.stampbookSearchPlaceholder}
-              className="border-washi-strong bg-washi-card text-ink placeholder:text-ink-soft w-full rounded-full border py-1.5 pl-9 pr-3 text-[16px] sm:text-xs focus:border-[var(--shuniku)] focus:outline-none"
-            />
-          </div>
-        </div>
-
-        {/* Region Filter Chips with right-edge scroll fade affordance */}
-        <div className="scroll-fade-x mt-3 flex items-center gap-1.5 overflow-x-auto pb-1 pr-6 no-scrollbar">
-          <button
-            type="button"
-            onClick={() => setRegionFilter("all")}
-            className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-              regionFilter === "all"
-                ? "bg-washi-tint text-ink font-semibold"
-                : "text-ink-muted hover:bg-[var(--washi-tint)]/60"
-            }`}
-          >
-            {t.allJapan}
-          </button>
-          {REGIONS.map((reg) => (
-            <button
-              key={reg.id}
-              type="button"
-              onClick={() => setRegionFilter(reg.id)}
-              className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-                regionFilter === reg.id
-                  ? "bg-washi-tint text-ink font-semibold"
-                  : "text-ink-muted hover:bg-[var(--washi-tint)]/60"
-              }`}
-            >
-              {REGION_NAMES[locale][reg.id]}
-            </button>
-          ))}
-        </div>
-
-        {/* Digital Gojoin Album OR Stamp Notebook Grid */}
-        {viewMode === "gojoin" ? (
+        {/* Castle Passport Booklet OR Digital Gojoin Album OR Stamp Notebook Grid */}
+        {viewMode === "passport" ? (
+          <CastlePassportView
+            castles={castles}
+            locale={locale}
+            themeMode={themeMode}
+            user={user}
+            checkIns={checkIns}
+            onSelectOnMap={onSelectOnMap}
+            onOpenCheckIn={onOpenCheckIn}
+          />
+        ) : viewMode === "gojoin" ? (
           gojoinGallery.length === 0 ? (
             <div className="washi-surface border-washi mt-10 rounded-2xl border py-14 px-6 text-center">
               <ScrollText className="text-ink-soft mx-auto h-7 w-7 opacity-60" />
