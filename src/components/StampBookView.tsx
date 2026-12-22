@@ -119,8 +119,8 @@ export function StampBookView({
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         {/* Minimal Header (div instead of duplicate banner landmark) */}
         <div
-          className={`border-washi flex flex-col justify-between gap-4 border-b md:flex-row md:items-end ${
-            viewMode === "passport" ? "pb-3.5" : "pb-5"
+          className={`border-washi flex flex-col justify-between gap-3 md:flex-row md:items-end ${
+            viewMode === "passport" ? "pb-2" : "border-b pb-5"
           }`}
         >
           <div>
@@ -169,9 +169,11 @@ export function StampBookView({
                 </button>
               </div>
             </div>
-            <p className="text-ink-soft mt-1.5 text-[11.5px]">
-              {t.stampbookNote}
-            </p>
+            {viewMode !== "passport" && (
+              <p className="text-ink-soft mt-1.5 text-[11.5px]">
+                {t.stampbookNote}
+              </p>
+            )}
           </div>
 
           {viewMode !== "passport" && (

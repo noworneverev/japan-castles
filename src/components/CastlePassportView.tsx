@@ -8,8 +8,6 @@ import {
   CheckCircle2,
   Camera,
   Download,
-  Award,
-  BookOpen,
 } from "lucide-react";
 import type {
   AuthUser,
@@ -47,6 +45,14 @@ type LogicalPage =
     }
   | { kind: "cert" };
 
+interface ActiveFlip {
+  id: number;
+  fromIdx: number;
+  toIdx: number;
+  dir: "next" | "prev";
+  mode: "desktop" | "mobile";
+}
+
 const RANK_THRESHOLDS = [0, 10, 30, 50, 100] as const;
 
 function getRankInfo(count: number, ranks: [string, string, string, string, string]) {
@@ -81,25 +87,33 @@ export function CastlePassportView({
 }: CastlePassportViewProps) {
   const t = UI_COPY[locale];
   const [volume, setVolume] = useState<PassportVolume>("100");
-  // Logical page index (0 = Cover, 1 = Holder, 2..N-2 = Castle Pages, N-1 = Cert)
-  // Desktop shows spread [evenIdx, evenIdx + 1]; Mobile shows single page [pageIdx].
   const [pageIdx, setPageIdx] = useState(0);
-  const [turnDir, setTurnDir] = useState<"next" | "prev">("next");
-  const [turnNonce, setTurnNonce] = useState(0);
+  const [flip, setFlip] = useState<ActiveFlip | null>(null);
   const [isDesktop, setIsDesktop] = useState(false);
   const [exporting, setExporting] = useState(false);
 
+  const flipIdRef = useRef(0);
+  const flipTimerRef = useRef<number | null>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
     const mq = window.matchMedia("(min-width: 1024px)");
-    const sync = () => setIsDesktop(mq.matches);
+    const sync = () => {
+      setIsDesktop(mq.matches);
+      setFlip(null);
+    };
     sync();
     mq.addEventListener("change", sync);
     return () => mq.removeEventListener("change", sync);
   }, []);
 
-  // Official physical booklet cadence: Top 100 = 6 per page (2x3), Continued 100 = 4 per page (2x2)
+  useEffect(() => {
+    return () => {
+      if (flipTimerRef.current) window.clearTimeout(flipTimerRef.current);
+    };
+  }, []);
+
+  // Physical booklet cadence: Top 100 = 6 per page (2x3), Continued 100 = 4 per page (2x2)
   const perPage = volume === "100" ? 6 : 4;
 
   const volumeCastles = useMemo(
@@ -128,7 +142,6 @@ export function CastlePassportView({
   const totalPages = pages.length; // 20 (Vol I -> 10 spreads) | 28 (Vol II -> 14 spreads)
   const totalSpreads = Math.ceil(totalPages / 2);
 
-  // Align active index cleanly when toggling desktop <-> mobile
   const activeSpreadIdx = Math.min(
     totalSpreads - 1,
     Math.floor(pageIdx / 2)
@@ -138,12 +151,29 @@ export function CastlePassportView({
   const goToPage = useCallback(
     (targetPageIdx: number) => {
       const clamped = Math.max(0, Math.min(totalPages - 1, targetPageIdx));
-      const normalized = isDesktop ? Math.floor(clamped / 2) * 2 : clamped;
-      setTurnDir(normalized >= pageIdx ? "next" : "prev");
-      setPageIdx(normalized);
-      setTurnNonce((n) => n + 1);
+      const target = isDesktop ? Math.floor(clamped / 2) * 2 : clamped;
+      const current = isDesktop ? activeSpreadIdx * 2 : activeMobileIdx;
+      if (target === current) return;
+
+      if (flipTimerRef.current) {
+        window.clearTimeout(flipTimerRef.current);
+        flipTimerRef.current = null;
+      }
+
+      const dir: "next" | "prev" = target > current ? "next" : "prev";
+      const mode: "desktop" | "mobile" = isDesktop ? "desktop" : "mobile";
+      const nextId = ++flipIdRef.current;
+
+      setPageIdx(target);
+      setFlip({ id: nextId, fromIdx: current, toIdx: target, dir, mode });
+
+      const duration = mode === "desktop" ? 590 : 470;
+      flipTimerRef.current = window.setTimeout(() => {
+        setFlip((curr) => (curr && curr.id === nextId ? null : curr));
+        flipTimerRef.current = null;
+      }, duration);
     },
-    [totalPages, isDesktop, pageIdx]
+    [totalPages, isDesktop, activeSpreadIdx, activeMobileIdx]
   );
 
   const stepPage = useCallback(
@@ -152,22 +182,23 @@ export function CastlePassportView({
       const base = isDesktop ? activeSpreadIdx * 2 : activeMobileIdx;
       const next = base + delta * step;
       if (next < 0 || next >= totalPages) return;
-      setTurnDir(delta > 0 ? "next" : "prev");
-      setPageIdx(next);
-      setTurnNonce((n) => n + 1);
+      goToPage(next);
     },
-    [isDesktop, activeSpreadIdx, activeMobileIdx, totalPages]
+    [isDesktop, activeSpreadIdx, activeMobileIdx, totalPages, goToPage]
   );
 
   const handleSwitchVolume = (nextVol: PassportVolume) => {
     if (nextVol === volume) return;
+    if (flipTimerRef.current) {
+      window.clearTimeout(flipTimerRef.current);
+      flipTimerRef.current = null;
+    }
+    setFlip(null);
     setVolume(nextVol);
     setPageIdx(0);
-    setTurnDir("next");
-    setTurnNonce((n) => n + 1);
   };
 
-  // Keyboard arrow flipping (when not focused in an input)
+  // Keyboard arrow flipping
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
@@ -184,7 +215,15 @@ export function CastlePassportView({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [stepPage]);
 
-  // Volume statistics (stamped count, first visit date, GPS count, physical stamps, per-region progress)
+  const stamped100Count = useMemo(
+    () => castles.filter((c) => c.series === "100" && checkIns[c.id]).length,
+    [castles, checkIns]
+  );
+  const stampedZokuCount = useMemo(
+    () => castles.filter((c) => c.series === "zoku100" && checkIns[c.id]).length,
+    [castles, checkIns]
+  );
+
   const volumeStats = useMemo(() => {
     const stampedRecords: { castle: Castle; record: CheckInRecord }[] = [];
     for (const c of volumeCastles) {
@@ -196,7 +235,6 @@ export function CastlePassportView({
       .filter(Boolean)
       .sort();
     const firstDate = sortedDates[0] || null;
-    const latestDate = sortedDates[sortedDates.length - 1] || null;
     const physicalStampCount = stampedRecords.filter((x) =>
       Boolean(x.record.stampPhotoUrl)
     ).length;
@@ -222,7 +260,6 @@ export function CastlePassportView({
     return {
       stampedCount: stampedRecords.length,
       firstDate,
-      latestDate,
       physicalStampCount,
       gpsCount,
       regionBreakdown,
@@ -234,7 +271,6 @@ export function CastlePassportView({
     [volumeStats.stampedCount, t.passportCertRanks]
   );
 
-  // Determine which region tab is currently active for visual bookmark highlight
   const activeRegionsOnView = useMemo(() => {
     const visiblePages: LogicalPage[] = isDesktop
       ? [pages[activeSpreadIdx * 2], pages[activeSpreadIdx * 2 + 1]].filter(Boolean)
@@ -252,18 +288,65 @@ export function CastlePassportView({
 
   const isVol1 = volume === "100";
   const accentText = isVol1 ? "text-shuniku" : "text-aizome";
-  const accentBg = isVol1 ? "bg-shuniku" : "bg-[#29425B] dark:bg-[#2F5376]";
-  const coverStyle = isVol1
-    ? "bg-gradient-to-br from-[#6E2219] via-[#7E281E] to-[#561912] text-[#FBF5E8] border-[#C8A464]/55"
-    : "bg-gradient-to-br from-[#1B2E43] via-[#233B54] to-[#142233] text-[#F3F6F9] border-[#A7BDD1]/45";
-  const coverFrameColor = isVol1
-    ? "border-[#D8B878]/50"
-    : "border-[#B8CCE0]/40";
-  const coverAccentInk = isVol1 ? "text-[#E9CC8E]" : "text-[#BFD6EC]";
+  const accentRule = isVol1
+    ? "border-[#7E281E]/25 dark:border-[#E05645]/30"
+    : "border-[#233B54]/25 dark:border-[#7AA2C7]/30";
+  const accentCorner = isVol1
+    ? "border-[#8B3328]/35 dark:border-[#E05645]/40 group-hover:border-[var(--shuniku)]"
+    : "border-[#29425B]/35 dark:border-[#7AA2C7]/40 group-hover:border-[var(--aizome)]";
+  const accentSolidBtn = isVol1
+    ? "bg-[#7E281E] hover:bg-[#6A1F16] dark:bg-[#B93728] dark:hover:bg-[#C84434] text-[#FAF5EA]"
+    : "bg-[#223950] hover:bg-[#192B3E] dark:bg-[#2F5376] dark:hover:bg-[#3A648C] text-[#F3F6FA]";
 
   const holderName = user?.name || t.shareCardDefaultHandle;
+  const isVerticalScript =
+    locale === "zh-TW" || locale === "zh-CN" || locale === "ja";
 
-  // Export 1080x1350 Collectible Passport Card PNG (Volume Cover + 10x10 100-Castle Stamp Matrix)
+  const daisenText = useMemo(() => {
+    if (locale === "ja") {
+      return isVol1 ? "日本百名城 登城帖" : "続日本百名城 登城帖";
+    }
+    if (locale === "zh-CN") {
+      return isVol1 ? "日本百名城 登城帖" : "续日本百名城 登城帖";
+    }
+    if (locale === "zh-TW") {
+      return isVol1 ? "日本百名城 登城帖" : "續日本百名城 登城帖";
+    }
+    return isVol1 ? t.passportVol1Title : t.passportVol2Title;
+  }, [locale, isVol1, t.passportVol1Title, t.passportVol2Title]);
+
+  // Dynamic book fore-edge page stack thickness (shifts from right to left as you read!)
+  const progressRatio = isDesktop
+    ? activeSpreadIdx / Math.max(1, totalSpreads - 1)
+    : activeMobileIdx / Math.max(1, totalPages - 1);
+  const leftStackPx = Math.round(3 + progressRatio * 7);
+  const rightStackPx = Math.round(10 - progressRatio * 7);
+
+  // Folio caption (e.g. "P. 01–02 / 18" or "封面・扉頁")
+  const folioLabel = useMemo(() => {
+    if (isDesktop) {
+      const leftPg = pages[activeSpreadIdx * 2];
+      const rightPg = pages[activeSpreadIdx * 2 + 1];
+      if (leftPg?.kind === "cover") return t.passportTabCover;
+      if (leftPg?.kind === "castles" && rightPg?.kind === "castles") {
+        return `P. ${String(leftPg.pageNum).padStart(2, "0")}–${String(rightPg.pageNum).padStart(2, "0")} / ${isVol1 ? 18 : 26}`;
+      }
+      if (leftPg?.kind === "castles" && rightPg?.kind === "cert") {
+        return `P. ${String(leftPg.pageNum).padStart(2, "0")} · ${t.passportTabCert}`;
+      }
+      return `${activeSpreadIdx + 1} / ${totalSpreads}`;
+    }
+    const pg = pages[activeMobileIdx];
+    if (pg?.kind === "cover") return t.passportTabCover;
+    if (pg?.kind === "holder") return t.passportHolderTitle;
+    if (pg?.kind === "cert") return t.passportTabCert;
+    if (pg?.kind === "castles") {
+      return `P. ${String(pg.pageNum).padStart(2, "0")} / ${isVol1 ? 18 : 26}`;
+    }
+    return `${activeMobileIdx + 1} / ${totalPages}`;
+  }, [isDesktop, pages, activeSpreadIdx, activeMobileIdx, totalSpreads, totalPages, isVol1, t]);
+
+  // Export 1080x1350 Collectible Record Card PNG
   const handleExportPassportCard = async () => {
     setExporting(true);
     try {
@@ -280,83 +363,88 @@ export function CastlePassportView({
         ? isDark
           ? {
               bg: "#161311",
-              card: "#201B18",
               accent: "#E05645",
               accentSoft: "rgba(224, 86, 69, 0.18)",
               gold: "#D8B878",
               ink: "#F4EFE4",
               muted: "#AFA697",
               line: "#3A332D",
-              emptyFill: "#1A1714",
+              emptyFill: "#1C1815",
             }
           : {
-              bg: "#F6F1E6",
-              card: "#FBF9F3",
-              accent: "#B93728",
-              accentSoft: "#F7E8E5",
-              gold: "#A8833D",
-              ink: "#1A1916",
-              muted: "#5B564C",
-              line: "#DDD5C5",
-              emptyFill: "#F2ECE0",
+              bg: "#F8F2E4",
+              accent: "#A82E22",
+              accentSoft: "#F5E4E0",
+              gold: "#9C7A3C",
+              ink: "#1E1B17",
+              muted: "#5E564B",
+              line: "#D7CEBC",
+              emptyFill: "#F2EBDC",
             }
         : isDark
           ? {
               bg: "#11161C",
-              card: "#182029",
               accent: "#6EA6D8",
               accentSoft: "rgba(110, 166, 216, 0.18)",
               gold: "#B8CCE0",
               ink: "#F0F4F8",
               muted: "#9FB0C2",
               line: "#2A3644",
-              emptyFill: "#141B23",
+              emptyFill: "#161E27",
             }
           : {
-              bg: "#F2F4F6",
-              card: "#FAFBFD",
-              accent: "#29425B",
-              accentSoft: "#E4ECF3",
+              bg: "#F3F5F7",
+              accent: "#223950",
+              accentSoft: "#E2EAF2",
               gold: "#55718D",
               ink: "#17202A",
               muted: "#506070",
-              line: "#D2DCE5",
-              emptyFill: "#ECEFF3",
+              line: "#CFD9E3",
+              emptyFill: "#EAEFF4",
             };
 
       ctx.fillStyle = pal.bg;
       ctx.fillRect(0, 0, W, H);
 
-      // Double Passport Outer Frame
+      // Traditional Japanese Komochikei (thick outer + thin inner rule)
       ctx.strokeStyle = pal.gold;
-      ctx.lineWidth = 2.5;
-      ctx.strokeRect(42, 42, W - 84, H - 84);
+      ctx.lineWidth = 3;
+      ctx.strokeRect(44, 44, W - 88, H - 88);
       ctx.strokeStyle = pal.line;
       ctx.lineWidth = 1;
       ctx.strokeRect(54, 54, W - 108, H - 108);
 
-      // Header Banner
       ctx.fillStyle = pal.gold;
-      ctx.font = "600 18px monospace";
+      ctx.font = "600 17px monospace";
       ctx.fillText(
-        isVol1 ? "JAPAN CASTLE PASSPORT · VOL. I (NO.001–100)" : "JAPAN CASTLE PASSPORT · VOL. II (NO.101–200)",
+        isVol1
+          ? "JAPAN CASTLE PASSPORT · VOL. I (001–100)"
+          : "JAPAN CASTLE PASSPORT · VOL. II (101–200)",
         88,
         106
       );
       ctx.textAlign = "right";
       ctx.fillText(
-        new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10).replace(/-/g, "."),
+        new Date(Date.now() + 9 * 60 * 60 * 1000)
+          .toISOString()
+          .slice(0, 10)
+          .replace(/-/g, "."),
         W - 88,
         106
       );
       ctx.textAlign = "left";
 
       ctx.fillStyle = pal.ink;
-      ctx.font = locale === "en" ? "700 44px serif" : "700 54px serif";
-      ctx.fillText(isVol1 ? t.passportVol1Title : t.passportVol2Title, 88, 178, W - 340);
+      ctx.font = locale === "en" ? "700 42px serif" : "700 52px serif";
+      ctx.fillText(
+        isVol1 ? t.passportVol1Title : t.passportVol2Title,
+        88,
+        178,
+        W - 340
+      );
 
       ctx.fillStyle = pal.muted;
-      ctx.font = "500 23px sans-serif";
+      ctx.font = "500 22px sans-serif";
       ctx.fillText(
         `${t.passportHolderLabel}：${holderName.slice(0, 24)}   ·   ${rankInfo.rankTitle}`,
         88,
@@ -364,40 +452,39 @@ export function CastlePassportView({
         W - 340
       );
 
-      // Progress Hanko Stamp (top-right)
+      // Square Hanko Stamp
       ctx.save();
       ctx.translate(W - 154, 176);
-      ctx.rotate(-0.07);
+      ctx.rotate(-0.06);
       ctx.strokeStyle = pal.accent;
-      ctx.lineWidth = 4;
-      ctx.strokeRect(-54, -54, 108, 108);
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(-47, -47, 94, 94);
+      ctx.lineWidth = 3.5;
+      ctx.strokeRect(-52, -52, 104, 104);
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(-45, -45, 90, 90);
       ctx.fillStyle = pal.accentSoft;
-      ctx.fillRect(-47, -47, 94, 94);
+      ctx.fillRect(-45, -45, 90, 90);
       ctx.fillStyle = pal.accent;
       ctx.textAlign = "center";
-      ctx.font = "700 40px monospace";
+      ctx.font = "700 38px monospace";
       ctx.fillText(String(volumeStats.stampedCount), 0, 4);
-      ctx.font = "600 17px monospace";
-      ctx.fillText("/ 100", 0, 32);
+      ctx.font = "600 16px monospace";
+      ctx.fillText("/ 100", 0, 30);
       ctx.restore();
       ctx.textAlign = "left";
 
-      // Divider
       ctx.strokeStyle = pal.line;
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 1.2;
       ctx.beginPath();
       ctx.moveTo(88, 266);
       ctx.lineTo(W - 88, 266);
       ctx.stroke();
 
-      // 10 x 10 Mini Stamp Matrix (all 100 castles in this volume!)
+      // 10 x 10 Printed Stamp Matrix
       const gridX = 88;
       const gridY = 298;
       const cols = 10;
-      const gap = 10;
-      const cellSize = Math.floor((W - 176 - gap * (cols - 1)) / cols); // ~81px
+      const gap = 8;
+      const cellSize = Math.floor((W - 176 - gap * (cols - 1)) / cols);
 
       volumeCastles.forEach((castle, idx) => {
         const col = idx % cols;
@@ -409,35 +496,40 @@ export function CastlePassportView({
         ctx.fillStyle = stamped ? pal.accentSoft : pal.emptyFill;
         ctx.fillRect(cx, cy, cellSize, cellSize);
         ctx.strokeStyle = stamped ? pal.accent : pal.line;
-        ctx.lineWidth = stamped ? 2 : 1;
+        ctx.lineWidth = stamped ? 1.8 : 0.9;
         ctx.strokeRect(cx, cy, cellSize, cellSize);
 
         if (stamped) {
           ctx.beginPath();
-          ctx.arc(cx + cellSize / 2, cy + cellSize / 2, cellSize * 0.34, 0, Math.PI * 2);
+          ctx.arc(
+            cx + cellSize / 2,
+            cy + cellSize / 2,
+            cellSize * 0.34,
+            0,
+            Math.PI * 2
+          );
           ctx.strokeStyle = pal.accent;
-          ctx.lineWidth = 1.8;
+          ctx.lineWidth = 1.5;
           ctx.stroke();
         }
 
         ctx.textAlign = "center";
         ctx.fillStyle = stamped ? pal.accent : pal.muted;
-        ctx.font = stamped ? "700 16px monospace" : "500 14px monospace";
+        ctx.font = stamped ? "700 15px monospace" : "500 13px monospace";
         ctx.fillText(castle.code, cx + cellSize / 2, cy + cellSize / 2 + 5);
       });
       ctx.textAlign = "left";
 
-      // Footer
-      const footerY = gridY + 10 * (cellSize + gap) + 36;
+      const footerY = gridY + 10 * (cellSize + gap) + 34;
       ctx.strokeStyle = pal.line;
-      ctx.lineWidth = 1.2;
+      ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(88, footerY);
       ctx.lineTo(W - 88, footerY);
       ctx.stroke();
 
       ctx.fillStyle = pal.muted;
-      ctx.font = "500 20px sans-serif";
+      ctx.font = "500 19px sans-serif";
       const issuedText = volumeStats.firstDate
         ? `${t.passportIssuedLabel} ${volumeStats.firstDate.replace(/-/g, ".")}`
         : t.passportNotIssued;
@@ -448,7 +540,7 @@ export function CastlePassportView({
       );
       ctx.textAlign = "right";
       ctx.fillStyle = pal.gold;
-      ctx.font = "700 21px serif";
+      ctx.font = "700 20px serif";
       ctx.fillText(t.brandName, W - 88, footerY + 42);
 
       const fileName = `meijo-passport-${volume}-${volumeStats.stampedCount}of100.png`;
@@ -468,8 +560,12 @@ export function CastlePassportView({
     }
   };
 
-  // Reusable Page Renderer (Cover, Holder Frontispiece, Castle Stamp Grid 6/page or 4/page, Certification)
-  const renderPage = (page: LogicalPage, side: "left" | "right" | "single") => {
+  // Render a single physical book page (used for static underlay AND 3D turning leaf!)
+  const renderPage = (
+    page: LogicalPage,
+    side: "left" | "right" | "single",
+    isAnimatingLeaf = false
+  ) => {
     const gutterClass =
       side === "left"
         ? "passport-gutter-left"
@@ -477,187 +573,230 @@ export function CastlePassportView({
           ? "passport-gutter-right"
           : "";
 
+    const baseHeightClass = "min-h-[500px] lg:h-[512px] lg:min-h-0";
+
+    // =========================================================================
+    // COVER PAGE — Clothbound Linen Hardcover with Pasted Washi 題簽 (Daisen)
+    // =========================================================================
     if (page.kind === "cover") {
+      const clothCls = isVol1 ? "passport-cloth-vol1" : "passport-cloth-vol2";
+      const foilColor = isVol1 ? "text-[#E2C284]" : "text-[#C4D7EA]";
+      const foilLine = isVol1
+        ? "border-[#D6B472]/40"
+        : "border-[#B4CBE0]/35";
+      const daisenRule = isVol1
+        ? "border-[#8A2B20]/55 text-[#221B15]"
+        : "border-[#213B56]/55 text-[#17222D]";
+
       return (
         <div
-          className={`relative flex min-h-[490px] flex-col justify-between overflow-hidden rounded-2xl border p-6 shadow-md sm:min-h-[520px] sm:p-7 lg:rounded-r-none ${coverStyle}`}
+          className={`relative flex ${baseHeightClass} flex-col justify-between overflow-hidden px-7 py-7 sm:px-9 sm:py-8 ${clothCls} passport-cover-hinge`}
         >
-          {/* Debossed Inner Hairline Gold/Silver Border */}
+          {/* Blind-debossed inner foil border */}
           <div
             aria-hidden="true"
-            className={`pointer-events-none absolute inset-3.5 rounded-xl border ${coverFrameColor}`}
-          />
-          <div
-            aria-hidden="true"
-            className={`pointer-events-none absolute inset-5 rounded-lg border border-dashed opacity-45 ${coverFrameColor}`}
+            className={`pointer-events-none absolute inset-4 border ${foilLine}`}
           />
 
-          <div className="relative z-10 flex items-center justify-between pt-2">
-            <span className={`font-tabular text-[11px] font-semibold tracking-[0.22em] uppercase ${coverAccentInk}`}>
-              {isVol1 ? "VOLUME I · 001–100" : "VOLUME II · 101–200"}
+          {/* Top Volume Mark */}
+          <div className="relative z-10 flex items-center justify-between pl-4">
+            <span
+              className={`font-tabular text-[10px] tracking-[0.26em] uppercase opacity-80 ${foilColor}`}
+            >
+              {isVol1 ? "VOL. I · 001–100" : "VOL. II · 101–200"}
             </span>
-            <span className="rounded-full border border-white/25 bg-black/20 px-2.5 py-0.5 font-tabular text-[11px] font-semibold">
-              {volumeStats.stampedCount} / 100
+            <span
+              className={`font-tabular text-[11px] tracking-widest opacity-85 ${foilColor}`}
+            >
+              {String(volumeStats.stampedCount).padStart(2, "0")} / 100
             </span>
           </div>
 
-          {/* Center Official Crest & Title */}
-          <div className="relative z-10 my-auto flex flex-col items-center py-6 text-center">
-            <div
-              className={`flex h-20 w-20 items-center justify-center rounded-2xl border-2 bg-black/15 shadow-inner ${coverFrameColor}`}
-            >
-              <span className={`font-editorial text-3xl font-bold tracking-widest ${coverAccentInk}`}>
-                {isVol1 ? "百城" : "續百"}
-              </span>
-            </div>
+          {/* Center-Left Authentic Pasted Washi Title Slip (題簽) */}
+          <div className="relative z-10 my-auto flex items-center justify-between gap-6 pl-4 pr-2">
+            {isVerticalScript ? (
+              <div className="passport-paper relative flex items-center justify-center px-3.5 py-5 shadow-[0_6px_20px_rgba(0,0,0,0.34)]">
+                <div
+                  className={`border px-2.5 py-4 ${daisenRule}`}
+                >
+                  <h2 className="passport-daisen-vertical font-editorial text-xl font-bold tracking-[0.24em] sm:text-[22px]">
+                    {daisenText}
+                  </h2>
+                </div>
+              </div>
+            ) : (
+              <div className="passport-paper relative max-w-[260px] px-4 py-4 shadow-[0_6px_20px_rgba(0,0,0,0.34)]">
+                <div className={`border px-3.5 py-3 ${daisenRule}`}>
+                  <p className="font-tabular text-[9px] tracking-[0.22em] uppercase opacity-65">
+                    {isVol1 ? "FIRST VOLUME" : "SECOND VOLUME"}
+                  </p>
+                  <h2 className="mt-1 font-editorial text-lg font-bold leading-snug">
+                    {daisenText}
+                  </h2>
+                </div>
+              </div>
+            )}
 
-            <p className={`mt-5 font-tabular text-[11px] tracking-[0.28em] uppercase opacity-80 ${coverAccentInk}`}>
-              JAPAN CASTLE PASSPORT
-            </p>
-            <h2 className="mt-2 font-editorial text-2xl font-bold tracking-wider sm:text-3xl">
-              {isVol1 ? t.passportVol1Title : t.passportVol2Title}
-            </h2>
-            <p className="mt-2 text-xs opacity-80">
-              {isVol1 ? t.passportVol1Layout : t.passportVol2Layout}
-            </p>
-
-            {/* Holder Nameplate */}
-            <div className={`mt-7 w-full max-w-[240px] rounded-xl border bg-black/15 px-4 py-2.5 ${coverFrameColor}`}>
-              <p className={`text-[10px] tracking-widest uppercase opacity-75 ${coverAccentInk}`}>
+            {/* Quiet Foil Stamp Mark on Right */}
+            <div className="flex flex-col items-end text-right">
+              <div
+                className={`flex h-14 w-14 items-center justify-center border ${foilLine}`}
+              >
+                <span
+                  className={`font-editorial text-lg font-bold tracking-widest ${foilColor}`}
+                >
+                  {isVol1 ? "百城" : "續百"}
+                </span>
+              </div>
+              <p className={`mt-4 text-[10px] tracking-[0.18em] opacity-70 ${foilColor}`}>
                 {t.passportHolderLabel}
               </p>
-              <p className="mt-0.5 truncate font-editorial text-sm font-bold">
+              <p className="mt-0.5 max-w-[140px] truncate font-editorial text-sm font-medium text-[#FAF3E4]">
                 {holderName}
               </p>
             </div>
           </div>
 
-          <div className="relative z-10 flex items-center justify-between pb-1">
-            <span className={`font-editorial text-xs tracking-[0.2em] opacity-80 ${coverAccentInk}`}>
+          {/* Bottom Imprint & Subtle Open Action */}
+          <div className="relative z-10 flex items-center justify-between pl-4">
+            <span
+              className={`font-editorial text-[11px] tracking-[0.24em] opacity-75 ${foilColor}`}
+            >
               {t.brandName}
             </span>
-            <button
-              type="button"
-              onClick={() => goToPage(2)}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-white/30 bg-white/15 px-3.5 py-1.5 text-xs font-semibold backdrop-blur-xs transition hover:bg-white/25"
-            >
-              <BookOpen className="h-3.5 w-3.5" />
-              <span>{t.passportOpenBookBtn}</span>
-            </button>
+            {!isAnimatingLeaf && (
+              <button
+                type="button"
+                onClick={() => goToPage(2)}
+                className={`inline-flex items-center gap-1 border-b border-current/40 pb-0.5 font-editorial text-xs tracking-wider transition hover:border-current ${foilColor}`}
+              >
+                <span>{t.passportOpenBookBtn}</span>
+                <ChevronRight className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
         </div>
       );
     }
 
+    // =========================================================================
+    // HOLDER FRONTISPIECE (扉頁) — Japanese Book Colophon & Dotted Regional Index
+    // =========================================================================
     if (page.kind === "holder") {
       return (
         <div
-          className={`washi-surface border-washi relative flex min-h-[490px] flex-col justify-between rounded-2xl border p-5 sm:min-h-[520px] sm:p-6 lg:rounded-l-none ${gutterClass}`}
+          className={`passport-paper relative flex ${baseHeightClass} flex-col justify-between px-6 py-6 sm:px-8 sm:py-7 ${gutterClass}`}
         >
           {/* Running Header */}
-          <div className="border-washi flex items-center justify-between border-b pb-2.5">
-            <span className={`font-editorial text-xs font-bold tracking-wider ${accentText}`}>
+          <div className="border-washi flex items-baseline justify-between border-b pb-2">
+            <span className={`font-editorial text-xs font-bold tracking-[0.16em] ${accentText}`}>
               {t.passportHolderTitle}
             </span>
-            <span className="text-ink-soft font-tabular text-[10.5px]">
-              {isVol1 ? "JP-100" : "JP-ZOKU100"}
+            <span className="text-ink-soft font-tabular text-[10px] tracking-widest">
+              {isVol1 ? "NO.001–100" : "NO.101–200"}
             </span>
           </div>
 
-          {/* Holder Profile Block */}
-          <div className="my-4 space-y-5">
-            <div className="border-washi bg-washi-base/80 flex items-center gap-4 rounded-xl border p-4">
-              {user?.picture ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={user.picture}
-                  alt={holderName}
-                  className="border-washi-strong h-14 w-14 shrink-0 rounded-xl border object-cover"
-                />
-              ) : (
-                <div
-                  className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-xl font-editorial text-xl font-bold text-[#FBF9F3] ${accentBg}`}
-                >
-                  {holderName.slice(0, 1)}
-                </div>
-              )}
-              <div className="min-w-0 flex-1">
-                <p className="text-ink-soft text-[10.5px] tracking-wider">
-                  {t.passportHolderLabel}
-                </p>
-                <p className="text-ink truncate font-editorial text-lg font-bold">
-                  {holderName}
-                </p>
-                <div className="text-ink-muted mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 font-tabular text-[11px]">
-                  <span>
+          {/* Identity Colophon Block */}
+          <div className="my-auto space-y-5 py-3">
+            <div className={`border-y py-3.5 ${accentRule}`}>
+              <div className="flex items-center gap-3.5">
+                {user?.picture ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={user.picture}
+                    alt={holderName}
+                    className="border-washi-strong h-12 w-12 shrink-0 border object-cover"
+                  />
+                ) : (
+                  <div
+                    className={`flex h-12 w-12 shrink-0 items-center justify-center border font-editorial text-lg font-bold ${accentRule} ${accentText}`}
+                  >
+                    {holderName.slice(0, 1)}
+                  </div>
+                )}
+
+                <div className="min-w-0 flex-1">
+                  <p className="text-ink-soft text-[10px] tracking-[0.16em]">
+                    {t.passportHolderLabel}
+                  </p>
+                  <p className="text-ink truncate font-editorial text-lg font-bold">
+                    {holderName}
+                  </p>
+                  <p className="text-ink-muted mt-0.5 font-tabular text-[10.5px]">
                     {t.passportIssuedLabel}：
                     {volumeStats.firstDate
                       ? volumeStats.firstDate.replace(/-/g, ".")
                       : t.passportNotIssued}
+                  </p>
+                </div>
+
+                {/* Printed Stamp Rank Frame */}
+                <div
+                  className={`shrink-0 border px-2 py-1 text-center ${accentRule}`}
+                  style={{ transform: "rotate(-2deg)" }}
+                >
+                  <span className={`font-editorial text-[11px] font-bold ${accentText}`}>
+                    {rankInfo.rankTitle}
                   </span>
                 </div>
               </div>
-              <div className="shrink-0 text-right">
-                <span
-                  className={`inline-block rounded-lg border px-2 py-1 font-editorial text-[11px] font-bold ${
-                    isVol1
-                      ? "border-[var(--shuniku)]/40 bg-shuniku-tint text-shuniku"
-                      : "border-[var(--aizome)]/40 bg-[var(--aizome)]/10 text-aizome"
-                  }`}
-                >
-                  {rankInfo.rankTitle}
-                </span>
-              </div>
             </div>
 
-            {/* Volume Progress */}
+            {/* Thin Editorial Progress Rule */}
             <div>
               <div className="flex items-baseline justify-between">
-                <span className="text-ink-muted text-xs font-semibold">
+                <span className="text-ink-muted text-[11px] tracking-wider">
                   {t.passportProgressLabel}
                 </span>
-                <span className={`font-tabular text-xl font-bold ${accentText}`}>
+                <span className={`font-tabular text-base font-bold ${accentText}`}>
                   {volumeStats.stampedCount}
-                  <span className="text-ink-soft ml-1 text-xs font-normal">/ 100</span>
+                  <span className="text-ink-soft ml-1 text-[11px] font-normal">
+                    / 100
+                  </span>
                 </span>
               </div>
-              <div className="bg-washi-tint mt-2 h-2 w-full overflow-hidden rounded-full">
+              <div className="mt-1.5 h-[3px] w-full bg-[var(--washi-line)]">
                 <div
-                  className={`h-full rounded-full transition-all duration-500 ${accentBg}`}
+                  className={`h-full transition-all duration-500 ${
+                    isVol1 ? "bg-shuniku" : "bg-[#29425B] dark:bg-[#7AA2C7]"
+                  }`}
                   style={{
-                    width: `${Math.max(
-                      volumeStats.stampedCount > 0 ? 2 : 0,
-                      volumeStats.stampedCount
-                    )}%`,
+                    width: `${volumeStats.stampedCount}%`,
                   }}
                 />
               </div>
             </div>
 
-            {/* 8-Region Quick Jump Grid */}
+            {/* Printed Table of Contents (8-Region Dotted Leaders) */}
             <div>
-              <p className="text-ink-muted mb-2 text-xs font-semibold">
+              <p className="text-ink-soft mb-2 text-[10.5px] tracking-[0.18em]">
                 {t.passportRegionBreakdown}
               </p>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-x-5 gap-y-1.5">
                 {volumeStats.regionBreakdown.map((reg) => {
                   const full = reg.total > 0 && reg.stamped === reg.total;
                   return (
                     <button
                       key={reg.id}
                       type="button"
+                      disabled={isAnimatingLeaf}
                       onClick={() => goToPage(reg.startPageIdx)}
-                      className={`border-washi bg-washi-base/70 hover:border-[var(--shuniku)]/50 flex items-center justify-between rounded-lg border px-3 py-2 text-left text-xs transition ${
-                        full ? "border-[var(--tokiwa)]/45 bg-[var(--tokiwa-tint)]/40" : ""
-                      }`}
+                      className="group flex items-baseline gap-1.5 py-1 text-left text-xs transition hover:text-[var(--shuniku)]"
                     >
-                      <span className="text-ink truncate font-medium">{reg.label}</span>
+                      <span className="text-ink group-hover:text-shuniku shrink-0 font-editorial font-medium transition">
+                        {reg.label}
+                      </span>
                       <span
-                        className={`shrink-0 font-tabular text-[11px] font-semibold ${
+                        aria-hidden="true"
+                        className="border-washi-strong/60 flex-1 border-b border-dotted"
+                      />
+                      <span
+                        className={`shrink-0 font-tabular text-[11px] ${
                           full
-                            ? "text-[var(--tokiwa)]"
+                            ? "font-bold text-[var(--tokiwa)]"
                             : reg.stamped > 0
-                              ? accentText
+                              ? `font-semibold ${accentText}`
                               : "text-ink-soft"
                         }`}
                       >
@@ -670,7 +809,8 @@ export function CastlePassportView({
             </div>
           </div>
 
-          <div className="border-washi text-ink-soft flex items-center justify-between border-t pt-2.5 font-tabular text-[10.5px]">
+          {/* Running Footer */}
+          <div className="border-washi text-ink-soft flex items-center justify-between border-t pt-2 font-tabular text-[10px]">
             <span>{isVol1 ? t.passportVol1Layout : t.passportVol2Layout}</span>
             <span>i</span>
           </div>
@@ -678,78 +818,84 @@ export function CastlePassportView({
       );
     }
 
+    // =========================================================================
+    // CERTIFICATION PAGE (巻末 登城認定書) — Traditional Komochikei Border
+    // =========================================================================
     if (page.kind === "cert") {
       return (
         <div
-          className={`washi-surface border-washi relative flex min-h-[490px] flex-col justify-between rounded-2xl border p-6 sm:min-h-[520px] sm:p-7 lg:rounded-l-none ${gutterClass}`}
+          className={`passport-paper relative flex ${baseHeightClass} flex-col justify-between px-7 py-6 sm:px-9 sm:py-7 ${gutterClass}`}
         >
-          {/* Formal Inner Certificate Frame */}
+          {/* Komochikei (thick outer + thin inner traditional Japanese print frame) */}
           <div
             aria-hidden="true"
-            className={`pointer-events-none absolute inset-4 rounded-xl border ${
-              isVol1 ? "border-[var(--shuniku)]/30" : "border-[var(--aizome)]/30"
-            }`}
+            className={`pointer-events-none absolute inset-4 border-2 ${accentRule}`}
+          />
+          <div
+            aria-hidden="true"
+            className={`pointer-events-none absolute inset-[21px] border ${accentRule}`}
           />
 
-          <div className="relative z-10 text-center pt-3">
-            <p className="text-ink-soft font-tabular text-[10.5px] tracking-[0.26em] uppercase">
+          <div className="relative z-10 pt-3 text-center">
+            <p className="text-ink-soft font-tabular text-[9.5px] tracking-[0.28em] uppercase">
               CERTIFICATE OF CONQUEST
             </p>
-            <h2 className="text-ink mt-1.5 font-editorial text-2xl font-bold tracking-[0.18em]">
+            <h2 className="text-ink mt-1.5 font-editorial text-2xl font-bold tracking-[0.22em]">
               {t.passportCertTitle}
             </h2>
-            <p className="text-ink-muted mx-auto mt-2 max-w-xs text-xs leading-relaxed">
+            <p className="text-ink-muted mt-1 text-[11px] tracking-wider">
               {t.passportCertSubtitle}
             </p>
           </div>
 
-          {/* Center Seal & Milestone Track */}
-          <div className="relative z-10 my-5 flex flex-col items-center">
+          {/* Center Hanko Rank Seal & Milestone Ink Stamps */}
+          <div className="relative z-10 my-auto flex flex-col items-center py-2">
             <div
-              className={`flex h-28 w-28 flex-col items-center justify-center rounded-2xl border-2 text-center shadow-xs ${
-                volumeStats.stampedCount === 100
+              className={`passport-seal-ink flex h-24 w-24 flex-col items-center justify-center border-2 text-center ${
+                volumeStats.stampedCount > 0
                   ? isVol1
-                    ? "border-[var(--shuniku)] bg-shuniku-tint text-shuniku"
-                    : "border-[var(--aizome)] bg-[var(--aizome)]/12 text-aizome"
-                  : "border-washi-strong bg-washi-base text-ink"
+                    ? "border-[var(--shuniku)] text-shuniku"
+                    : "border-[var(--aizome)] text-aizome"
+                  : "border-washi-strong text-ink-soft"
               }`}
-              style={{ transform: "rotate(-3deg)" }}
+              style={{ transform: "rotate(-3.5deg)" }}
             >
-              <Award className={`h-6 w-6 ${accentText}`} />
-              <p className={`mt-1 font-editorial text-sm font-bold ${accentText}`}>
-                {rankInfo.rankTitle}
-              </p>
-              <p className="text-ink-muted font-tabular text-xs font-semibold">
-                {volumeStats.stampedCount} / 100
-              </p>
+              <div className="border-current/40 flex h-[86px] w-[86px] flex-col items-center justify-center border">
+                <span className="font-editorial text-xs font-bold leading-tight">
+                  {rankInfo.rankTitle}
+                </span>
+                <span className="mt-1 font-tabular text-sm font-bold">
+                  {volumeStats.stampedCount}/100
+                </span>
+              </div>
             </div>
 
-            <p className="text-ink mt-4 font-editorial text-base font-bold">
+            <p className="text-ink mt-3.5 font-editorial text-base font-bold tracking-wider">
               {holderName}
             </p>
-            <p className="text-ink-muted mt-1 text-xs">
+            <p className="text-ink-muted mt-0.5 text-[11px]">
               {rankInfo.nextRankTitle
                 ? t.passportCertNextGoal(rankInfo.remaining, rankInfo.nextRankTitle)
                 : t.passportCertComplete}
             </p>
 
-            {/* Official 10 / 30 / 50 / 100 Milestone Seals */}
-            <div className="mt-5 grid w-full max-w-sm grid-cols-4 gap-2">
+            {/* 4 Official Milestone Stamps */}
+            <div className="mt-4 grid w-full max-w-[330px] grid-cols-4 border border-[var(--washi-line)]">
               {([10, 30, 50, 100] as const).map((goal, idx) => {
                 const unlocked = volumeStats.stampedCount >= goal;
                 return (
                   <div
                     key={goal}
-                    className={`rounded-xl border px-2 py-2.5 text-center ${
+                    className={`border-r border-[var(--washi-line)] px-1.5 py-2 text-center last:border-r-0 ${
                       unlocked
                         ? isVol1
-                          ? "border-[var(--shuniku)]/50 bg-shuniku-tint/70 text-shuniku"
-                          : "border-[var(--aizome)]/50 bg-[var(--aizome)]/12 text-aizome"
-                        : "border-washi border-dashed bg-washi-base/60 text-ink-soft"
+                          ? "bg-shuniku-tint/50 text-shuniku"
+                          : "bg-[var(--aizome)]/10 text-aizome"
+                        : "text-ink-soft"
                     }`}
                   >
                     <p className="font-tabular text-xs font-bold">{goal}</p>
-                    <p className="mt-0.5 truncate text-[10px] font-medium">
+                    <p className="mt-0.5 truncate text-[9.5px]">
                       {t.passportCertRanks[idx + 1]}
                     </p>
                   </div>
@@ -758,26 +904,31 @@ export function CastlePassportView({
             </div>
           </div>
 
-          {/* Export Passport Collectible Card */}
-          <div className="relative z-10 flex flex-col items-center gap-2 pb-1">
-            <button
-              type="button"
-              disabled={exporting}
-              onClick={handleExportPassportCard}
-              className={`inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-xs font-semibold text-[#FBF9F3] shadow-xs transition hover:opacity-92 disabled:opacity-60 ${accentBg}`}
-            >
-              <Download className="h-4 w-4" />
-              <span>{exporting ? t.exportingCardBtn : t.passportExportBtn}</span>
-            </button>
-            <p className="text-ink-soft font-tabular text-[10.5px]">
-              {isVol1 ? "P. 18" : "P. 26"} · {t.brandName}
+          {/* Stationery Export Action */}
+          <div className="relative z-10 flex flex-col items-center gap-1.5 pb-1">
+            {!isAnimatingLeaf && (
+              <button
+                type="button"
+                disabled={exporting}
+                onClick={handleExportPassportCard}
+                className={`inline-flex min-h-[36px] items-center gap-1.5 px-4 py-1.5 text-xs font-medium tracking-wider transition disabled:opacity-55 ${accentSolidBtn}`}
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span>{exporting ? t.exportingCardBtn : t.passportExportBtn}</span>
+              </button>
+            )}
+            <p className="text-ink-soft font-tabular text-[10px]">
+              P. {isVol1 ? "18" : "26"} · {t.brandName}
             </p>
           </div>
         </div>
       );
     }
 
-    // Castle Stamp Page — Vol I: 6 castles (2x3) | Vol II: 4 castles (2x2)
+    // =========================================================================
+    // CASTLE STAMP PAGE — Printed Hairline Editorial Grid Directly on Paper
+    // Vol I: 6 per page (2x3) | Vol II: 4 per page (2x2)
+    // =========================================================================
     const firstCastle = page.castles[0];
     const lastCastle = page.castles[page.castles.length - 1];
     const pageRegionLabels = Array.from(
@@ -787,57 +938,53 @@ export function CastlePassportView({
 
     return (
       <div
-        className={`washi-surface border-washi relative flex min-h-[490px] flex-col justify-between rounded-2xl border p-3.5 sm:min-h-[520px] sm:p-4 ${
-          side === "left"
-            ? "lg:rounded-r-none"
-            : side === "right"
-              ? "lg:rounded-l-none"
-              : ""
-        } ${gutterClass}`}
+        className={`passport-paper relative flex ${baseHeightClass} flex-col justify-between px-4 py-3.5 sm:px-5 sm:py-4 ${gutterClass}`}
       >
         {/* Running Page Header */}
-        <div className="border-washi flex items-center justify-between gap-2 border-b pb-1.5">
-          <span className={`truncate font-editorial text-xs font-bold ${accentText}`}>
+        <div className="border-washi flex items-baseline justify-between gap-2 border-b pb-1.5">
+          <span className={`truncate font-editorial text-[11.5px] font-bold tracking-wider ${accentText}`}>
             {pageRegionLabels}
           </span>
-          <span className="text-ink-soft shrink-0 font-tabular text-[10.5px]">
+          <span className="text-ink-soft shrink-0 font-tabular text-[10px] tracking-wider">
             NO.{firstCastle?.code}–{lastCastle?.code}
           </span>
         </div>
 
-        {/* Authentic Grid: 2x3 (6/page) for Top 100 | 2x2 (4/page) for Continued 100 */}
+        {/* Printed Book Table Grid — Zero Rounded SaaS Cards! */}
         <div
-          className={`my-2 grid flex-1 grid-cols-2 ${
-            isSixPerPage ? "grid-rows-3 gap-1.5" : "grid-rows-2 gap-2.5"
+          className={`my-2 grid flex-1 grid-cols-2 border border-[var(--washi-line-strong)]/80 ${
+            isSixPerPage ? "grid-rows-3" : "grid-rows-2"
           }`}
         >
-          {page.castles.map((castle) => {
+          {page.castles.map((castle, idx) => {
             const rec = checkIns[castle.id];
             const isStamped = Boolean(rec);
             const name = getCastleName(castle, locale);
             const pref = getPrefectureName(castle.prefectureCode, locale);
-            // Subtle deterministic hand-stamped tilt angle (-2.8deg .. +2.8deg)
             const tiltDeg = (((castle.id * 17) % 11) - 5) * 0.55;
+
+            const isLeftCol = idx % 2 === 0;
+            const totalRows = isSixPerPage ? 3 : 2;
+            const rowIdx = Math.floor(idx / 2);
+            const hasBottomBorder =
+              rowIdx < totalRows - 1 ||
+              (isSixPerPage && page.isFinalCastlePage && rowIdx === 1);
 
             return (
               <div
                 key={castle.id}
-                className={`group relative flex min-w-0 flex-col justify-between rounded-xl border transition ${
-                  isSixPerPage ? "p-2" : "p-3"
-                } ${
-                  isStamped
-                    ? isVol1
-                      ? "border-[var(--shuniku)]/45 bg-shuniku-tint/20"
-                      : "border-[var(--aizome)]/45 bg-[var(--aizome)]/6"
-                    : "border-washi border-dashed bg-washi-base/55 hover:border-[var(--washi-line-strong)]"
+                className={`group relative flex min-w-0 flex-col justify-between transition-colors hover:bg-[var(--washi-tint)]/35 ${
+                  isSixPerPage ? "px-2.5 py-2" : "px-3.5 py-2.5"
+                } ${isLeftCol ? "border-r border-[var(--washi-line-strong)]/70" : ""} ${
+                  hasBottomBorder ? "border-b border-[var(--washi-line-strong)]/70" : ""
                 }`}
               >
-                {/* Slot Header: No. + Castle Name + Map Shortcut */}
+                {/* Top Editorial Cell Line */}
                 <div className="flex items-start justify-between gap-1">
                   <div className="min-w-0">
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-baseline gap-1.5">
                       <span
-                        className={`font-tabular text-[10px] font-bold ${
+                        className={`font-tabular text-[10px] font-bold tracking-tight ${
                           isStamped ? accentText : "text-ink-soft"
                         }`}
                       >
@@ -847,59 +994,78 @@ export function CastlePassportView({
                         {pref}
                       </span>
                     </div>
-                    <h3 className="text-ink truncate font-editorial text-xs font-bold sm:text-[13px]">
+                    <h3 className="text-ink truncate font-editorial text-[12.5px] font-bold leading-snug sm:text-[13px]">
                       {name}
                     </h3>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => onSelectOnMap(castle)}
-                    title={t.cardMapBtn}
-                    aria-label={`${name} — ${t.cardMapBtn}`}
-                    className="text-ink-soft hover:bg-[var(--washi-tint)] hover:text-ink inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition"
-                  >
-                    <MapPin className="h-3.5 w-3.5" />
-                  </button>
+                  {!isAnimatingLeaf && (
+                    <button
+                      type="button"
+                      onClick={() => onSelectOnMap(castle)}
+                      title={t.cardMapBtn}
+                      aria-label={`${name} — ${t.cardMapBtn}`}
+                      className="text-ink-soft/60 hover:text-ink -mr-1 -mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center transition group-hover:text-ink-muted"
+                    >
+                      <MapPin className="h-3 w-3" />
+                    </button>
+                  )}
                 </div>
 
-                {/* Center Stamp Impression Area (click directly to stamp/edit) */}
+                {/* Center Stamp Impression Area — Registration Crop Marks (トンボ), NOT SaaS Upload Box */}
                 <button
                   type="button"
+                  disabled={isAnimatingLeaf}
                   onClick={() => onOpenCheckIn(castle)}
                   aria-label={`${name} — ${isStamped ? t.cardNoteBtn : t.passportTapToStamp}`}
-                  className="my-1 flex flex-1 flex-col items-center justify-center rounded-lg transition hover:scale-[1.03]"
+                  className="my-0.5 flex flex-1 items-center justify-center"
                 >
                   {isStamped ? (
-                    <div style={{ transform: `rotate(${tiltDeg}deg)` }}>
+                    <div
+                      className="passport-seal-ink transition-transform duration-200 group-hover:scale-[1.04]"
+                      style={{ transform: `rotate(${tiltDeg}deg)` }}
+                    >
                       <CastleSeal
                         castle={castle}
                         stamped
                         stampPhotoUrl={rec.stampPhotoUrl}
                         stampedDate={rec.stampedAt}
-                        size={isSixPerPage ? 68 : 96}
+                        size={isSixPerPage ? 66 : 96}
                       />
                     </div>
                   ) : (
                     <div
-                      className={`border-washi-strong/70 text-ink-soft flex flex-col items-center justify-center rounded-xl border border-dashed transition ${
-                        isVol1
-                          ? "group-hover:border-[var(--shuniku)]/60 group-hover:text-shuniku"
-                          : "group-hover:border-[var(--aizome)]/60 group-hover:text-aizome"
-                      } ${
-                        isSixPerPage ? "h-[60px] w-[60px]" : "h-[92px] w-[92px]"
+                      className={`relative flex items-center justify-center ${
+                        isSixPerPage ? "h-[58px] w-[58px]" : "h-[86px] w-[86px]"
                       }`}
                     >
-                      <span className="font-editorial text-base opacity-40">印</span>
-                      <span className="mt-0.5 text-[9.5px] font-medium opacity-75">
-                        {t.passportTapToStamp}
+                      {/* Four delicate Japanese print crop brackets (トンボ) */}
+                      <span
+                        aria-hidden="true"
+                        className={`absolute left-0 top-0 h-2.5 w-2.5 border-l border-t transition-colors ${accentCorner}`}
+                      />
+                      <span
+                        aria-hidden="true"
+                        className={`absolute right-0 top-0 h-2.5 w-2.5 border-r border-t transition-colors ${accentCorner}`}
+                      />
+                      <span
+                        aria-hidden="true"
+                        className={`absolute bottom-0 left-0 h-2.5 w-2.5 border-b border-l transition-colors ${accentCorner}`}
+                      />
+                      <span
+                        aria-hidden="true"
+                        className={`absolute bottom-0 right-0 h-2.5 w-2.5 border-b border-r transition-colors ${accentCorner}`}
+                      />
+                      {/* Faint watermark registration ring */}
+                      <span className="border-[var(--washi-line-strong)]/45 text-[var(--sumi-soft)]/35 group-hover:border-[var(--sumi-muted)]/55 group-hover:text-[var(--sumi-muted)]/75 flex h-[74%] w-[74%] items-center justify-center rounded-full border font-editorial text-sm transition-colors">
+                        印
                       </span>
                     </div>
                   )}
                 </button>
 
-                {/* Slot Footer: Visit Date, GPS/Photo cues, and Zoku-100 Roomy Note Line */}
-                <div className="flex items-center justify-between gap-1 pt-0.5 font-tabular text-[10px]">
+                {/* Bottom Printed Folio / Stamped Date */}
+                <div className="flex items-center justify-between gap-1 font-tabular text-[9.5px]">
                   {isStamped ? (
                     <>
                       <span className={`truncate font-semibold ${accentText}`}>
@@ -908,12 +1074,12 @@ export function CastlePassportView({
                       <div className="flex shrink-0 items-center gap-1">
                         {rec.verifiedByGps && (
                           <CheckCircle2
-                            className="h-3 w-3 text-[var(--tokiwa)]"
+                            className="h-2.5 w-2.5 text-[var(--tokiwa)]"
                             aria-label="GPS"
                           />
                         )}
                         {rec.photos.length > 0 && (
-                          <span className="text-ink-soft inline-flex items-center gap-0.5 text-[9.5px]">
+                          <span className="text-ink-soft inline-flex items-center gap-0.5 text-[9px]">
                             <Camera className="h-2.5 w-2.5" />
                             {rec.photos.length}
                           </span>
@@ -921,58 +1087,58 @@ export function CastlePassportView({
                       </div>
                     </>
                   ) : (
-                    <span className="text-ink-soft/75 truncate text-[9.5px]">
+                    <span className="text-ink-soft/60 tracking-wider">
                       NO.{castle.code}
                     </span>
                   )}
                 </div>
 
-                {/* Extra spacious note preview on Volume II (4 per page!) */}
-                {!isSixPerPage && isStamped && rec.note && (
-                  <p className="text-ink-muted mt-1 line-clamp-1 border-t border-[var(--washi-line)] pt-1 text-[10.5px]">
-                    {rec.note}
+                {/* Vol II (4/page) Ruled Fountain-Pen Memo Line */}
+                {!isSixPerPage && (
+                  <p className="border-washi text-ink-muted mt-1 min-h-[16px] truncate border-t border-dotted pt-1 font-editorial text-[10px]">
+                    {isStamped && rec.note ? rec.note : "\u00A0"}
                   </p>
                 )}
               </div>
             );
           })}
 
-          {/* Volume I Page 17 has NO.097–100 (4 slots); fill bottom row gracefully with Official Booklet Margin */}
+          {/* Volume I Page 17 Bottom Row: Ruled Notebook Endpaper Memo Lines */}
           {isSixPerPage && page.isFinalCastlePage && (
-            <div className="border-washi bg-washi-base/60 col-span-2 flex flex-col items-center justify-center rounded-xl border border-dashed p-3 text-center">
-              <p className="text-ink font-editorial text-xs font-bold">
-                {t.passportBonusMemoTitle}
-              </p>
-              <p className="text-ink-soft mt-1 max-w-xs text-[10.5px] leading-relaxed">
-                {t.passportBonusMemoDesc}
-              </p>
-              <div className="text-ink-muted mt-2 flex items-center gap-3 font-tabular text-[10.5px]">
-                <span>
-                  {t.stampedShort} {volumeStats.stampedCount}/100
+            <div className="col-span-2 flex flex-col justify-between px-4 py-2.5">
+              <div className="flex items-baseline justify-between">
+                <span className="text-ink-muted font-editorial text-[11px] font-bold tracking-widest">
+                  {t.passportBonusMemoTitle}
                 </span>
-                <span>·</span>
-                <span>GPS {volumeStats.gpsCount}</span>
-                <span>·</span>
-                <span>
-                  {t.stampbookModeStamp} {volumeStats.physicalStampCount}
+                <span className="text-ink-soft font-tabular text-[10px]">
+                  {t.stampedShort} {volumeStats.stampedCount}/100 · GPS{" "}
+                  {volumeStats.gpsCount}
                 </span>
               </div>
+              <div className="my-auto space-y-3 py-1">
+                <div className="border-washi border-b border-dotted" />
+                <div className="border-washi border-b border-dotted" />
+                <div className="border-washi border-b border-dotted" />
+              </div>
+              <p className="text-ink-soft text-right font-tabular text-[9.5px]">
+                {t.passportBonusMemoDesc}
+              </p>
             </div>
           )}
         </div>
 
-        {/* Running Page Number Footer */}
+        {/* Running Page Number Footer (inboard of corner page-curl curl area) */}
         <div
-          className={`border-washi text-ink-soft flex items-center border-t pt-2 font-tabular text-[10.5px] ${
-            side === "left"
-              ? "justify-between"
-              : side === "right"
-                ? "justify-between flex-row-reverse"
-                : "justify-between"
+          className={`border-washi text-ink-soft flex items-center border-t pt-1.5 font-tabular text-[10px] ${
+            side === "right"
+              ? "flex-row-reverse justify-between pr-5"
+              : side === "left"
+                ? "justify-between pl-5"
+                : "justify-between px-4"
           }`}
         >
           <span>P. {String(page.pageNum).padStart(2, "0")}</span>
-          <span className="opacity-75">
+          <span className="opacity-70">
             {isVol1 ? t.metric100 : t.metricZoku}
           </span>
         </div>
@@ -985,87 +1151,102 @@ export function CastlePassportView({
     ? activeSpreadIdx < totalSpreads - 1
     : activeMobileIdx < totalPages - 1;
 
+  // Determine Desktop static underlay vs 3D turning leaf pages
+  const desktopLeftUnderlay = useMemo(() => {
+    if (flip && flip.mode === "desktop") {
+      return flip.dir === "next" ? pages[flip.fromIdx] : pages[flip.toIdx];
+    }
+    return pages[activeSpreadIdx * 2];
+  }, [flip, pages, activeSpreadIdx]);
+
+  const desktopRightUnderlay = useMemo(() => {
+    if (flip && flip.mode === "desktop") {
+      return flip.dir === "next"
+        ? pages[flip.toIdx + 1]
+        : pages[flip.fromIdx + 1];
+    }
+    return pages[activeSpreadIdx * 2 + 1];
+  }, [flip, pages, activeSpreadIdx]);
+
   return (
-    <div className="mt-3.5 space-y-2.5">
-      {/* Volume Bookshelf Switcher (Book I: Top 100 6/page | Book II: Zoku 100 4/page) */}
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        {(
-          [
-            {
-              id: "100" as const,
-              title: t.passportVol1Title,
-              sub: t.passportVol1Layout,
-              count: castles.filter((c) => c.series === "100" && checkIns[c.id])
-                .length,
-              badge: "百",
-              activeCls:
-                "border-[var(--shuniku)] bg-shuniku-tint/55 shadow-xs",
-              iconCls: "bg-shuniku text-[#FBF9F3]",
-              countCls: "text-shuniku",
-            },
-            {
-              id: "zoku100" as const,
-              title: t.passportVol2Title,
-              sub: t.passportVol2Layout,
-              count: castles.filter(
-                (c) => c.series === "zoku100" && checkIns[c.id]
-              ).length,
-              badge: "續",
-              activeCls:
-                "border-[var(--aizome)] bg-[var(--aizome)]/10 shadow-xs",
-              iconCls: "bg-[#29425B] dark:bg-[#2F5376] text-[#FBF9F3]",
-              countCls: "text-aizome",
-            },
-          ] as const
-        ).map((vol) => {
-          const active = volume === vol.id;
-          return (
-            <button
-              key={vol.id}
-              type="button"
-              onClick={() => handleSwitchVolume(vol.id)}
-              aria-pressed={active}
-              className={`flex items-center gap-3 rounded-2xl border px-3.5 py-2.5 text-left transition ${
-                active
-                  ? vol.activeCls
-                  : "border-washi bg-washi-card hover:border-[var(--washi-line-strong)]"
-              }`}
-            >
-              <span
-                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl font-editorial text-base font-bold ${vol.iconCls}`}
+    <div className="mt-3 space-y-0">
+      {/* Minimal Tactile Clothbound Volume Shelf (Zero SaaS Bento Clutter) */}
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="inline-flex flex-wrap items-center gap-2">
+          {(
+            [
+              {
+                id: "100" as const,
+                spine: "bg-[#6E231C]",
+                label: t.passportVol1Title,
+                sub: "NO.001–100 · 6/頁",
+                subEn: "001–100 · 6/p",
+                count: stamped100Count,
+                activeBorder: "border-[#7E281E] dark:border-[#E05645]",
+                countText: "text-shuniku",
+              },
+              {
+                id: "zoku100" as const,
+                spine: "bg-[#1F354D]",
+                label: t.passportVol2Title,
+                sub: "NO.101–200 · 4/頁",
+                subEn: "101–200 · 4/p",
+                count: stampedZokuCount,
+                activeBorder: "border-[#233B54] dark:border-[#7AA2C7]",
+                countText: "text-aizome",
+              },
+            ] as const
+          ).map((vol) => {
+            const active = volume === vol.id;
+            return (
+              <button
+                key={vol.id}
+                type="button"
+                onClick={() => handleSwitchVolume(vol.id)}
+                aria-pressed={active}
+                className={`group flex items-center gap-2.5 rounded-[4px] border bg-washi-card px-3 py-1.5 text-left transition ${
+                  active
+                    ? `${vol.activeBorder} shadow-2xs`
+                    : "border-washi opacity-75 hover:opacity-100"
+                }`}
               >
-                {vol.badge}
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-ink truncate font-editorial text-sm font-bold">
-                  {vol.title}
-                </p>
-                <p className="text-ink-muted mt-0.5 truncate text-[11px]">
-                  {vol.sub}
-                </p>
-              </div>
-              <div className="shrink-0 text-right font-tabular">
-                <span className={`text-lg font-bold ${vol.countCls}`}>
+                <span
+                  aria-hidden="true"
+                  className={`h-6 w-1.5 shrink-0 rounded-[1px] ${vol.spine}`}
+                />
+                <div className="min-w-0">
+                  <p className="text-ink font-editorial text-xs font-bold leading-tight sm:text-[13px]">
+                    {vol.label}
+                  </p>
+                  <p className="text-ink-soft font-tabular text-[10px]">
+                    {locale === "en" ? vol.subEn : vol.sub}
+                  </p>
+                </div>
+                <span className={`ml-1 font-tabular text-xs font-bold ${vol.countText}`}>
                   {vol.count}
+                  <span className="text-ink-soft font-normal">/100</span>
                 </span>
-                <span className="text-ink-soft text-[11px]">/100</span>
-              </div>
-            </button>
-          );
-        })}
+              </button>
+            );
+          })}
+        </div>
+
+        <p className="text-ink-soft hidden font-tabular text-[11px] xl:block">
+          {t.passportSwipeHint}
+        </p>
       </div>
 
-      {/* Physical Paper Edge Bookmark Tabs (Cover -> 8 Regions -> Certificate) */}
-      <div className="scroll-fade-x flex items-center gap-1.5 overflow-x-auto pb-1 pr-6 no-scrollbar">
+      {/* Die-Cut Paper Index Tabs (インデックス見出し) Tucked Directly Onto Book Edge */}
+      <div className="scroll-fade-x relative z-10 -mb-[1px] flex items-end gap-1 overflow-x-auto pl-2 pr-6 no-scrollbar">
         <button
           type="button"
           onClick={() => goToPage(0)}
-          className={`shrink-0 rounded-t-lg rounded-b-sm border px-3 py-1.5 text-xs font-semibold transition ${
+          className={`shrink-0 rounded-t-[4px] border border-b-0 px-2.5 py-1 text-[11px] font-medium transition ${
             activeRegionsOnView.has("cover")
               ? isVol1
-                ? "border-[var(--shuniku)] bg-shuniku text-[#FBF9F3]"
-                : "border-[#29425B] dark:border-[#4B759E] bg-[#29425B] dark:bg-[#2F5376] text-[#FBF9F3]"
-              : "border-washi bg-washi-card text-ink-muted hover:text-ink"
+                ? "border-[#5C1C16] bg-[#5C1C16] text-[#F8EFE0] font-semibold"
+                : "border-[#192B3E] bg-[#192B3E] text-[#EEF3F8] font-semibold"
+              : "border-washi bg-washi-card/80 text-ink-muted hover:bg-washi-card hover:text-ink"
           }`}
         >
           {t.passportTabCover}
@@ -1078,15 +1259,15 @@ export function CastlePassportView({
               key={reg.id}
               type="button"
               onClick={() => goToPage(reg.startPageIdx)}
-              className={`shrink-0 rounded-t-lg rounded-b-sm border px-2.5 py-1.5 text-xs font-medium transition ${
+              className={`shrink-0 rounded-t-[4px] border border-b-0 px-2.5 py-1 text-[11px] transition ${
                 active
-                  ? "border-[var(--sumi-ink)] bg-[var(--sumi-ink)] text-[var(--washi-card)] font-semibold"
-                  : "border-washi bg-washi-card text-ink-muted hover:text-ink"
+                  ? "passport-paper border-[var(--washi-line-strong)] text-ink font-editorial font-bold shadow-[0_-1px_4px_rgba(0,0,0,0.05)]"
+                  : "border-washi bg-washi-tint/65 text-ink-muted hover:bg-washi-card hover:text-ink"
               }`}
             >
               <span>{reg.label}</span>
               {reg.stamped > 0 && (
-                <span className="ml-1 font-tabular text-[10px] opacity-80">
+                <span className={`ml-1 font-tabular text-[9.5px] ${accentText}`}>
                   {reg.stamped}
                 </span>
               )}
@@ -1097,19 +1278,19 @@ export function CastlePassportView({
         <button
           type="button"
           onClick={() => goToPage(totalPages - 1)}
-          className={`shrink-0 rounded-t-lg rounded-b-sm border px-3 py-1.5 text-xs font-semibold transition ${
+          className={`shrink-0 rounded-t-[4px] border border-b-0 px-2.5 py-1 text-[11px] font-medium transition ${
             activeRegionsOnView.has("cert")
               ? isVol1
-                ? "border-[var(--shuniku)] bg-shuniku text-[#FBF9F3]"
-                : "border-[#29425B] dark:border-[#4B759E] bg-[#29425B] dark:bg-[#2F5376] text-[#FBF9F3]"
-              : "border-washi bg-washi-card text-ink-muted hover:text-ink"
+                ? "border-[#5C1C16] bg-[#5C1C16] text-[#F8EFE0] font-semibold"
+                : "border-[#192B3E] bg-[#192B3E] text-[#EEF3F8] font-semibold"
+              : "border-washi bg-washi-card/80 text-ink-muted hover:bg-washi-card hover:text-ink"
           }`}
         >
           {t.passportTabCert}
         </button>
       </div>
 
-      {/* Open Booklet Frame (Desktop 2-Page Spread | Mobile Touch-Swipe Single Page) */}
+      {/* Physical Hardcover Book Assembly */}
       <div
         onTouchStart={(e) => {
           const touch = e.touches[0];
@@ -1129,66 +1310,233 @@ export function CastlePassportView({
             else stepPage(-1);
           }
         }}
-        className={`rounded-3xl border p-2 shadow-[0_14px_40px_rgba(0,0,0,0.12)] sm:p-2.5 ${
-          isVol1
-            ? "border-[#7E281E]/35 bg-[#7E281E]/10 dark:border-[#E05645]/25 dark:bg-[#231917]"
-            : "border-[#233B54]/35 bg-[#233B54]/10 dark:border-[#7AA2C7]/25 dark:bg-[#161E27]"
+        className={`relative rounded-[5px] p-[7px] shadow-[0_20px_44px_-14px_rgba(24,18,12,0.42),0_4px_12px_rgba(24,18,12,0.18)] sm:p-[9px] ${
+          isVol1 ? "passport-cloth-vol1" : "passport-cloth-vol2"
         }`}
       >
-        <div
-          key={`${volume}-${turnNonce}`}
-          className={
-            turnDir === "next" ? "animate-page-next" : "animate-page-prev"
-          }
-        >
-          {isDesktop ? (
-            <div className="relative grid grid-cols-2">
-              {renderPage(pages[activeSpreadIdx * 2], "left")}
-              {pages[activeSpreadIdx * 2 + 1] &&
-                renderPage(pages[activeSpreadIdx * 2 + 1], "right")}
-              {/* Center Book Spine Crease Hairline */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-y-2 left-1/2 w-px -translate-x-1/2 bg-black/15 dark:bg-black/45"
+        <div className="relative flex items-stretch">
+          {/* Dynamic Left Fore-Edge Paper Stack (Desktop) */}
+          {isDesktop && (
+            <div
+              aria-hidden="true"
+              className="passport-fore-edge-left shrink-0 rounded-l-[2px] transition-all duration-300"
+              style={{ width: `${leftStackPx}px` }}
+            />
+          )}
+
+          {/* 3D Perspective Stage */}
+          <div className="passport-book-stage relative flex-1 overflow-visible rounded-[2px] bg-[#1A1612]/25">
+            {isDesktop ? (
+              <div className="relative grid grid-cols-2">
+                {/* Left Static Underlay Page */}
+                <div className="relative">
+                  {desktopLeftUnderlay &&
+                    renderPage(desktopLeftUnderlay, "left")}
+                  {flip && flip.mode === "desktop" && flip.dir === "next" && (
+                    <div
+                      aria-hidden="true"
+                      className="passport-underlay-cover absolute inset-0 bg-gradient-to-l from-black/28 via-black/8 to-transparent"
+                    />
+                  )}
+                  {flip && flip.mode === "desktop" && flip.dir === "prev" && (
+                    <div
+                      aria-hidden="true"
+                      className="passport-underlay-reveal absolute inset-0 bg-gradient-to-l from-black/32 via-black/10 to-transparent"
+                    />
+                  )}
+                </div>
+
+                {/* Right Static Underlay Page */}
+                <div className="relative">
+                  {desktopRightUnderlay &&
+                    renderPage(desktopRightUnderlay, "right")}
+                  {flip && flip.mode === "desktop" && flip.dir === "next" && (
+                    <div
+                      aria-hidden="true"
+                      className="passport-underlay-reveal absolute inset-0 bg-gradient-to-r from-black/32 via-black/10 to-transparent"
+                    />
+                  )}
+                  {flip && flip.mode === "desktop" && flip.dir === "prev" && (
+                    <div
+                      aria-hidden="true"
+                      className="passport-underlay-cover absolute inset-0 bg-gradient-to-r from-black/28 via-black/8 to-transparent"
+                    />
+                  )}
+                </div>
+
+                {/* Center Stitched Spine Crease */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0 left-1/2 z-10 w-[2px] -translate-x-1/2 bg-gradient-to-b from-black/25 via-black/18 to-black/25 dark:from-black/60 dark:via-black/45 dark:to-black/60"
+                />
+
+                {/* 3D Turning Paper Leaf (Desktop Forward / Backward) */}
+                {flip && flip.mode === "desktop" && (
+                  <div
+                    key={flip.id}
+                    className={
+                      flip.dir === "next"
+                        ? "passport-leaf-next"
+                        : "passport-leaf-prev"
+                    }
+                  >
+                    {/* Front Face of Turning Sheet */}
+                    <div className="passport-leaf-face shadow-[0_12px_28px_rgba(0,0,0,0.22)]">
+                      {flip.dir === "next"
+                        ? pages[flip.fromIdx + 1] &&
+                          renderPage(pages[flip.fromIdx + 1], "right", true)
+                        : pages[flip.fromIdx] &&
+                          renderPage(pages[flip.fromIdx], "left", true)}
+                      <div
+                        aria-hidden="true"
+                        className={`passport-shade-front absolute inset-0 ${
+                          flip.dir === "next"
+                            ? "bg-gradient-to-r from-black/35 via-black/10 to-transparent"
+                            : "bg-gradient-to-l from-black/35 via-black/10 to-transparent"
+                        }`}
+                      />
+                    </div>
+
+                    {/* Back Face of Turning Sheet */}
+                    <div className="passport-leaf-face passport-leaf-back shadow-[0_12px_28px_rgba(0,0,0,0.22)]">
+                      {flip.dir === "next"
+                        ? pages[flip.toIdx] &&
+                          renderPage(pages[flip.toIdx], "left", true)
+                        : pages[flip.toIdx + 1] &&
+                          renderPage(pages[flip.toIdx + 1], "right", true)}
+                      <div
+                        aria-hidden="true"
+                        className={`passport-shade-back absolute inset-0 ${
+                          flip.dir === "next"
+                            ? "bg-gradient-to-l from-black/35 via-black/10 to-transparent"
+                            : "bg-gradient-to-r from-black/35 via-black/10 to-transparent"
+                        }`}
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : (
+              /* Mobile Single-Page 3D Turn */
+              <div className="relative overflow-hidden">
+                {flip && flip.mode === "mobile" ? (
+                  <>
+                    {/* Static Underlay */}
+                    {renderPage(
+                      pages[flip.dir === "next" ? flip.toIdx : flip.fromIdx],
+                      "single"
+                    )}
+                    {/* 3D Turning Sheet */}
+                    <div
+                      key={flip.id}
+                      className={
+                        flip.dir === "next"
+                          ? "passport-mobile-leaf-next"
+                          : "passport-mobile-leaf-prev"
+                      }
+                    >
+                      {renderPage(
+                        pages[flip.dir === "next" ? flip.fromIdx : flip.toIdx],
+                        "single",
+                        true
+                      )}
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 bg-gradient-to-r from-transparent via-black/5 to-black/22"
+                      />
+                    </div>
+                  </>
+                ) : (
+                  renderPage(pages[activeMobileIdx], "single")
+                )}
+              </div>
+            )}
+
+            {/* Tactile Interactive Corner Page-Curl Triggers */}
+            {canPrev && !flip && (
+              <button
+                type="button"
+                onClick={() => stepPage(-1)}
+                aria-label={t.passportPrevPage}
+                title={t.passportPrevPage}
+                className="passport-corner-btn passport-corner-prev"
               />
-            </div>
-          ) : (
-            renderPage(pages[activeMobileIdx], "single")
+            )}
+            {canNext && !flip && (
+              <button
+                type="button"
+                onClick={() => stepPage(1)}
+                aria-label={t.passportNextPage}
+                title={t.passportNextPage}
+                className="passport-corner-btn passport-corner-next"
+              />
+            )}
+          </div>
+
+          {/* Dynamic Right Fore-Edge Paper Stack (Desktop) */}
+          {isDesktop && (
+            <div
+              aria-hidden="true"
+              className="passport-fore-edge-right shrink-0 rounded-r-[2px] transition-all duration-300"
+              style={{ width: `${rightStackPx}px` }}
+            />
           )}
         </div>
       </div>
 
-      {/* Bottom Page-Turn Bar */}
-      <div className="flex items-center justify-between gap-3 pt-1">
+      {/* Restrained Editorial Page-Turn Footer */}
+      <div className="flex items-center justify-between gap-3 pt-3">
         <button
           type="button"
           disabled={!canPrev}
           onClick={() => stepPage(-1)}
-          className="border-washi-strong bg-washi-card text-ink hover:border-[var(--shuniku)]/60 inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border px-4 py-2 text-xs font-semibold shadow-2xs transition disabled:opacity-35"
+          className="border-washi-strong bg-washi-card text-ink hover:border-[var(--sumi-ink)]/50 inline-flex min-h-[38px] items-center gap-1 rounded-[4px] border px-3.5 py-1.5 text-xs font-medium transition disabled:opacity-30"
         >
-          <ChevronLeft className="h-4 w-4" />
+          <ChevronLeft className="h-3.5 w-3.5" />
           <span>{t.passportPrevPage}</span>
         </button>
 
-        <div className="text-center">
-          <p className="text-ink font-tabular text-xs font-semibold">
-            {isDesktop
-              ? `${activeSpreadIdx + 1} / ${totalSpreads}`
-              : `${activeMobileIdx + 1} / ${totalPages}`}
+        <div className="flex flex-col items-center gap-1">
+          <p className="text-ink font-tabular text-xs font-medium tracking-wider">
+            {folioLabel}
           </p>
-          <p className="text-ink-soft hidden text-[10.5px] sm:block">
-            {t.passportSwipeHint}
-          </p>
+          {/* Thin Clickable Page Position Rail */}
+          <div className="hidden items-center gap-1 sm:flex">
+            {Array.from({ length: isDesktop ? totalSpreads : totalPages }).map(
+              (_, i) => {
+                const isCurr = isDesktop
+                  ? i === activeSpreadIdx
+                  : i === activeMobileIdx;
+                return (
+                  <button
+                    key={i}
+                    type="button"
+                    aria-label={`Page ${i + 1}`}
+                    onClick={() => goToPage(isDesktop ? i * 2 : i)}
+                    className={`h-1.5 transition-all ${
+                      isCurr
+                        ? `w-4 rounded-[1px] ${
+                            isVol1
+                              ? "bg-shuniku"
+                              : "bg-[#29425B] dark:bg-[#7AA2C7]"
+                          }`
+                        : "w-1.5 rounded-[1px] bg-[var(--washi-line-strong)] hover:bg-[var(--sumi-muted)]"
+                    }`}
+                  />
+                );
+              }
+            )}
+          </div>
         </div>
 
         <button
           type="button"
           disabled={!canNext}
           onClick={() => stepPage(1)}
-          className="border-washi-strong bg-washi-card text-ink hover:border-[var(--shuniku)]/60 inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border px-4 py-2 text-xs font-semibold shadow-2xs transition disabled:opacity-35"
+          className="border-washi-strong bg-washi-card text-ink hover:border-[var(--sumi-ink)]/50 inline-flex min-h-[38px] items-center gap-1 rounded-[4px] border px-3.5 py-1.5 text-xs font-medium transition disabled:opacity-30"
         >
           <span>{t.passportNextPage}</span>
-          <ChevronRight className="h-4 w-4" />
+          <ChevronRight className="h-3.5 w-3.5" />
         </button>
       </div>
     </div>
