@@ -197,26 +197,28 @@ export function CastleSeal({
         role="img"
         aria-label={stamped ? `${castle.nameZh} Digital Commemorative Seal` : `${castle.nameZh} Unstamped Seal`}
       >
-        <defs>
-          <filter id={`ink-${uid}`} x="-5%" y="-5%" width="110%" height="110%">
-            <feTurbulence
-              type="fractalNoise"
-              baseFrequency="0.9"
-              numOctaves="2"
-              seed={castle.id}
-              result="noise"
-            />
-            <feDisplacementMap
-              in="SourceGraphic"
-              in2="noise"
-              scale={stamped ? "1.35" : "0.4"}
-              xChannelSelector="R"
-              yChannelSelector="G"
-            />
-          </filter>
-        </defs>
+        {stamped && (animate || size >= 80) && (
+          <defs>
+            <filter id={`ink-${uid}`} x="-5%" y="-5%" width="110%" height="110%">
+              <feTurbulence
+                type="fractalNoise"
+                baseFrequency="0.9"
+                numOctaves="2"
+                seed={castle.id}
+                result="noise"
+              />
+              <feDisplacementMap
+                in="SourceGraphic"
+                in2="noise"
+                scale="1.35"
+                xChannelSelector="R"
+                yChannelSelector="G"
+              />
+            </filter>
+          </defs>
+        )}
 
-        <g filter={`url(#ink-${uid})`}>
+        <g filter={stamped && (animate || size >= 80) ? `url(#ink-${uid})` : undefined}>
           {stamped && (
             <circle cx="60" cy="60" r="46" fill="var(--shuniku)" fillOpacity="0.06" />
           )}

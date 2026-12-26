@@ -8758,10 +8758,10 @@
     "castleType": "砲台・台場",
     "difficulty": 1,
     "tags": [],
-    "summaryZh": "臺場是日本幕末設置的炮台、要塞。 當初幕府與各藩為追打外國船隻，多在海岸、河岸建造。",
+    "summaryZh": "江戶幕府於 1853 年黑船來航後在江戶灣品川沖築造的海上砲台遺構，現存第三台場（台場公園）仍保留土壘、石垣與火藥庫遺址，是日本幕末海防史的重要國史跡。",
     "stampTipZh": "印章設於お台場海濱公園管理事務所，領完章再步行前往第三台場砲台遺構。",
-    "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fd/Akashi-han_Maiko-daibaato01nt3200.jpg/960px-Akashi-han_Maiko-daibaato01nt3200.jpg?utm_source=ja.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
-    "wikiUrlJa": "https://ja.wikipedia.org/wiki/%E5%8F%B0%E5%A0%B4",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/b/bc/Daiba_Park.jpg",
+    "wikiUrlJa": "https://ja.wikipedia.org/wiki/%E5%8F%B0%E5%A0%B4%E5%85%AC%E5%9C%92",
     "sealMotif": "stonewall",
     "sealShape": "square",
     "stamps": [
@@ -8783,13 +8783,13 @@
         "admissionRequired": false
       }
     ],
-    "nameEn": "Daiba Castle",
-    "nameKo": "다이바",
-    "nameZhCn": "台场",
-    "summaryJa": "台場とは、幕末に設置された砲台で、要塞の一種である。日本各地に築かれた。",
-    "summaryEn": "",
-    "summaryKo": "다이바란 에도 시대 말기 이양선이 도래하자 이를 방비하려 설치한 포대로, 요새의 일종이다. 일본 각 해안에 축조되었다.",
-    "summaryZhCn": "台场（日语：台場〔臺場〕／だいば，罗马化：daiba）是日本幕末设置的炮台、要塞。 当初幕府与各藩为追打外国船只，多在海岸、河岸建造。"
+    "nameEn": "Shinagawa Daiba",
+    "nameKo": "시나가와 다이바",
+    "nameZhCn": "品川台场",
+    "summaryJa": "江戸幕府が1853年の黒船来航に備えて品川沖に築いた海上砲台群。現存する第三台場（台場公園）には石垣・土塁・陣屋跡などが残り、国の史跡に指定されている。",
+    "summaryEn": "Built in Tokyo Bay in 1853 by the Tokugawa Shogunate following Commodore Perry's arrival, Shinagawa Daiba preserves the historic No. 3 sea battery (Daiba Park) with stone ramparts and earthen embankments.",
+    "summaryKo": "에도 막부가 1853년 흑선 내항에 대비해 시나가와 앞바다에 축조한 해상 포대 유적입니다. 현존하는 제3다이바(다이바 공원)에는 석축과 토루, 화약고 터가 남아 국가 사적으로 지정되어 있습니다.",
+    "summaryZhCn": "江户幕府于 1853 年黑船来航后在江户湾品川冲筑造的海上炮台遗构，现存第三台场（台场公园）仍保留土垒、石垣与火药库遗址，是日本幕末海防史的重要国史迹。"
   },
   {
     "id": 125,

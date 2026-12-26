@@ -37,16 +37,38 @@ function getScopeRootUrl() {
   return new URL("./", self.registration.scope).href;
 }
 
+// Serialize trimCache calls per cacheName to prevent concurrent race conditions
+const trimLocks = new Map();
+
+function trimCache(cacheName, maxItems) {
+  const prev = trimLocks.get(cacheName) || Promise.resolve();
+  const next = prev
+    .then(async () => {
+      const cache = await caches.open(cacheName);
+      const keys = await cache.keys();
+      if (keys.length > maxItems) {
+        const excess = keys.slice(0, keys.length - maxItems);
+        await Promise.all(excess.map((k) => cache.delete(k)));
+      }
+    })
+    .catch(() => {});
+  trimLocks.set(cacheName, next);
+  return next;
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches
-      .open(APP_CACHE)
-      .then((cache) => {
-        const urls = PRECACHE_PATHS.map((p) => new URL(p, self.registration.scope).href);
-        return cache.addAll(urls).catch(() => {});
-      })
-      .then(() => self.skipWaiting())
+    caches.open(APP_CACHE).then((cache) => {
+      const urls = PRECACHE_PATHS.map((p) => new URL(p, self.registration.scope).href);
+      return cache.addAll(urls).catch(() => {});
+    })
   );
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "SKIP_WAITING") {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener("activate", (event) => {
@@ -63,15 +85,6 @@ self.addEventListener("activate", (event) => {
       .then(() => self.clients.claim())
   );
 });
-
-async function trimCache(cacheName, maxItems) {
-  const cache = await caches.open(cacheName);
-  const keys = await cache.keys();
-  if (keys.length > maxItems) {
-    const excess = keys.slice(0, keys.length - maxItems);
-    await Promise.all(excess.map((k) => cache.delete(k)));
-  }
-}
 
 self.addEventListener("fetch", (event) => {
   const { request } = event;
@@ -104,10 +117,13 @@ self.addEventListener("fetch", (event) => {
         .then((res) => {
           if (res.ok && res.type === "basic") {
             const copy = res.clone();
-            caches.open(APP_CACHE).then((c) => {
-              c.put(isRootNav ? rootUrl : request, copy);
-              trimCache(APP_CACHE, MAX_APP_ASSETS);
-            });
+            event.waitUntil(
+              caches
+                .open(APP_CACHE)
+                .then((c) => c.put(isRootNav ? rootUrl : request, copy))
+                .then(() => trimCache(APP_CACHE, MAX_APP_ASSETS))
+                .catch(() => {})
+            );
           }
           return res;
         })
@@ -115,7 +131,14 @@ self.addEventListener("fetch", (event) => {
           caches
             .match(request)
             .then((cached) => cached || caches.match(rootUrl))
-            .then((res) => res || new Response("Offline", { status: 503, statusText: "Offline" }))
+            .then(
+              (res) =>
+                res ||
+                new Response("Offline", {
+                  status: 503,
+                  statusText: "Offline",
+                })
+            )
         )
     );
     return;
@@ -127,20 +150,31 @@ self.addEventListener("fetch", (event) => {
       url.pathname.includes("/_next/static/") || url.pathname.includes("/icons/");
 
     if (isImmutableAsset) {
-      // Cache-first for content-hashed bundles & static icons
+      // Cache-first for content-hashed bundles & static icons, with safe offline fallback
       event.respondWith(
         caches.match(request).then((cached) => {
           if (cached) return cached;
-          return fetch(request).then((res) => {
-            if (res.ok && res.type === "basic") {
-              const copy = res.clone();
-              caches.open(APP_CACHE).then((c) => {
-                c.put(request, copy);
-                trimCache(APP_CACHE, MAX_APP_ASSETS);
-              });
-            }
-            return res;
-          });
+          return fetch(request)
+            .then((res) => {
+              if (res.ok && res.type === "basic") {
+                const copy = res.clone();
+                event.waitUntil(
+                  caches
+                    .open(APP_CACHE)
+                    .then((c) => c.put(request, copy))
+                    .then(() => trimCache(APP_CACHE, MAX_APP_ASSETS))
+                    .catch(() => {})
+                );
+              }
+              return res;
+            })
+            .catch(
+              () =>
+                new Response("", {
+                  status: 503,
+                  statusText: "Offline",
+                })
+            );
         })
       );
       return;
@@ -153,7 +187,8 @@ self.addEventListener("fetch", (event) => {
           const networkPromise = fetch(request)
             .then((res) => {
               if (res.ok && res.type === "basic") {
-                cache.put(request, res.clone());
+                const copy = res.clone();
+                event.waitUntil(cache.put(request, copy).catch(() => {}));
               }
               return res;
             })
@@ -178,8 +213,13 @@ self.addEventListener("fetch", (event) => {
           return fetch(request)
             .then((res) => {
               if (res.ok) {
-                cache.put(request, res.clone());
-                trimCache(MEDIA_CACHE, MAX_MEDIA_ITEMS);
+                const copy = res.clone();
+                event.waitUntil(
+                  cache
+                    .put(request, copy)
+                    .then(() => trimCache(MEDIA_CACHE, MAX_MEDIA_ITEMS))
+                    .catch(() => {})
+                );
               }
               return res;
             })
@@ -198,8 +238,13 @@ self.addEventListener("fetch", (event) => {
           const networkPromise = fetch(request)
             .then((res) => {
               if (res.ok || res.type === "opaque") {
-                cache.put(request, res.clone());
-                trimCache(MEDIA_CACHE, MAX_MEDIA_ITEMS);
+                const copy = res.clone();
+                event.waitUntil(
+                  cache
+                    .put(request, copy)
+                    .then(() => trimCache(MEDIA_CACHE, MAX_MEDIA_ITEMS))
+                    .catch(() => {})
+                );
               }
               return res;
             })

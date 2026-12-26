@@ -307,6 +307,22 @@ export default async function CastleGuidePage({
                 </div>
               ))}
             </div>
+
+            <div className="border-washi text-ink-soft flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-xs">
+              <span>印章設置處與開放時間僅供參考，如遇現場搬遷或公休調整歡迎協助更新。</span>
+              <a
+                href={`${GITHUB_REPO_URL}/issues/new?title=${encodeURIComponent(
+                  `[Data] NO.${castle.code} ${castle.nameZh} (${castle.nameJa}) 印章資訊異動`
+                )}&body=${encodeURIComponent(
+                  `### 城池資訊\n- 編號：NO.${castle.code} ${castle.nameZh} (${castle.nameJa})\n- 目前收錄印章點：${castle.stamps[0]?.nameJa || ""}\n\n### 現場實際變動\n`
+                )}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-ink-muted hover:text-shuniku font-medium underline underline-offset-2 transition"
+              >
+                回報現場異動 →
+              </a>
+            </div>
           </section>
 
           {/* Castle Overview & Specs */}

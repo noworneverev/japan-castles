@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   X,
   Route,
@@ -12,6 +12,9 @@ import {
   ArrowUpDown,
   Trash2,
   Calendar,
+  Share2,
+  Download,
+  Check,
 } from "lucide-react";
 import { CASTLE_BY_ID, haversineKm } from "@/data/castles";
 import type { Castle, Locale, TripPlan } from "@/types/castle";
@@ -20,6 +23,13 @@ import {
   evaluateStampForDate,
   formatDistance,
 } from "@/lib/jstHours";
+import {
+  buildTripGpx,
+  buildTripIcs,
+  buildTripKml,
+  serializeTripParam,
+  triggerTextDownload,
+} from "@/lib/tripExport";
 import { UI_COPY } from "@/lib/i18n/translations";
 import {
   getCastleName,
@@ -39,85 +49,10 @@ interface TripPlannerModalProps {
   onClearAll: () => void;
   onSelectCastleOnMap: (castle: Castle) => void;
   onOptimize: () => void;
+  onNotify?: (msg: string) => void;
 }
 
-/**
- * Nearest-neighbor + 2-opt geographic route optimizer so multi-castle
- * day trips minimize backtracking across Japan.
- */
-export function optimizeCastleRouteOrder(
-  castleIds: number[],
-  startCoords?: { lat: number; lng: number } | null
-): number[] {
-  const castles = castleIds
-    .map((id) => CASTLE_BY_ID.get(id))
-    .filter((c): c is Castle => Boolean(c));
-  if (castles.length <= 2) return castles.map((c) => c.id);
-
-  // Choose anchor: closest to user GPS if available, otherwise keep user's first stop
-  let firstIdx = 0;
-  if (startCoords) {
-    let bestDist = Infinity;
-    castles.forEach((c, idx) => {
-      const d = haversineKm(startCoords.lat, startCoords.lng, c.lat, c.lng);
-      if (d < bestDist) {
-        bestDist = d;
-        firstIdx = idx;
-      }
-    });
-  }
-
-  const remaining = [...castles];
-  const route: Castle[] = [remaining.splice(firstIdx, 1)[0]];
-
-  while (remaining.length > 0) {
-    const last = route[route.length - 1];
-    let bestIdx = 0;
-    let bestDist = Infinity;
-    remaining.forEach((cand, idx) => {
-      const d = haversineKm(last.lat, last.lng, cand.lat, cand.lng);
-      if (d < bestDist) {
-        bestDist = d;
-        bestIdx = idx;
-      }
-    });
-    route.push(remaining.splice(bestIdx, 1)[0]);
-  }
-
-  // Quick 2-opt refinement (keeps start anchor fixed)
-  const routeLength = (arr: Castle[]) => {
-    let total = 0;
-    for (let i = 0; i < arr.length - 1; i++) {
-      total += haversineKm(arr[i].lat, arr[i].lng, arr[i + 1].lat, arr[i + 1].lng);
-    }
-    return total;
-  };
-
-  let improved = true;
-  let guard = 0;
-  while (improved && guard < 20) {
-    improved = false;
-    guard++;
-    const curBest = routeLength(route);
-    for (let i = 1; i < route.length - 1; i++) {
-      for (let k = i + 1; k < route.length; k++) {
-        const candidate = [
-          ...route.slice(0, i),
-          ...route.slice(i, k + 1).reverse(),
-          ...route.slice(k + 1),
-        ];
-        if (routeLength(candidate) + 0.01 < curBest) {
-          route.splice(0, route.length, ...candidate);
-          improved = true;
-          break;
-        }
-      }
-      if (improved) break;
-    }
-  }
-
-  return route.map((c) => c.id);
-}
+export { optimizeCastleRouteOrder } from "@/lib/tripExport";
 
 export function TripPlannerModal({
   open,
@@ -130,8 +65,18 @@ export function TripPlannerModal({
   onClearAll,
   onSelectCastleOnMap,
   onOptimize,
+  onNotify,
 }: TripPlannerModalProps) {
   const t = UI_COPY[locale];
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
+  const clearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (clearTimerRef.current) clearTimeout(clearTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -141,6 +86,20 @@ export function TripPlannerModal({
     document.addEventListener("keydown", onKeyDown, true);
     return () => document.removeEventListener("keydown", onKeyDown, true);
   }, [open, onClose]);
+
+  const handleCopyShareLink = async () => {
+    const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
+    const param = serializeTripParam(tripPlan);
+    const shareUrl = `${window.location.origin}${basePath}/?trip=${encodeURIComponent(param)}`;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2000);
+      onNotify?.(t.tripLinkCopiedToast);
+    } catch {
+      onNotify?.(shareUrl);
+    }
+  };
 
   const stops = useMemo(() => {
     return tripPlan.castleIds
@@ -405,14 +364,88 @@ export function TripPlannerModal({
               </p>
             )}
 
+            {/* Cross-Tool Interop: Share URL + GPX (YAMAP/Garmin) + KML (Google My Maps) + Calendar (.ics) */}
+            <div className="grid grid-cols-4 gap-1.5">
+              <button
+                type="button"
+                onClick={handleCopyShareLink}
+                className="border-washi bg-washi-base text-ink-muted hover:border-[var(--shuniku)]/60 hover:text-ink inline-flex items-center justify-center gap-1 rounded-lg border px-2 py-1.5 text-[11px] font-medium transition"
+              >
+                {copiedLink ? (
+                  <Check className="h-3 w-3 text-[var(--tokiwa)]" />
+                ) : (
+                  <Share2 className="h-3 w-3" />
+                )}
+                <span className="truncate">{t.tripShareLinkBtn}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  triggerTextDownload(
+                    buildTripGpx(tripPlan, locale),
+                    `meijo-trip-${tripPlan.date}.gpx`,
+                    "application/gpx+xml;charset=utf-8"
+                  )
+                }
+                className="border-washi bg-washi-base text-ink-muted hover:border-[var(--shuniku)]/60 hover:text-ink inline-flex items-center justify-center gap-1 rounded-lg border px-2 py-1.5 text-[11px] font-medium transition"
+              >
+                <Download className="h-3 w-3" />
+                <span>GPX</span>
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  triggerTextDownload(
+                    buildTripKml(tripPlan, locale),
+                    `meijo-trip-${tripPlan.date}.kml`,
+                    "application/vnd.google-earth.kml+xml;charset=utf-8"
+                  )
+                }
+                className="border-washi bg-washi-base text-ink-muted hover:border-[var(--shuniku)]/60 hover:text-ink inline-flex items-center justify-center gap-1 rounded-lg border px-2 py-1.5 text-[11px] font-medium transition"
+              >
+                <Download className="h-3 w-3" />
+                <span>KML</span>
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  triggerTextDownload(
+                    buildTripIcs(tripPlan, locale),
+                    `meijo-trip-${tripPlan.date}.ics`,
+                    "text/calendar;charset=utf-8"
+                  )
+                }
+                className="border-washi bg-washi-base text-ink-muted hover:border-[var(--shuniku)]/60 hover:text-ink inline-flex items-center justify-center gap-1 rounded-lg border px-2 py-1.5 text-[11px] font-medium transition"
+              >
+                <Calendar className="h-3 w-3" />
+                <span className="truncate">{t.tripExportIcsBtn}</span>
+              </button>
+            </div>
+
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={onClearAll}
-                className="border-washi text-ink-muted hover:border-[var(--shuniku)] hover:text-shuniku inline-flex shrink-0 items-center justify-center gap-1 rounded-xl border px-3.5 py-3 text-xs font-medium transition"
+                onClick={() => {
+                  if (!confirmClear) {
+                    setConfirmClear(true);
+                    if (clearTimerRef.current) clearTimeout(clearTimerRef.current);
+                    clearTimerRef.current = setTimeout(
+                      () => setConfirmClear(false),
+                      4000
+                    );
+                    return;
+                  }
+                  setConfirmClear(false);
+                  onClearAll();
+                }}
+                className={`inline-flex shrink-0 items-center justify-center gap-1 rounded-xl border px-3.5 py-3 text-xs font-medium transition ${
+                  confirmClear
+                    ? "border-[var(--shuniku)] bg-shuniku text-[#FBF9F3] font-semibold"
+                    : "border-washi text-ink-muted hover:border-[var(--shuniku)] hover:text-shuniku"
+                }`}
               >
                 <Trash2 className="h-3.5 w-3.5" />
-                {t.tripClearBtn}
+                {confirmClear ? t.confirmClearTripBtn : t.tripClearBtn}
               </button>
               <a
                 href={multiStopUrl}

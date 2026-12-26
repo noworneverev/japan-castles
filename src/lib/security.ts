@@ -104,6 +104,12 @@ function clampInt(raw: unknown, min: number, max: number, fallback: number): num
   return Math.min(max, Math.max(min, n));
 }
 
+function parseValidCastleId(raw: unknown): number | null {
+  if (typeof raw !== "number" || !Number.isInteger(raw)) return null;
+  if (raw < 1 || raw > 200) return null;
+  return raw;
+}
+
 function sanitizeIsoDate(raw: unknown): string {
   if (typeof raw === "string" && ISO_DATE_RE.test(raw)) return raw;
   return new Date().toISOString().slice(0, 10);
@@ -112,8 +118,8 @@ function sanitizeIsoDate(raw: unknown): string {
 export function sanitizeCheckInRecord(raw: unknown): CheckInRecord | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const obj = raw as Record<string, unknown>;
-  const castleId = clampInt(obj.castleId, 1, 200, -1);
-  if (castleId < 1 || castleId > 200) return null;
+  const castleId = parseValidCastleId(obj.castleId);
+  if (castleId === null) return null;
 
   const stampedAt = sanitizeIsoDate(obj.stampedAt);
   const updatedAt =
@@ -206,8 +212,8 @@ export function sanitizeCheckInRecord(raw: unknown): CheckInRecord | null {
 export function sanitizeWishlistItem(raw: unknown): WishlistItem | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const obj = raw as Record<string, unknown>;
-  const castleId = clampInt(obj.castleId, 1, 200, -1);
-  if (castleId < 1 || castleId > 200) return null;
+  const castleId = parseValidCastleId(obj.castleId);
+  if (castleId === null) return null;
   return {
     castleId,
     addedAt: sanitizeIsoDate(obj.addedAt),
@@ -224,8 +230,8 @@ export function sanitizePublicProfile(raw: unknown): PublicProfile | null {
   const recentCastleIds = Array.isArray(obj.recentCastleIds)
     ? obj.recentCastleIds
         .slice(0, 6)
-        .map((n) => clampInt(n, 1, 200, -1))
-        .filter((n) => n >= 1 && n <= 200)
+        .map((n) => parseValidCastleId(n))
+        .filter((n): n is number => n !== null)
     : [];
 
   return {
@@ -250,8 +256,8 @@ export function sanitizePublicCheckIn(
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const obj = raw as Record<string, unknown>;
   const uid = sanitizeShortText(obj.uid, 128);
-  const castleId = clampInt(obj.castleId, 1, 200, -1);
-  if (!uid || castleId < 1 || castleId > 200) return null;
+  const castleId = parseValidCastleId(obj.castleId);
+  if (!uid || castleId === null) return null;
 
   const likes: Record<string, boolean> = Object.create(null);
   if (obj.likes && typeof obj.likes === "object" && !Array.isArray(obj.likes)) {

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   Heart,
@@ -12,6 +12,7 @@ import {
   Globe,
   AlertCircle,
   ChevronRight,
+  RefreshCw,
 } from "lucide-react";
 import { CASTLE_BY_ID } from "@/data/castles";
 import type {
@@ -26,9 +27,9 @@ import { UI_COPY } from "@/lib/i18n/translations";
 import { getCastleName, getPrefectureName } from "@/lib/i18n/castleText";
 import {
   extractRawUid,
+  fetchCommunityFeedCached,
+  fetchLeaderboardCached,
   fetchTravelerPublicCheckIns,
-  subscribeCommunityFeed,
-  subscribeLeaderboard,
   togglePublicCheckInLike,
 } from "@/lib/firebase/communitySync";
 
@@ -272,6 +273,7 @@ export function CommunityView({
   const [profiles, setProfiles] = useState<PublicProfile[]>([]);
   const [feed, setFeed] = useState<PublicCheckIn[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [permError, setPermError] = useState<string | null>(null);
 
   const [selectedProfile, setSelectedProfile] = useState<PublicProfile | null>(null);
@@ -283,42 +285,37 @@ export function CommunityView({
 
   const myRawUid = user ? extractRawUid(user.id) : null;
 
+  const loadCommunityData = useCallback(async (force = false) => {
+    if (force) setRefreshing(true);
+    try {
+      const [lbRes, feedRes] = await Promise.all([
+        fetchLeaderboardCached(force),
+        fetchCommunityFeedCached(force),
+      ]);
+      setProfiles(lbRes.data);
+      setFeed(feedRes.data);
+      setPermError(lbRes.errorCode || feedRes.errorCode || null);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
   useEffect(() => {
-    let settledCount = 0;
-    const markSettled = () => {
-      settledCount++;
-      if (settledCount >= 2) setLoading(false);
-    };
-
-    const unsubLb = subscribeLeaderboard(
-      (list) => {
-        setProfiles(list);
-        setPermError(null);
-        markSettled();
-      },
-      (err) => {
-        setPermError(err);
-        setLoading(false);
-      }
-    );
-
-    const unsubFeed = subscribeCommunityFeed(
-      (list) => {
-        setFeed(list);
-        setPermError(null);
-        markSettled();
-      },
-      (err) => {
-        setPermError(err);
-        setLoading(false);
-      }
-    );
-
-    const timer = setTimeout(() => setLoading(false), 2500);
+    let active = true;
+    (async () => {
+      const [lbRes, feedRes] = await Promise.all([
+        fetchLeaderboardCached(false),
+        fetchCommunityFeedCached(false),
+      ]);
+      if (!active) return;
+      setProfiles(lbRes.data);
+      setFeed(feedRes.data);
+      setPermError(lbRes.errorCode || feedRes.errorCode || null);
+      setLoading(false);
+    })();
     return () => {
-      clearTimeout(timer);
-      unsubLb();
-      unsubFeed();
+      active = false;
     };
   }, []);
 
@@ -397,16 +394,17 @@ export function CommunityView({
           onNotify(t.communityPermissionHint);
         }
       } else {
-        // Update profileEntries cache if modal is open
-        setProfileEntries((prev) =>
-          prev.map((item) => {
+        // Update both feed & profileEntries local state cleanly (no re-fetch needed!)
+        const applyLikePatch = (list: PublicCheckIn[]) =>
+          list.map((item) => {
             if (item.id !== entry.id || !myRawUid) return item;
             const nextLikes = { ...(item.likes || {}) };
             if (nextLiked) nextLikes[myRawUid] = true;
             else delete nextLikes[myRawUid];
             return { ...item, likes: nextLikes };
-          })
-        );
+          });
+        setFeed(applyLikePatch);
+        setProfileEntries(applyLikePatch);
       }
     } finally {
       pendingLikesRef.current.delete(entry.id);
@@ -503,25 +501,39 @@ export function CommunityView({
             </div>
           </div>
 
-          {user && (
+          <div className="flex items-center gap-2 self-start sm:self-auto">
             <button
               type="button"
-              onClick={onOpenAuthModal}
-              className="border-washi-strong bg-washi-card text-ink-muted hover:text-ink inline-flex min-h-[34px] items-center gap-1.5 self-start rounded-full border px-3 py-1.5 text-xs font-medium transition sm:self-auto"
+              disabled={refreshing}
+              onClick={() => loadCommunityData(true)}
+              className="border-washi-strong bg-washi-card text-ink-muted hover:text-ink inline-flex min-h-[34px] items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition disabled:opacity-50"
+              aria-label={t.communityRefreshBtn}
             >
-              {communitySettings.isPublic ? (
-                <>
-                  <Globe className="h-3.5 w-3.5 text-[var(--tokiwa)]" />
-                  <span>{communitySettings.displayName}</span>
-                </>
-              ) : (
-                <>
-                  <Lock className="h-3.5 w-3.5 text-[var(--kuchiba)]" />
-                  <span>{t.privacyOffDesc.split(/[:：—-]/)[0].trim()}</span>
-                </>
-              )}
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`}
+              />
+              <span>{t.communityRefreshBtn}</span>
             </button>
-          )}
+            {user && (
+              <button
+                type="button"
+                onClick={onOpenAuthModal}
+                className="border-washi-strong bg-washi-card text-ink-muted hover:text-ink inline-flex min-h-[34px] items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition"
+              >
+                {communitySettings.isPublic ? (
+                  <>
+                    <Globe className="h-3.5 w-3.5 text-[var(--tokiwa)]" />
+                    <span>{communitySettings.displayName}</span>
+                  </>
+                ) : (
+                  <>
+                    <Lock className="h-3.5 w-3.5 text-[var(--kuchiba)]" />
+                    <span>{t.privacyOffDesc.split(/[:：—-]/)[0].trim()}</span>
+                  </>
+                )}
+              </button>
+            )}
+          </div>
         </div>
 
         {permError && (

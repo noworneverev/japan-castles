@@ -17,6 +17,8 @@ import {
   Check,
   Heart,
   Route,
+  Flag,
+  Plus,
 } from "lucide-react";
 import type {
   AuthUser,
@@ -29,14 +31,16 @@ import type {
 import { getCastlesNearby } from "@/data/castles";
 import {
   extractRawUid,
-  subscribeCastleCommunityCheckIns,
+  fetchCastleCommunityCached,
   togglePublicCheckInLike,
 } from "@/lib/firebase/communitySync";
 import {
   buildGoogleMapsDirectionUrl,
   evaluateStampStatus,
   formatDistance,
+  isStampOpenNow,
 } from "@/lib/jstHours";
+import { GITHUB_REPO_URL } from "@/lib/seo";
 import { UI_COPY } from "@/lib/i18n/translations";
 import {
   getCastleName,
@@ -57,14 +61,17 @@ interface CastleDetailCardProps {
   locale: Locale;
   user: AuthUser | null;
   checkIn?: CheckInRecord;
+  allCheckIns?: Record<number, CheckInRecord>;
   isWishlisted: boolean;
   isInTrip: boolean;
+  tripIdsSet?: Set<number>;
   activeStampIdx: number;
   onChangeStampIdx: (idx: number) => void;
   onBack: () => void;
   onOpenCheckIn: () => void;
   onToggleWishlist: () => void;
   onToggleTrip: () => void;
+  onToggleNearbyTrip?: (castleId: number) => void;
   onFocusDualPin: () => void;
   onSelectNearbyCastle: (castle: Castle) => void;
   onOpenAuthModal: () => void;
@@ -147,14 +154,17 @@ export function CastleDetailCard({
   locale,
   user,
   checkIn,
+  allCheckIns,
   isWishlisted,
   isInTrip,
+  tripIdsSet,
   activeStampIdx,
   onChangeStampIdx,
   onBack,
   onOpenCheckIn,
   onToggleWishlist,
   onToggleTrip,
+  onToggleNearbyTrip,
   onFocusDualPin,
   onSelectNearbyCastle,
   onOpenAuthModal,
@@ -188,18 +198,11 @@ export function CastleDetailCard({
   useEffect(() => {
     let active = true;
     const targetId = castle.id;
-    const unsub = subscribeCastleCommunityCheckIns(
-      targetId,
-      (list) => {
-        if (active) setCommunityState({ castleId: targetId, entries: list });
-      },
-      () => {
-        if (active) setCommunityState({ castleId: targetId, entries: [] });
-      }
-    );
+    fetchCastleCommunityCached(targetId, false).then((res) => {
+      if (active) setCommunityState({ castleId: targetId, entries: res.data });
+    });
     return () => {
       active = false;
-      unsub();
     };
   }, [castle.id]);
 
@@ -220,7 +223,19 @@ export function CastleDetailCard({
     setOptimisticLikes((prev) => ({ ...prev, [entry.id]: nextLiked }));
 
     try {
-      await togglePublicCheckInLike(entry.id, user.id, currentLiked);
+      const res = await togglePublicCheckInLike(entry.id, user.id, currentLiked);
+      if (res.ok && myRawUid) {
+        setCommunityState((prev) => ({
+          ...prev,
+          entries: prev.entries.map((item) => {
+            if (item.id !== entry.id) return item;
+            const nextLikes = { ...(item.likes || {}) };
+            if (nextLiked) nextLikes[myRawUid] = true;
+            else delete nextLikes[myRawUid];
+            return { ...item, likes: nextLikes };
+          }),
+        }));
+      }
     } finally {
       pendingLikesRef.current.delete(entry.id);
       setOptimisticLikes((prev) => {
@@ -658,6 +673,25 @@ export function CastleDetailCard({
                     </a>
                   </div>
                 )}
+                {/* Zero-backend Data Freshness & Crowdsource Issue Report */}
+                <div className="text-ink-soft flex flex-wrap items-center justify-between gap-2 pt-1 text-[10.5px]">
+                  <span className="min-w-0 flex-1 leading-snug">
+                    {t.dataFreshnessNote}
+                  </span>
+                  <a
+                    href={`${GITHUB_REPO_URL}/issues/new?title=${encodeURIComponent(
+                      `[Data] NO.${castle.code} ${castle.nameZh} (${castle.nameJa}) 印章資訊異動`
+                    )}&body=${encodeURIComponent(
+                      `### 城池資訊\n- 編號：NO.${castle.code} ${castle.nameZh} (${castle.nameJa})\n- 目前收錄印章點：${activeSpot.nameJa} (${activeSpot.openTime}–${activeSpot.closeTime})\n\n### 現場實際情況（請補充搬遷位置／營業時間／公休日變動）\n`
+                    )}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-ink-muted hover:text-shuniku inline-flex shrink-0 items-center gap-1 font-medium underline underline-offset-2 transition"
+                  >
+                    <Flag className="h-2.5 w-2.5" />
+                    <span>{t.reportDataIssueBtn}</span>
+                  </a>
+                </div>
               </div>
             )}
           </section>
@@ -943,39 +977,98 @@ export function CastleDetailCard({
                     </div>
                   );
                 })}
+                {/* Zero-backend Data Freshness & Crowdsource Issue Report */}
+                <div className="text-ink-soft flex flex-wrap items-center justify-between gap-2 pt-1 text-[10.5px]">
+                  <span className="min-w-0 flex-1 leading-snug">
+                    {t.dataFreshnessNote}
+                  </span>
+                  <a
+                    href={`${GITHUB_REPO_URL}/issues/new?title=${encodeURIComponent(
+                      `[Data] NO.${castle.code} ${castle.nameZh} (${castle.nameJa}) 印章資訊異動`
+                    )}&body=${encodeURIComponent(
+                      `### 城池資訊\n- 編號：NO.${castle.code} ${castle.nameZh} (${castle.nameJa})\n- 目前收錄印章點：${activeSpot.nameJa} (${activeSpot.openTime}–${activeSpot.closeTime})\n\n### 現場實際情況（請補充搬遷位置／營業時間／公休日變動）\n`
+                    )}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-ink-muted hover:text-shuniku inline-flex shrink-0 items-center gap-1 font-medium underline underline-offset-2 transition"
+                  >
+                    <Flag className="h-2.5 w-2.5" />
+                    <span>{t.reportDataIssueBtn}</span>
+                  </a>
+                </div>
               </div>
             )}
           </section>
 
-          {/* Nearby Castles */}
+          {/* Nearby Castles (with Stamped badge, Live Open indicator & 1-tap Trip Quick-Add) */}
           <section className="border-washi mt-5 border-t pt-5 pb-4">
             <h2 className="text-ink font-editorial text-sm font-bold">
               {t.nearbyTitle}
             </h2>
             <div className="mt-2.5 divide-y divide-[var(--washi-line)]">
-              {nearbyCastles.map(({ castle: near, distanceKm }) => (
-                <button
-                  key={near.id}
-                  type="button"
-                  onClick={() => onSelectNearbyCastle(near)}
-                  className="hover:bg-[var(--washi-hover)] flex w-full items-center justify-between gap-2 px-1 py-2 text-left transition"
-                >
-                  <div className="min-w-0">
-                    <span className="text-ink-soft mr-2 font-tabular text-[10.5px]">
-                      {near.code}
-                    </span>
-                    <span className="text-ink font-editorial text-sm font-semibold">
-                      {getCastleName(near, locale)}
-                    </span>
-                    <span className="text-ink-soft ml-2 text-[11px]">
-                      {getPrefectureName(near.prefectureCode, locale)}
-                    </span>
+              {nearbyCastles.map(({ castle: near, distanceKm }) => {
+                const nearStamped = Boolean(allCheckIns?.[near.id]);
+                const nearInTrip = Boolean(tripIdsSet?.has(near.id));
+                const nearOpen = near.stamps.some((sp) => isStampOpenNow(sp));
+                return (
+                  <div
+                    key={near.id}
+                    className="hover:bg-[var(--washi-hover)] flex items-center justify-between gap-2 px-1 py-2 transition"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => onSelectNearbyCastle(near)}
+                      className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                    >
+                      <span
+                        title={nearOpen ? t.filterOpenNow : ""}
+                        className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                          nearOpen ? "bg-[var(--tokiwa)]" : "bg-[var(--sumi-soft)]/50"
+                        }`}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-ink-soft font-tabular text-[10.5px]">
+                            {near.code}
+                          </span>
+                          <span className="text-ink truncate font-editorial text-sm font-semibold">
+                            {getCastleName(near, locale)}
+                          </span>
+                          {nearStamped && (
+                            <span className="bg-shuniku-tint text-shuniku shrink-0 rounded px-1 py-0.5 font-editorial text-[9.5px] font-bold">
+                              印
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-ink-soft truncate text-[10.5px]">
+                          {getPrefectureName(near.prefectureCode, locale)} ·{" "}
+                          {distanceKm.toFixed(0)} km
+                        </p>
+                      </div>
+                    </button>
+
+                    {onToggleNearbyTrip && (
+                      <button
+                        type="button"
+                        onClick={() => onToggleNearbyTrip(near.id)}
+                        aria-label={`${getCastleName(near, locale)} ${nearInTrip ? t.tripAddedBtn : t.tripAddBtn}`}
+                        className={`inline-flex min-h-[28px] shrink-0 items-center gap-0.5 rounded-lg border px-2 py-1 text-[10.5px] font-medium transition ${
+                          nearInTrip
+                            ? "border-[var(--shuniku)]/50 bg-shuniku-tint text-shuniku"
+                            : "border-washi bg-washi-base text-ink-muted hover:border-[var(--shuniku)]/50 hover:text-ink"
+                        }`}
+                      >
+                        {nearInTrip ? (
+                          <Check className="h-3 w-3" />
+                        ) : (
+                          <Plus className="h-3 w-3" />
+                        )}
+                        <span>{nearInTrip ? t.tripAddedBtn : t.tripAddBtn}</span>
+                      </button>
+                    )}
                   </div>
-                  <span className="text-ink-soft shrink-0 font-tabular text-[11px]">
-                    {distanceKm.toFixed(0)} km
-                  </span>
-                </button>
-              ))}
+                );
+              })}
             </div>
           </section>
         </div>

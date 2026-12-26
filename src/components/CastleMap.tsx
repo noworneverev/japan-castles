@@ -79,6 +79,9 @@ function createCastlePillSprite(
   isSelected: boolean
 ): { width: number; height: number; data: Uint8Array } {
   const scale = 2;
+  const maxChars = isSelected ? 24 : 18;
+  const displayName =
+    name.length > maxChars ? `${name.slice(0, maxChars - 1)}…` : name;
   const fontName = isSelected
     ? '700 12.5px "Shippori Mincho", "Noto Sans TC", serif'
     : '600 11.5px "Shippori Mincho", "Noto Sans TC", serif';
@@ -89,7 +92,7 @@ function createCastlePillSprite(
   mCtx.font = fontCode;
   const codeW = mCtx.measureText(code).width;
   mCtx.font = fontName;
-  const nameW = mCtx.measureText(name).width;
+  const nameW = mCtx.measureText(displayName).width;
 
   const padX = isSelected ? 11 : 9;
   const gap = 5;
@@ -171,7 +174,7 @@ function createCastlePillSprite(
     : isDark
       ? "#F2EDE2"
       : "#1A1916";
-  ctx.fillText(name, bx + padX + codeW + gap, textY);
+  ctx.fillText(displayName, bx + padX + codeW + gap, textY);
 
   const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
   return {
@@ -1254,6 +1257,29 @@ export function CastleMap({
       type: "FeatureCollection",
       features: stopBadgeFeatures,
     });
+
+    // Prune unused WebGL sprites if user toggles locales/themes/filters extensively
+    if (addedSpritesRef.current.size > 160) {
+      const activeKeys = new Set<string>();
+      for (const f of filteredFeatures) {
+        if (typeof f.properties?.imgKey === "string") activeKeys.add(f.properties.imgKey);
+      }
+      for (const f of selectedFeatures) {
+        if (typeof f.properties?.imgKey === "string") activeKeys.add(f.properties.imgKey);
+      }
+      for (const f of stampFeatures) {
+        if (typeof f.properties?.imgKey === "string") activeKeys.add(f.properties.imgKey);
+      }
+      for (const f of stopBadgeFeatures) {
+        if (typeof f.properties?.imgKey === "string") activeKeys.add(f.properties.imgKey);
+      }
+      for (const key of Array.from(addedSpritesRef.current)) {
+        if (!activeKeys.has(key)) {
+          if (map.hasImage(key)) map.removeImage(key);
+          addedSpritesRef.current.delete(key);
+        }
+      }
+    }
 
     map.triggerRepaint();
   }, [

@@ -136,22 +136,62 @@ export function CheckInModal({
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [confirmRevoke, setConfirmRevoke] = useState(false);
+  const [showDiscardConfirm, setShowDiscardConfirm] = useState(false);
   const [showStampRitual, setShowStampRitual] = useState(false);
   const [cropSourceUrl, setCropSourceUrl] = useState<string | null>(null);
   const rawStampSourceRef = useRef<string | null>(null);
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const revokeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const [initialSnapshot] = useState(() => ({
+    stampedAt: existing?.stampedAt || getTodayJstIso(),
+    stampPhotoUrl: existing?.stampPhotoUrl,
+    rating: existing?.rating || 5,
+    weather: existing?.weather || "sunny",
+    note: existing?.note || "",
+    photosCount: existing?.photos?.length || 0,
+    gojoinCount: existing?.gojoin?.length || 0,
+    fieldTagsKey: (existing?.fieldTags || []).join(","),
+  }));
+
+  const isDirty =
+    stampedAt !== initialSnapshot.stampedAt ||
+    stampPhotoUrl !== initialSnapshot.stampPhotoUrl ||
+    rating !== initialSnapshot.rating ||
+    weather !== initialSnapshot.weather ||
+    note !== initialSnapshot.note ||
+    photos.length !== initialSnapshot.photosCount ||
+    gojoin.length !== initialSnapshot.gojoinCount ||
+    fieldTags.join(",") !== initialSnapshot.fieldTagsKey;
+
+  const requestClose = () => {
+    if (saving || cropSourceUrl) return;
+    if (isDirty) {
+      setShowDiscardConfirm(true);
+      return;
+    }
+    onClose();
+  };
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !saving && !cropSourceUrl) onClose();
+      if (e.key === "Escape" && !saving && !cropSourceUrl) {
+        if (isDirty) {
+          setShowDiscardConfirm((prev) => !prev);
+        } else {
+          onClose();
+        }
+      }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onClose, saving, cropSourceUrl]);
+  }, [onClose, saving, cropSourceUrl, isDirty]);
 
   useEffect(() => {
     return () => {
       if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+      if (revokeTimerRef.current) clearTimeout(revokeTimerRef.current);
     };
   }, []);
 
@@ -307,9 +347,7 @@ export function CheckInModal({
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 backdrop-blur-[2px] sm:items-center sm:p-4"
-      onClick={() => {
-        if (!saving) onClose();
-      }}
+      onClick={requestClose}
     >
       <div
         role="dialog"
@@ -356,13 +394,36 @@ export function CheckInModal({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={requestClose}
             className="text-ink-muted inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition hover:bg-[var(--washi-tint)] hover:text-ink"
             aria-label="Close"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
+
+        {/* Unsaved Draft Discard Guard */}
+        {showDiscardConfirm && (
+          <div className="border-washi bg-[var(--kuchiba-tint)] flex flex-wrap items-center justify-between gap-2 border-b px-5 py-2.5 text-xs">
+            <span className="text-ink font-medium">{t.discardDraftPrompt}</span>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setShowDiscardConfirm(false)}
+                className="border-washi-strong bg-washi-card text-ink rounded-lg border px-2.5 py-1 text-[11px] font-medium"
+              >
+                {t.discardDraftKeepBtn}
+              </button>
+              <button
+                type="button"
+                onClick={onClose}
+                className="bg-shuniku rounded-lg px-2.5 py-1 text-[11px] font-semibold text-[#FBF9F3]"
+              >
+                {t.discardDraftConfirmBtn}
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Form Body + Sticky Save Footer */}
         <form
@@ -748,6 +809,12 @@ export function CheckInModal({
               maxLength={2000}
               value={note}
               onChange={(e) => setNote(e.target.value)}
+              onFocus={(e) => {
+                const target = e.currentTarget;
+                setTimeout(() => {
+                  target.scrollIntoView({ behavior: "smooth", block: "center" });
+                }, 260);
+              }}
               placeholder={t.notePlaceholder}
               className="border-washi-strong bg-washi-card text-ink placeholder:text-ink-soft mt-1.5 w-full resize-none rounded-xl border px-3.5 py-2.5 text-[16px] sm:text-sm leading-relaxed focus:border-[var(--shuniku)] focus:outline-none"
             />
@@ -762,18 +829,32 @@ export function CheckInModal({
                 type="button"
                 disabled={saving || uploading}
                 onClick={async () => {
+                  if (!confirmRevoke) {
+                    setConfirmRevoke(true);
+                    if (revokeTimerRef.current) clearTimeout(revokeTimerRef.current);
+                    revokeTimerRef.current = setTimeout(
+                      () => setConfirmRevoke(false),
+                      4000
+                    );
+                    return;
+                  }
                   setSaving(true);
                   try {
                     await onDelete(castle.id);
                     onClose();
                   } catch {
                     setSaving(false);
+                    setConfirmRevoke(false);
                   }
                 }}
-                className="border-washi text-ink-muted inline-flex items-center gap-1 rounded-xl border px-3.5 py-3 text-xs font-medium transition hover:border-[var(--shuniku)] hover:text-shuniku disabled:opacity-50"
+                className={`inline-flex items-center gap-1 rounded-xl border px-3.5 py-3 text-xs font-medium transition disabled:opacity-50 ${
+                  confirmRevoke
+                    ? "border-[var(--shuniku)] bg-shuniku text-[#FBF9F3] font-semibold"
+                    : "border-washi text-ink-muted hover:border-[var(--shuniku)] hover:text-shuniku"
+                }`}
               >
                 <Trash2 className="h-3.5 w-3.5" />
-                {t.revokeStampBtn}
+                {confirmRevoke ? t.confirmRevokeBtn : t.revokeStampBtn}
               </button>
             )}
             <button

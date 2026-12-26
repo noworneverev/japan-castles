@@ -12,7 +12,13 @@ import {
   type Auth,
   type User,
 } from "firebase/auth";
-import { getFirestore, type Firestore } from "firebase/firestore";
+import {
+  getFirestore,
+  initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+  type Firestore,
+} from "firebase/firestore";
 import type { AuthUser } from "@/types/castle";
 
 const firebaseConfig = {
@@ -53,10 +59,24 @@ export function getFirebaseAuth(): Auth | null {
   return cachedAuth;
 }
 
+/**
+ * Enable multi-tab persistent IndexedDB local cache for Firestore so repeat
+ * sessions & offline castle visits reuse cached docs and protect Spark quotas.
+ */
 export function getFirebaseDb(): Firestore | null {
   const app = getFirebaseApp();
   if (!app) return null;
-  if (!cachedDb) cachedDb = getFirestore(app);
+  if (cachedDb) return cachedDb;
+  try {
+    cachedDb = initializeFirestore(app, {
+      localCache: persistentLocalCache({
+        tabManager: persistentMultipleTabManager(),
+      }),
+    });
+  } catch {
+    // Already initialized or private browsing without IndexedDB
+    cachedDb = getFirestore(app);
+  }
   return cachedDb;
 }
 
@@ -72,15 +92,25 @@ function mapFirebaseUser(u: User | null): AuthUser | null {
 }
 
 export function subscribeFirebaseAuth(
-  callback: (user: AuthUser | null) => void
+  callback: (user: AuthUser | null) => void,
+  onRedirectError?: (errorCode: string) => void
 ): () => void {
   const auth = getFirebaseAuth();
   if (!auth) {
     callback(null);
     return () => {};
   }
-  // Settle any mobile redirect login cleanly
-  getRedirectResult(auth).catch(() => {});
+  // Surface mobile redirect auth failures cleanly instead of silently swallowing them
+  getRedirectResult(auth).catch((err: unknown) => {
+    const code = (err as { code?: string })?.code || "";
+    if (
+      code &&
+      code !== "auth/popup-closed-by-user" &&
+      code !== "auth/cancelled-popup-request"
+    ) {
+      onRedirectError?.(code);
+    }
+  });
   return onAuthStateChanged(auth, (fbUser) => {
     callback(mapFirebaseUser(fbUser));
   });

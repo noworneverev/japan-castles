@@ -29,69 +29,25 @@ import {
   Route,
 } from "lucide-react";
 import type {
-  AuthUser,
   Castle,
-  CheckInRecord,
-  CommunitySettings,
   Locale,
   RegionId,
   ThemeMode,
   TripPlan,
-  WishlistItem,
 } from "@/types/castle";
 import { CASTLES, CASTLE_BY_ID, REGIONS, haversineKm } from "@/data/castles";
-import {
-  deleteUserCheckIn,
-  exportJournalBackup,
-  importJournalBackup,
-  loadUserCheckIns,
-  loadUserWishlist,
-  mergeGuestIntoNamespace,
-  saveUserCheckIn,
-  syncLocalCheckInsSnapshot,
-  syncLocalWishlistSnapshot,
-  toggleUserWishlist,
-  type JournalBackupPayload,
-} from "@/lib/storage/castleStore";
-import {
-  isFirebaseConfigured,
-  signInWithGoogleFirebase,
-  signOutFirebase,
-  subscribeFirebaseAuth,
-} from "@/lib/firebase/client";
-import {
-  deleteCheckInFromFirestore,
-  pullCheckInsFromFirestore,
-  pullWishlistFromFirestore,
-  pushCheckInToFirestore,
-  subscribeCheckInsFromFirestore,
-  subscribeWishlistFromFirestore,
-  syncWishlistItemToFirestore,
-} from "@/lib/firebase/firestoreSync";
-import {
-  loadCommunitySettings,
-  publishPublicCheckIn,
-  publishPublicProfile,
-  removeAllPublicData,
-  removePublicCheckIn,
-  republishAllPublicData,
-  saveCommunitySettings,
-} from "@/lib/firebase/communitySync";
-import {
-  cleanupCastlePhotosInCloud,
-  collectCloudPhotoIds,
-  hasInlineDataUrlImages,
-  isPhotoCloudConfigured,
-  uploadCheckInImagesToCloud,
-} from "@/lib/photos/photoClient";
 import {
   evaluateStampStatus,
   getJstParts,
   isStampOpenNow,
 } from "@/lib/jstHours";
+import {
+  optimizeCastleRouteOrder,
+  parseTripParam,
+} from "@/lib/tripExport";
+import { useCastleSync } from "@/hooks/useCastleSync";
 import { UI_COPY, LOCALES, REGION_NAMES } from "@/lib/i18n/translations";
 import { GITHUB_REPO_URL } from "@/lib/seo";
-import { MAX_BACKUP_FILE_BYTES } from "@/lib/security";
 import {
   getCastleName,
   getCastleTypeLabel,
@@ -102,16 +58,92 @@ import {
 import type { MapThemeMode } from "./CastleMap";
 import { CastleDetailCard } from "./CastleDetailCard";
 import { CastleImage } from "./CastleImage";
-import { CheckInModal } from "./CheckInModal";
-import { StampBookView } from "./StampBookView";
-import { ConquestDashboard } from "./ConquestDashboard";
-import { CommunityView } from "./CommunityView";
 import { AuthModal } from "./AuthModal";
 import { GitHubIcon } from "./GitHubIcon";
-import {
-  TripPlannerModal,
-  optimizeCastleRouteOrder,
-} from "./TripPlannerModal";
+
+const StampBookView = dynamic(
+  () => import("./StampBookView").then((mod) => mod.StampBookView),
+  { ssr: false }
+);
+const ConquestDashboard = dynamic(
+  () => import("./ConquestDashboard").then((mod) => mod.ConquestDashboard),
+  { ssr: false }
+);
+const CommunityView = dynamic(
+  () => import("./CommunityView").then((mod) => mod.CommunityView),
+  { ssr: false }
+);
+const CheckInModal = dynamic(
+  () => import("./CheckInModal").then((mod) => mod.CheckInModal),
+  { ssr: false }
+);
+const TripPlannerModal = dynamic(
+  () => import("./TripPlannerModal").then((mod) => mod.TripPlannerModal),
+  { ssr: false }
+);
+
+function JstClockPill({
+  locale,
+  label,
+  variant = "desktop",
+  stampedCount,
+}: {
+  locale: Locale;
+  label: string;
+  variant?: "desktop" | "mobile";
+  stampedCount?: number;
+}) {
+  const [jstNow, setJstNow] = useState<ReturnType<typeof getJstParts> | null>(
+    null
+  );
+  useEffect(() => {
+    const update = () => setJstNow(getJstParts(new Date(), locale));
+    const raf = requestAnimationFrame(update);
+    const id = setInterval(update, 30_000);
+    return () => {
+      cancelAnimationFrame(raf);
+      clearInterval(id);
+    };
+  }, [locale]);
+
+  if (variant === "mobile") {
+    return (
+      <p className="text-ink-soft font-tabular text-[10.5px]">
+        JST {jstNow ? jstNow.jstTimeText : "--:--"} · {stampedCount ?? 0}/200
+      </p>
+    );
+  }
+
+  return (
+    <div
+      className="washi-surface border-washi text-ink-muted hidden items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] shadow-xs 2xl:flex"
+      title={label}
+    >
+      <Clock className="text-ink-soft h-3.5 w-3.5" />
+      <span>{label}</span>
+      <span className="text-ink font-tabular font-semibold">
+        {jstNow ? jstNow.jstTimeText : "--:--"}
+      </span>
+      <span className="text-ink-soft">
+        {jstNow ? `(${jstNow.weekdayZh})` : ""}
+      </span>
+    </div>
+  );
+}
+
+function syncThemeColorMeta(mode: ThemeMode) {
+  if (typeof document === "undefined") return;
+  const color = mode === "dark" ? "#151411" : "#F6F2E8";
+  const metas = document.querySelectorAll('meta[name="theme-color"]');
+  if (metas.length > 0) {
+    metas.forEach((m) => m.setAttribute("content", color));
+  } else {
+    const meta = document.createElement("meta");
+    meta.name = "theme-color";
+    meta.content = color;
+    document.head.appendChild(meta);
+  }
+}
 
 const CastleMap = dynamic(
   () => import("./CastleMap").then((mod) => mod.CastleMap),
@@ -162,6 +194,9 @@ export function MeijoApp() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [curatedTag, setCuratedTag] = useState<CuratedTag>("all");
   const [openNowOnly, setOpenNowOnly] = useState(false);
+  const [only24h, setOnly24h] = useState(false);
+  const [onlyFreeStamp, setOnlyFreeStamp] = useState(false);
+  const [difficultyFilter, setDifficultyFilter] = useState<"all" | 1 | 3>("all");
   const [regionFilter, setRegionFilter] = useState<RegionId | "all">("all");
   const [prefectureFilter, setPrefectureFilter] = useState<string | "all">("all");
   const [sortByDistance, setSortByDistance] = useState(false);
@@ -195,80 +230,120 @@ export function MeijoApp() {
     nonce: number;
   } | null>(null);
 
-  // Firebase Auth & Persistent Records
-  const [user, setUser] = useState<AuthUser | null>(null);
-  const [firebaseReady, setFirebaseReady] = useState(false);
-  const [syncingCloud, setSyncingCloud] = useState(false);
-  const [syncError, setSyncError] = useState<string | null>(null);
+  // Auth Modal & Actionable Toast
   const [authModalOpen, setAuthModalOpen] = useState(false);
-  const [communitySettings, setCommunitySettings] = useState<CommunitySettings>({
-    isPublic: true,
-    displayName: "",
-  });
-  const communitySettingsRef = useRef<CommunitySettings>(communitySettings);
-  useEffect(() => {
-    communitySettingsRef.current = communitySettings;
-  }, [communitySettings]);
-
-  const [checkIns, setCheckIns] = useState<Record<number, CheckInRecord>>({});
-  const checkInsRef = useRef<Record<number, CheckInRecord>>(checkIns);
-  useEffect(() => {
-    checkInsRef.current = checkIns;
-  }, [checkIns]);
-  const [wishlist, setWishlist] = useState<Record<number, WishlistItem>>({});
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{
+    message: string;
+    action?: { label: string; onClick: () => void };
+  } | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const showToast = useCallback(
+    (message: string, action?: { label: string; onClick: () => void }) => {
+      setToast({ message, action });
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = setTimeout(
+        () => {
+          setToast(null);
+          toastTimerRef.current = null;
+        },
+        action ? 5200 : 3200
+      );
+    },
+    []
+  );
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
+  // Offline-safe Auth + IndexedDB + Firestore Sync Hook
+  const {
+    user,
+    firebaseReady,
+    syncingCloud,
+    syncError,
+    communitySettings,
+    checkIns,
+    wishlist,
+    handleSaveCheckIn,
+    handleDeleteCheckIn,
+    handleToggleWishlist,
+    handleGoogleSignIn: syncGoogleSignIn,
+    handleLogout,
+    handleToggleCommunityPublic,
+    handleUpdatePublicNickname,
+    handleExportBackup,
+    handleImportBackup,
+  } = useCastleSync({ locale, showToast });
 
   const t = UI_COPY[locale];
 
-  // Hydrate persisted Theme & Locale cleanly post-mount (zero SSR mismatch)
+  // Hydrate persisted Theme, Locale & URL Deep-Links (?castle=59 / ?trip=YYYY-MM-DD:59,62)
   useEffect(() => {
     const raf = requestAnimationFrame(() => {
       const savedTheme = window.localStorage.getItem("meijo_theme") as ThemeMode | null;
       if (savedTheme === "dark" || savedTheme === "light") {
         setThemeMode(savedTheme);
         document.documentElement.classList.toggle("dark", savedTheme === "dark");
+        syncThemeColorMeta(savedTheme);
       }
       const savedLocale = window.localStorage.getItem("meijo_locale") as Locale | null;
       if (savedLocale && savedLocale in UI_COPY) {
         setLocale(savedLocale);
       }
-      setFirebaseReady(isFirebaseConfigured());
 
-      // Hydrate Trip Planner from localStorage (default date = tomorrow JST)
+      const params = new URLSearchParams(window.location.search);
       const tomorrowJst = new Date(Date.now() + 33 * 60 * 60 * 1000)
         .toISOString()
         .slice(0, 10);
-      try {
-        const savedTripRaw = window.localStorage.getItem("meijo_trip_plan");
-        if (savedTripRaw) {
-          const parsed = JSON.parse(savedTripRaw) as Partial<TripPlan>;
-          const validDate =
-            typeof parsed.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(parsed.date)
-              ? parsed.date
-              : tomorrowJst;
-          const validIds = Array.isArray(parsed.castleIds)
-            ? Array.from(
-                new Set(
-                  parsed.castleIds.filter(
-                    (id): id is number => typeof id === "number" && CASTLE_BY_ID.has(id)
+
+      // Shared Trip URL (?trip=2026-04-12:59,62,63) takes priority over localStorage
+      const sharedTrip = parseTripParam(params.get("trip"));
+      if (sharedTrip) {
+        setTripPlan(sharedTrip);
+        try {
+          window.localStorage.setItem("meijo_trip_plan", JSON.stringify(sharedTrip));
+        } catch {}
+        setTripModalOpen(true);
+        setFocusRequest({ type: "fit-trip", nonce: Date.now() });
+        const activeLoc: Locale =
+          savedLocale && savedLocale in UI_COPY ? savedLocale : "zh-TW";
+        showToast(UI_COPY[activeLoc].tripLoadedSharedToast(sharedTrip.castleIds.length));
+      } else {
+        try {
+          const savedTripRaw = window.localStorage.getItem("meijo_trip_plan");
+          if (savedTripRaw) {
+            const parsed = JSON.parse(savedTripRaw) as Partial<TripPlan>;
+            const validDate =
+              typeof parsed.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(parsed.date)
+                ? parsed.date
+                : tomorrowJst;
+            const validIds = Array.isArray(parsed.castleIds)
+              ? Array.from(
+                  new Set(
+                    parsed.castleIds.filter(
+                      (id): id is number => typeof id === "number" && CASTLE_BY_ID.has(id)
+                    )
                   )
                 )
-              )
-            : [];
-          setTripPlan({
-            date: validDate,
-            castleIds: validIds,
-          });
-        } else {
+              : [];
+            setTripPlan({
+              date: validDate,
+              castleIds: validIds,
+            });
+          } else {
+            setTripPlan({ date: tomorrowJst, castleIds: [] });
+          }
+        } catch {
           setTripPlan({ date: tomorrowJst, castleIds: [] });
         }
-      } catch {
-        setTripPlan({ date: tomorrowJst, castleIds: [] });
       }
 
       // Deep-link support from static SEO castle pages (e.g. /?castle=59)
-      const castleParam = new URLSearchParams(window.location.search).get("castle");
+      const castleParam = params.get("castle");
       if (castleParam) {
         const parsedId = Number.parseInt(castleParam, 10);
         const target = CASTLE_BY_ID.get(parsedId);
@@ -287,7 +362,7 @@ export function MeijoApp() {
       }
     });
     return () => cancelAnimationFrame(raf);
-  }, []);
+  }, [showToast]);
 
   // Sync HTML lang attribute & document title with selected language
   useEffect(() => {
@@ -311,6 +386,7 @@ export function MeijoApp() {
     setThemeMode((prev) => {
       const next: ThemeMode = prev === "light" ? "dark" : "light";
       document.documentElement.classList.toggle("dark", next === "dark");
+      syncThemeColorMeta(next);
       window.localStorage.setItem("meijo_theme", next);
       return next;
     });
@@ -322,332 +398,18 @@ export function MeijoApp() {
     setLangMenuOpen(false);
   }, []);
 
-  // Live JST Clock ticker (post-mount to prevent SSR hydration mismatch)
+  // Only tick JST evaluation every 60s when Open-Now filter or Detail Card is actually open
   const [jstTick, setJstTick] = useState(0);
-  const [jstNow, setJstNow] = useState<ReturnType<typeof getJstParts> | null>(null);
+  const [hydratedClient, setHydratedClient] = useState(false);
   useEffect(() => {
-    const updateClock = () => {
-      setJstNow(getJstParts(new Date(), locale));
-      setJstTick((tick) => tick + 1);
-    };
-    const raf = requestAnimationFrame(updateClock);
-    const id = setInterval(updateClock, 30000);
-    return () => {
-      cancelAnimationFrame(raf);
-      clearInterval(id);
-    };
-  }, [locale]);
-
-  const showToast = useCallback((msg: string) => {
-    setToast(msg);
-    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = setTimeout(() => {
-      setToast(null);
-      toastTimerRef.current = null;
-    }, 3200);
+    const raf = requestAnimationFrame(() => setHydratedClient(true));
+    return () => cancelAnimationFrame(raf);
   }, []);
-
   useEffect(() => {
-    return () => {
-      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    };
-  }, []);
-
-  // Subscribe to Firebase Google Auth state
-  useEffect(() => {
-    const unsub = subscribeFirebaseAuth((fbUser) => {
-      setUser(fbUser);
-    });
-    return () => unsub();
-  }, []);
-
-  const storageNamespace = user?.id || "guest";
-
-  // Load local records & enable real-time bidirectional Cloud Firestore sync when signed in
-  useEffect(() => {
-    let active = true;
-    let unsubCheckIns: (() => void) | null = null;
-    let unsubWishlist: (() => void) | null = null;
-
-    (async () => {
-      setSyncError(null);
-      let mergedGuestCheckInSet = new Set<number>();
-      let mergedGuestWishlistSet = new Set<number>();
-      if (storageNamespace !== "guest") {
-        const mergedGuest = await mergeGuestIntoNamespace(storageNamespace);
-        mergedGuestCheckInSet = new Set(mergedGuest.mergedCheckInIds);
-        mergedGuestWishlistSet = new Set(mergedGuest.mergedWishlistIds);
-      }
-      const [localCheckIns, localWishlist] = await Promise.all([
-        loadUserCheckIns(storageNamespace),
-        loadUserWishlist(storageNamespace),
-      ]);
-      if (!active) return;
-      setCheckIns(localCheckIns);
-      setWishlist(localWishlist);
-
-      if (storageNamespace !== "guest" && isFirebaseConfigured()) {
-        setSyncingCloud(true);
-        const syncKey = `meijo_last_sync_${storageNamespace}`;
-        let lastSyncAt: string | null = null;
-        try {
-          lastSyncAt = window.localStorage.getItem(syncKey);
-        } catch {}
-
-        try {
-          const [remoteCheckInsRes, remoteWishlistRes, loadedCommunitySettings] =
-            await Promise.all([
-              pullCheckInsFromFirestore(storageNamespace),
-              pullWishlistFromFirestore(storageNamespace),
-              loadCommunitySettings(storageNamespace, user?.name || "Traveler"),
-            ]);
-          if (!active) return;
-
-          setCommunitySettings(loadedCommunitySettings);
-          communitySettingsRef.current = loadedCommunitySettings;
-
-          if (remoteCheckInsRes.errorCode || remoteWishlistRes.errorCode) {
-            setSyncError(
-              remoteCheckInsRes.errorCode || remoteWishlistRes.errorCode || "sync-error"
-            );
-            return;
-          }
-
-          let reconciledCheckIns = localCheckIns;
-          const newlyPushedCheckIns: CheckInRecord[] = [];
-          const protectedLocalRecords = new Map<number, CheckInRecord>();
-          if (remoteCheckInsRes.data) {
-            const merged: Record<number, CheckInRecord> = {};
-            const remoteById = new Map(
-              remoteCheckInsRes.data.map((r) => [r.castleId, r])
-            );
-            for (const rec of remoteCheckInsRes.data) {
-              merged[rec.castleId] = rec;
-            }
-            for (const rec of Object.values(localCheckIns)) {
-              const r = remoteById.get(rec.castleId);
-              if (r) {
-                if (rec.updatedAt > r.updatedAt) {
-                  merged[rec.castleId] = rec;
-                  const res = await pushCheckInToFirestore(storageNamespace, rec);
-                  if (res.ok) newlyPushedCheckIns.push(rec);
-                  else {
-                    protectedLocalRecords.set(rec.castleId, rec);
-                    if (res.errorCode) setSyncError(res.errorCode);
-                  }
-                }
-              } else if (
-                !lastSyncAt ||
-                mergedGuestCheckInSet.has(rec.castleId) ||
-                rec.updatedAt > lastSyncAt
-              ) {
-                // Only push truly new guest/offline records; honor cloud deletions otherwise
-                merged[rec.castleId] = rec;
-                const res = await pushCheckInToFirestore(storageNamespace, rec);
-                if (res.ok) newlyPushedCheckIns.push(rec);
-                else {
-                  protectedLocalRecords.set(rec.castleId, rec);
-                  if (res.errorCode) setSyncError(res.errorCode);
-                }
-              }
-            }
-            reconciledCheckIns = merged;
-            await syncLocalCheckInsSnapshot(Object.values(merged), storageNamespace);
-            if (active) setCheckIns(merged);
-          }
-
-          // Publish delta check-ins + run a one-time background backfill so previously uploaded
-          // photos, Gojoin, and physical stamps appear in Community Feed without manual re-saving.
-          if (loadedCommunitySettings.isPublic) {
-            const coverBackfillKey = `meijo_pub_rich_sync_v3_${storageNamespace}`;
-            let needsCoverBackfill = false;
-            try {
-              needsCoverBackfill = window.localStorage.getItem(coverBackfillKey) !== "1";
-            } catch {}
-
-            const toPublishMap = new Map<number, CheckInRecord>();
-            for (const rec of newlyPushedCheckIns) {
-              toPublishMap.set(rec.castleId, rec);
-            }
-            if (needsCoverBackfill) {
-              for (const rec of Object.values(reconciledCheckIns)) {
-                if (
-                  (rec.photos && rec.photos.length > 0) ||
-                  (rec.gojoin && rec.gojoin.length > 0) ||
-                  Boolean(rec.stampPhotoUrl)
-                ) {
-                  toPublishMap.set(rec.castleId, rec);
-                }
-              }
-            }
-
-            if (toPublishMap.size > 0) {
-              (async () => {
-                let allRichOk = true;
-                for (const rec of toPublishMap.values()) {
-                  if (!active) return;
-                  const res = await publishPublicCheckIn(
-                    storageNamespace,
-                    loadedCommunitySettings.displayName,
-                    user?.picture,
-                    rec
-                  );
-                  if (!res.ok || res.usedFallback) allRichOk = false;
-                }
-                if (allRichOk && needsCoverBackfill) {
-                  try {
-                    window.localStorage.setItem(coverBackfillKey, "1");
-                  } catch {}
-                }
-              })().catch(() => {});
-            } else if (needsCoverBackfill) {
-              try {
-                window.localStorage.setItem(coverBackfillKey, "1");
-              } catch {}
-            }
-
-            if (
-              newlyPushedCheckIns.length > 0 ||
-              (!lastSyncAt && Object.keys(reconciledCheckIns).length > 0)
-            ) {
-              publishPublicProfile(
-                storageNamespace,
-                loadedCommunitySettings.displayName,
-                user?.picture,
-                reconciledCheckIns
-              ).catch(() => {});
-            }
-          }
-
-          // Background Base64 -> Cloudflare D1 photo migration (idempotent, zero user action)
-          if (isPhotoCloudConfigured()) {
-            const toMigrate = Object.values(reconciledCheckIns).filter((rec) =>
-              hasInlineDataUrlImages(rec)
-            );
-            if (toMigrate.length > 0) {
-              (async () => {
-                for (const rec of toMigrate) {
-                  if (!active) return;
-                  const { record: migrated, uploadedCount } =
-                    await uploadCheckInImagesToCloud(rec);
-                  if (!active || uploadedCount === 0) continue;
-                  // Skip if user edited or deleted this castle while upload was in flight
-                  if (checkInsRef.current[rec.castleId]?.updatedAt !== rec.updatedAt) {
-                    continue;
-                  }
-                  await saveUserCheckIn(migrated, storageNamespace);
-                  const nextMap = {
-                    ...checkInsRef.current,
-                    [migrated.castleId]: migrated,
-                  };
-                  checkInsRef.current = nextMap;
-                  if (active) setCheckIns(nextMap);
-                  await pushCheckInToFirestore(storageNamespace, migrated);
-                  if (communitySettingsRef.current.isPublic) {
-                    const pubName =
-                      communitySettingsRef.current.displayName ||
-                      user?.name ||
-                      "Traveler";
-                    await publishPublicCheckIn(
-                      storageNamespace,
-                      pubName,
-                      user?.picture,
-                      migrated
-                    );
-                  }
-                }
-              })().catch(() => {});
-            }
-          }
-
-          if (remoteWishlistRes.data) {
-            const mergedW: Record<number, WishlistItem> = {};
-            const remoteWIds = new Set(remoteWishlistRes.data.map((w) => w.castleId));
-            for (const w of remoteWishlistRes.data) {
-              mergedW[w.castleId] = w;
-            }
-            for (const w of Object.values(localWishlist)) {
-              if (
-                !remoteWIds.has(w.castleId) &&
-                (!lastSyncAt || mergedGuestWishlistSet.has(w.castleId))
-              ) {
-                mergedW[w.castleId] = w;
-                await syncWishlistItemToFirestore(storageNamespace, w.castleId, false, w);
-              }
-            }
-            await syncLocalWishlistSnapshot(Object.values(mergedW), storageNamespace);
-            if (active) setWishlist(mergedW);
-          }
-
-          try {
-            window.localStorage.setItem(syncKey, new Date().toISOString());
-          } catch {}
-
-          if (!active) return;
-
-          // Real-time cross-device listeners (adds, edits & deletions sync automatically)
-          unsubCheckIns = subscribeCheckInsFromFirestore(
-            storageNamespace,
-            (records) => {
-              if (!active) return;
-              const nextMap: Record<number, CheckInRecord> = {};
-              for (const rec of records) {
-                nextMap[rec.castleId] = rec;
-              }
-              // Never wipe newer local records whose initial cloud push failed
-              for (const [cid, localRec] of protectedLocalRecords.entries()) {
-                const cloudRec = nextMap[cid];
-                if (!cloudRec || localRec.updatedAt > cloudRec.updatedAt) {
-                  nextMap[cid] = localRec;
-                } else {
-                  protectedLocalRecords.delete(cid);
-                }
-              }
-              setCheckIns(nextMap);
-              if (protectedLocalRecords.size === 0) setSyncError(null);
-              syncLocalCheckInsSnapshot(Object.values(nextMap), storageNamespace).catch(
-                () => {}
-              );
-              try {
-                window.localStorage.setItem(syncKey, new Date().toISOString());
-              } catch {}
-            },
-            (errCode) => {
-              if (active) setSyncError(errCode);
-            }
-          );
-
-          unsubWishlist = subscribeWishlistFromFirestore(
-            storageNamespace,
-            (items) => {
-              if (!active) return;
-              const nextMap: Record<number, WishlistItem> = {};
-              for (const w of items) {
-                nextMap[w.castleId] = w;
-              }
-              setWishlist(nextMap);
-              setSyncError(null);
-              syncLocalWishlistSnapshot(items, storageNamespace).catch(() => {});
-              try {
-                window.localStorage.setItem(syncKey, new Date().toISOString());
-              } catch {}
-            },
-            (errCode) => {
-              if (active) setSyncError(errCode);
-            }
-          );
-        } finally {
-          if (active) setSyncingCloud(false);
-        }
-      }
-    })();
-
-    return () => {
-      active = false;
-      unsubCheckIns?.();
-      unsubWishlist?.();
-    };
-  }, [storageNamespace, user?.name, user?.picture]);
+    if (!openNowOnly && !selectedCastle) return;
+    const id = setInterval(() => setJstTick((tick) => tick + 1), 60_000);
+    return () => clearInterval(id);
+  }, [openNowOnly, selectedCastle]);
 
   const wishlistIds = useMemo(
     () => new Set(Object.keys(wishlist).map(Number)),
@@ -686,6 +448,18 @@ export function MeijoApp() {
         return false;
       }
 
+      if (only24h && !c.stamps.some((s) => s.is24h)) {
+        return false;
+      }
+
+      if (onlyFreeStamp && !c.stamps.some((s) => !s.admissionRequired)) {
+        return false;
+      }
+
+      if (difficultyFilter !== "all" && c.difficulty !== difficultyFilter) {
+        return false;
+      }
+
       if (curatedTag === "offsite") {
         if (!c.stamps.some((s) => s.isOffsite)) return false;
       } else if (curatedTag !== "all") {
@@ -719,6 +493,9 @@ export function MeijoApp() {
     statusFilter,
     curatedTag,
     openNowOnly,
+    only24h,
+    onlyFreeStamp,
+    difficultyFilter,
     jstTick,
     checkIns,
     wishlistIds,
@@ -760,130 +537,6 @@ export function MeijoApp() {
     setMobileSheet((prev) => (prev === "expanded" ? "collapsed" : prev));
   }, []);
 
-  const handleSaveCheckIn = useCallback(
-    async (record: CheckInRecord) => {
-      await saveUserCheckIn(record, storageNamespace);
-      const nextAll = { ...checkInsRef.current, [record.castleId]: record };
-      checkInsRef.current = nextAll;
-      setCheckIns(nextAll);
-      if (storageNamespace !== "guest" && isFirebaseConfigured()) {
-        (async () => {
-          let recordToSync = record;
-          if (isPhotoCloudConfigured()) {
-            const { record: cloudRecord, uploadedCount } =
-              await uploadCheckInImagesToCloud(record);
-            recordToSync = cloudRecord;
-            if (
-              uploadedCount > 0 &&
-              checkInsRef.current[record.castleId]?.updatedAt === record.updatedAt
-            ) {
-              await saveUserCheckIn(cloudRecord, storageNamespace);
-              const upgradedAll = {
-                ...checkInsRef.current,
-                [cloudRecord.castleId]: cloudRecord,
-              };
-              checkInsRef.current = upgradedAll;
-              setCheckIns(upgradedAll);
-            }
-            cleanupCastlePhotosInCloud(
-              record.castleId,
-              collectCloudPhotoIds(recordToSync)
-            ).catch(() => {});
-          }
-
-          const pushRes = await pushCheckInToFirestore(
-            storageNamespace,
-            recordToSync
-          );
-          if (!pushRes.ok && pushRes.errorCode) setSyncError(pushRes.errorCode);
-          else if (pushRes.ok) setSyncError(null);
-
-          const cs = communitySettingsRef.current;
-          if (cs.isPublic) {
-            const pubName = cs.displayName || user?.name || "Traveler";
-            const pubRes = await publishPublicCheckIn(
-              storageNamespace,
-              pubName,
-              user?.picture,
-              recordToSync
-            );
-            if (!pubRes.ok && pubRes.errorCode) setSyncError(pubRes.errorCode);
-
-            const profRes = await publishPublicProfile(
-              storageNamespace,
-              pubName,
-              user?.picture,
-              checkInsRef.current
-            );
-            if (!profRes.ok && profRes.errorCode) setSyncError(profRes.errorCode);
-          }
-        })().catch(() => {});
-      }
-      const c = CASTLE_BY_ID.get(record.castleId);
-      if (c) showToast(t.toastSaved(c.code, getCastleName(c, locale)));
-    },
-    [storageNamespace, user?.name, user?.picture, showToast, t, locale]
-  );
-
-  const handleDeleteCheckIn = useCallback(
-    async (castleId: number) => {
-      await deleteUserCheckIn(castleId, storageNamespace);
-      const nextAll = { ...checkInsRef.current };
-      delete nextAll[castleId];
-      checkInsRef.current = nextAll;
-      setCheckIns(nextAll);
-      if (storageNamespace !== "guest" && isFirebaseConfigured()) {
-        if (isPhotoCloudConfigured()) {
-          cleanupCastlePhotosInCloud(castleId, []).catch(() => {});
-        }
-        deleteCheckInFromFirestore(storageNamespace, castleId).then((res) => {
-          if (!res.ok && res.errorCode) setSyncError(res.errorCode);
-          else if (res.ok) setSyncError(null);
-        });
-        removePublicCheckIn(storageNamespace, castleId).catch(() => {});
-        const cs = communitySettingsRef.current;
-        if (cs.isPublic) {
-          const pubName = cs.displayName || user?.name || "Traveler";
-          publishPublicProfile(storageNamespace, pubName, user?.picture, nextAll).catch(
-            () => {}
-          );
-        }
-      }
-      showToast(t.toastRevoked);
-    },
-    [storageNamespace, user?.name, user?.picture, showToast, t]
-  );
-
-  const handleToggleWishlist = useCallback(
-    async (castleId: number) => {
-      const exists = Boolean(wishlist[castleId]);
-      await toggleUserWishlist(castleId, exists, storageNamespace);
-      const newItem: WishlistItem = {
-        castleId,
-        addedAt: new Date().toISOString().slice(0, 10),
-      };
-      setWishlist((prev) => {
-        const next = { ...prev };
-        if (exists) {
-          delete next[castleId];
-        } else {
-          next[castleId] = newItem;
-        }
-        return next;
-      });
-      if (storageNamespace !== "guest" && isFirebaseConfigured()) {
-        syncWishlistItemToFirestore(storageNamespace, castleId, exists, newItem).then(
-          (res) => {
-            if (!res.ok && res.errorCode) setSyncError(res.errorCode);
-            else if (res.ok) setSyncError(null);
-          }
-        );
-      }
-      showToast(exists ? t.toastWishRemoved : t.toastWishAdded);
-    },
-    [wishlist, storageNamespace, showToast, t]
-  );
-
   const handleLocateUser = () => {
     if (!navigator.geolocation) {
       showToast(t.toastLocateUnsupported);
@@ -912,6 +565,9 @@ export function MeijoApp() {
     setStatusFilter("all");
     setCuratedTag("all");
     setOpenNowOnly(false);
+    setOnly24h(false);
+    setOnlyFreeStamp(false);
+    setDifficultyFilter("all");
     setPrefectureFilter("all");
     setRegionFilter(regionId);
     setActiveTab("map");
@@ -924,6 +580,9 @@ export function MeijoApp() {
     setStatusFilter("all");
     setCuratedTag("all");
     setOpenNowOnly(false);
+    setOnly24h(false);
+    setOnlyFreeStamp(false);
+    setDifficultyFilter("all");
     setRegionFilter("all");
     setPrefectureFilter(prefCode);
     setActiveTab("map");
@@ -947,6 +606,20 @@ export function MeijoApp() {
     [tripPlan, persistTripPlan, locale, showToast, t]
   );
 
+  const handleClearTrip = useCallback(() => {
+    const prevPlan = { ...tripPlan, castleIds: [...tripPlan.castleIds] };
+    persistTripPlan({ ...tripPlan, castleIds: [] });
+    if (prevPlan.castleIds.length > 0) {
+      showToast(t.toastTripCleared, {
+        label: t.undoBtn,
+        onClick: () => {
+          persistTripPlan(prevPlan);
+          showToast(t.toastTripRestored);
+        },
+      });
+    }
+  }, [tripPlan, persistTripPlan, showToast, t]);
+
   const handleOptimizeTrip = () => {
     const optimized = optimizeCastleRouteOrder(tripPlan.castleIds, userCoords);
     persistTripPlan({ ...tripPlan, castleIds: optimized });
@@ -955,111 +628,8 @@ export function MeijoApp() {
   };
 
   const handleGoogleSignIn = async () => {
-    const signedIn = await signInWithGoogleFirebase();
-    if (signedIn) {
-      setUser(signedIn);
-      setAuthModalOpen(false);
-      showToast(t.toastSignedIn);
-    }
-  };
-
-  const handleLogout = async () => {
-    await signOutFirebase();
-    setUser(null);
-    showToast(t.toastSignedOut);
-  };
-
-  const handleToggleCommunityPublic = async (nextPublic: boolean) => {
-    if (!user) return;
-    const nextSettings: CommunitySettings = {
-      isPublic: nextPublic,
-      displayName: communitySettings.displayName || user.name || "Traveler",
-    };
-    setCommunitySettings(nextSettings);
-    communitySettingsRef.current = nextSettings;
-    await saveCommunitySettings(user.id, nextSettings);
-    if (nextPublic) {
-      await republishAllPublicData(
-        user.id,
-        nextSettings.displayName,
-        user.picture,
-        checkIns
-      );
-      showToast(t.toastPrivacyPublic);
-    } else {
-      await removeAllPublicData(user.id, Object.keys(checkIns).map(Number));
-      showToast(t.toastPrivacyPrivate);
-    }
-  };
-
-  const handleUpdatePublicNickname = async (nextName: string) => {
-    if (!user) return;
-    const trimmed = nextName.trim();
-    if (!trimmed) return;
-    const nextSettings: CommunitySettings = {
-      ...communitySettings,
-      displayName: trimmed,
-    };
-    setCommunitySettings(nextSettings);
-    communitySettingsRef.current = nextSettings;
-    await saveCommunitySettings(user.id, nextSettings);
-    if (nextSettings.isPublic) {
-      await republishAllPublicData(user.id, trimmed, user.picture, checkIns);
-    }
-    showToast(t.toastNicknameUpdated);
-  };
-
-  const handleExportBackup = async () => {
-    const payload = await exportJournalBackup(storageNamespace);
-    const blob = new Blob([JSON.stringify(payload, null, 2)], {
-      type: "application/json",
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `meijo-techo-backup-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1500);
-  };
-
-  const handleImportBackup = async (file: File) => {
-    if (file.size > MAX_BACKUP_FILE_BYTES) {
-      throw new Error("Backup file too large");
-    }
-    const text = await file.text();
-    const parsed = JSON.parse(text) as JournalBackupPayload;
-    if (parsed.app !== "meijo-techo") {
-      throw new Error("Invalid backup file");
-    }
-    await importJournalBackup(parsed, storageNamespace);
-    const [nextC, nextW] = await Promise.all([
-      loadUserCheckIns(storageNamespace),
-      loadUserWishlist(storageNamespace),
-    ]);
-    setCheckIns(nextC);
-    setWishlist(nextW);
-
-    // Sync restored backup records to Cloud Firestore when signed in
-    if (storageNamespace !== "guest" && isFirebaseConfigured()) {
-      await Promise.all([
-        ...Object.values(nextC).map((rec) =>
-          pushCheckInToFirestore(storageNamespace, rec)
-        ),
-        ...Object.values(nextW).map((w) =>
-          syncWishlistItemToFirestore(storageNamespace, w.castleId, false, w)
-        ),
-      ]);
-      const cs = communitySettingsRef.current;
-      if (cs.isPublic) {
-        await republishAllPublicData(
-          storageNamespace,
-          cs.displayName || user?.name || "Traveler",
-          user?.picture,
-          nextC
-        );
-      }
-    }
-    showToast(t.backupImportedMsg);
+    const ok = await syncGoogleSignIn();
+    if (ok) setAuthModalOpen(false);
   };
 
   const hasActiveFilters =
@@ -1067,6 +637,9 @@ export function MeijoApp() {
     statusFilter !== "all" ||
     curatedTag !== "all" ||
     openNowOnly ||
+    only24h ||
+    onlyFreeStamp ||
+    difficultyFilter !== "all" ||
     regionFilter !== "all" ||
     prefectureFilter !== "all" ||
     query.trim().length > 0;
@@ -1076,6 +649,9 @@ export function MeijoApp() {
     setStatusFilter("all");
     setCuratedTag("all");
     setOpenNowOnly(false);
+    setOnly24h(false);
+    setOnlyFreeStamp(false);
+    setDifficultyFilter("all");
     setRegionFilter("all");
     setPrefectureFilter("all");
     setQuery("");
@@ -1218,6 +794,67 @@ export function MeijoApp() {
               </button>
             );
           })}
+          {/* Enthusiast Practical Filters: 24h Stamp, Free Area, Walking Difficulty */}
+          <button
+            type="button"
+            aria-pressed={only24h}
+            onClick={() => {
+              setOnly24h((v) => !v);
+              setSelectedCastle(null);
+            }}
+            className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
+              only24h
+                ? "border-[var(--aizome)] bg-[var(--aizome)]/15 text-aizome"
+                : "border-washi text-ink-muted bg-transparent hover:border-[var(--washi-line-strong)] hover:text-ink"
+            }`}
+          >
+            {t.filter24h}
+          </button>
+          <button
+            type="button"
+            aria-pressed={onlyFreeStamp}
+            onClick={() => {
+              setOnlyFreeStamp((v) => !v);
+              setSelectedCastle(null);
+            }}
+            className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
+              onlyFreeStamp
+                ? "border-[var(--tokiwa)] bg-[var(--tokiwa-tint)] text-[var(--tokiwa)]"
+                : "border-washi text-ink-muted bg-transparent hover:border-[var(--washi-line-strong)] hover:text-ink"
+            }`}
+          >
+            {t.filterFreeStamp}
+          </button>
+          <button
+            type="button"
+            aria-pressed={difficultyFilter === 1}
+            onClick={() => {
+              setDifficultyFilter((d) => (d === 1 ? "all" : 1));
+              setSelectedCastle(null);
+            }}
+            className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
+              difficultyFilter === 1
+                ? "border-[var(--sumi-ink)] bg-[var(--sumi-ink)] text-[var(--washi-card)]"
+                : "border-washi text-ink-muted bg-transparent hover:border-[var(--washi-line-strong)] hover:text-ink"
+            }`}
+          >
+            {t.filterDiffEasy}
+          </button>
+          <button
+            type="button"
+            aria-pressed={difficultyFilter === 3}
+            onClick={() => {
+              setDifficultyFilter((d) => (d === 3 ? "all" : 3));
+              setSelectedCastle(null);
+            }}
+            className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
+              difficultyFilter === 3
+                ? "border-[var(--kuchiba)] bg-[var(--kuchiba-tint)] text-[var(--kuchiba)]"
+                : "border-washi text-ink-muted bg-transparent hover:border-[var(--washi-line-strong)] hover:text-ink"
+            }`}
+          >
+            {t.filterDiffHard}
+          </button>
         </div>
 
         {/* Summary & Reset Row */}
@@ -1282,7 +919,7 @@ export function MeijoApp() {
             const isWish = wishlistIds.has(castle.id);
             const primaryStamp = castle.stamps[0];
             const status =
-              jstNow && primaryStamp
+              hydratedClient && primaryStamp
                 ? evaluateStampStatus(primaryStamp, locale)
                 : null;
             const distKm = userCoords
@@ -1524,20 +1161,8 @@ export function MeijoApp() {
       {/* DESKTOP FLOATING TOP-RIGHT NAV + LANG + DARK MODE + GOOGLE ACCOUNT   */}
       {/* ==================================================================== */}
       <header className="fixed right-4 top-3.5 z-40 hidden items-center gap-1.5 lg:flex xl:right-5 xl:gap-2">
-        {/* Live JST Time Pill */}
-        <div
-          className="washi-surface border-washi text-ink-muted hidden items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] shadow-xs 2xl:flex"
-          title={t.jstLabel}
-        >
-          <Clock className="text-ink-soft h-3.5 w-3.5" />
-          <span>{t.jstLabel}</span>
-          <span className="text-ink font-tabular font-semibold">
-            {jstNow ? jstNow.jstTimeText : "--:--"}
-          </span>
-          <span className="text-ink-soft">
-            {jstNow ? `(${jstNow.weekdayZh})` : ""}
-          </span>
-        </div>
+        {/* Live JST Time Pill (isolated self-ticking component) */}
+        <JstClockPill locale={locale} label={t.jstLabel} variant="desktop" />
 
         {/* Mode Tabs */}
         <nav
@@ -1705,8 +1330,10 @@ export function MeijoApp() {
                   locale={locale}
                   user={user}
                   checkIn={checkIns[selectedCastle.id]}
+                  allCheckIns={checkIns}
                   isWishlisted={wishlistIds.has(selectedCastle.id)}
                   isInTrip={tripIdsSet.has(selectedCastle.id)}
+                  tripIdsSet={tripIdsSet}
                   activeStampIdx={activeStampIdx}
                   onChangeStampIdx={(idx) => {
                     setActiveStampIdx(idx);
@@ -1716,6 +1343,7 @@ export function MeijoApp() {
                   onOpenCheckIn={() => setCheckInModalCastle(selectedCastle)}
                   onToggleWishlist={() => handleToggleWishlist(selectedCastle.id)}
                   onToggleTrip={() => handleToggleTripCastle(selectedCastle.id)}
+                  onToggleNearbyTrip={handleToggleTripCastle}
                   onFocusDualPin={() =>
                     setFocusRequest({ type: "dual-pin", nonce: Date.now() })
                   }
@@ -1969,9 +1597,12 @@ export function MeijoApp() {
               <p className="text-ink truncate font-editorial text-sm font-bold">
                 {t.brandName}
               </p>
-              <p className="text-ink-soft font-tabular text-[10.5px]">
-                JST {jstNow ? jstNow.jstTimeText : "--:--"} · {stampedCount}/200
-              </p>
+              <JstClockPill
+                locale={locale}
+                label={t.jstLabel}
+                variant="mobile"
+                stampedCount={stampedCount}
+              />
             </div>
           )}
 
@@ -2035,6 +1666,16 @@ export function MeijoApp() {
                 label: t.filterOpenNow,
                 active: openNowOnly,
                 onClick: () => setOpenNowOnly((v) => !v),
+              },
+              {
+                label: t.filter24h,
+                active: only24h,
+                onClick: () => setOnly24h((v) => !v),
+              },
+              {
+                label: t.filterFreeStamp,
+                active: onlyFreeStamp,
+                onClick: () => setOnlyFreeStamp((v) => !v),
               },
               { label: t.filterAll200, active: seriesFilter === "all", onClick: () => setSeriesFilter("all") },
               { label: t.filter100, active: seriesFilter === "100", onClick: () => setSeriesFilter("100") },
@@ -2244,8 +1885,10 @@ export function MeijoApp() {
                   locale={locale}
                   user={user}
                   checkIn={checkIns[selectedCastle.id]}
+                  allCheckIns={checkIns}
                   isWishlisted={wishlistIds.has(selectedCastle.id)}
                   isInTrip={tripIdsSet.has(selectedCastle.id)}
+                  tripIdsSet={tripIdsSet}
                   activeStampIdx={activeStampIdx}
                   onChangeStampIdx={(idx) => {
                     setActiveStampIdx(idx);
@@ -2258,6 +1901,7 @@ export function MeijoApp() {
                   onOpenCheckIn={() => setCheckInModalCastle(selectedCastle)}
                   onToggleWishlist={() => handleToggleWishlist(selectedCastle.id)}
                   onToggleTrip={() => handleToggleTripCastle(selectedCastle.id)}
+                  onToggleNearbyTrip={handleToggleTripCastle}
                   onFocusDualPin={() => {
                     setMobileSheet("collapsed");
                     setFocusRequest({ type: "dual-pin", nonce: Date.now() });
@@ -2350,26 +1994,46 @@ export function MeijoApp() {
         onImportBackup={handleImportBackup}
       />
 
-      <TripPlannerModal
-        open={tripModalOpen}
-        onClose={() => setTripModalOpen(false)}
-        tripPlan={tripPlan}
-        locale={locale}
-        userCoords={userCoords}
-        onChangeDate={(isoDate) => persistTripPlan({ ...tripPlan, date: isoDate })}
-        onReorderIds={(nextIds) => persistTripPlan({ ...tripPlan, castleIds: nextIds })}
-        onRemoveCastle={(cid) => handleToggleTripCastle(cid)}
-        onClearAll={() => persistTripPlan({ ...tripPlan, castleIds: [] })}
-        onSelectCastleOnMap={(c) => handleSelectCastle(c, "list")}
-        onOptimize={handleOptimizeTrip}
-      />
+      {tripModalOpen && (
+        <TripPlannerModal
+          open={tripModalOpen}
+          onClose={() => setTripModalOpen(false)}
+          tripPlan={tripPlan}
+          locale={locale}
+          userCoords={userCoords}
+          onChangeDate={(isoDate) => persistTripPlan({ ...tripPlan, date: isoDate })}
+          onReorderIds={(nextIds) => persistTripPlan({ ...tripPlan, castleIds: nextIds })}
+          onRemoveCastle={(cid) => handleToggleTripCastle(cid)}
+          onClearAll={handleClearTrip}
+          onSelectCastleOnMap={(c) => handleSelectCastle(c, "list")}
+          onOptimize={handleOptimizeTrip}
+          onNotify={showToast}
+        />
+      )}
 
-      {/* Minimal Toast Banner */}
+      {/* Minimal Actionable Toast Banner (with Undo support) */}
       {toast && (
-        <div className="pointer-events-none fixed bottom-[calc(76px+env(safe-area-inset-bottom,0px))] left-1/2 z-[60] -translate-x-1/2 lg:bottom-[72px]">
-          <div className="flex items-center gap-2 rounded-full border border-[#3B362F] bg-[#1A1916]/95 px-4 py-2 text-xs font-medium text-[#FBF9F3] shadow-lg backdrop-blur-sm dark:border-[#554E42] dark:bg-[#282520]/95">
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-[calc(76px+env(safe-area-inset-bottom,0px))] left-1/2 z-[60] -translate-x-1/2 lg:bottom-[72px]"
+        >
+          <div className="flex items-center gap-2.5 rounded-full border border-[#3B362F] bg-[#1A1916]/95 px-4 py-2 text-xs font-medium text-[#FBF9F3] shadow-lg backdrop-blur-sm dark:border-[#554E42] dark:bg-[#282520]/95">
             <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--shuniku)]" />
-            <span>{toast}</span>
+            <span>{toast.message}</span>
+            {toast.action && (
+              <button
+                type="button"
+                onClick={() => {
+                  const fn = toast.action?.onClick;
+                  setToast(null);
+                  fn?.();
+                }}
+                className="ml-1 rounded-full bg-[var(--shuniku)] px-2.5 py-0.5 text-[11px] font-semibold text-[#FBF9F3] transition hover:opacity-90"
+              >
+                {toast.action.label}
+              </button>
+            )}
           </div>
         </div>
       )}

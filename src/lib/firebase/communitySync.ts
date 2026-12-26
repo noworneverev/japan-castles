@@ -8,13 +8,11 @@ import {
   getDoc,
   getDocs,
   limit,
-  onSnapshot,
   orderBy,
   query,
   setDoc,
   updateDoc,
   where,
-  type Unsubscribe,
 } from "firebase/firestore";
 import { CASTLE_BY_ID } from "@/data/castles";
 import type {
@@ -204,6 +202,7 @@ export async function publishPublicProfile(
     };
 
     await setDoc(doc(db, "public_profiles", uid), payload, { merge: true });
+    invalidateCommunityCaches();
     return { ok: true };
   } catch (err: unknown) {
     return { ok: false, errorCode: (err as { code?: string })?.code || "unknown" };
@@ -248,16 +247,6 @@ export async function publishPublicCheckIn(
     const safeAuthorName = sanitizeShortText(displayName, 40).trim() || "Traveler";
     const safeAuthorPhoto = sanitizeImageUrl(photoURL, 0);
 
-    // Determine whether this public doc already exists so we initialize likes:{} ONLY on create
-    // and never touch the likes map during owner updates (matches strict Firestore Rules).
-    let existsAlready = false;
-    try {
-      const prev = await getDoc(ref);
-      existsAlready = prev.exists();
-    } catch {
-      existsAlready = false;
-    }
-
     const safeDate =
       typeof record.stampedAt === "string" && record.stampedAt.trim()
         ? record.stampedAt.trim().slice(0, 32)
@@ -285,7 +274,6 @@ export async function publishPublicCheckIn(
         record.fieldTags && record.fieldTags.length > 0
           ? record.fieldTags.slice(0, 6)
           : deleteField(),
-      ...(existsAlready ? {} : { likes: {} }),
     };
 
     const richPayload: Record<string, unknown> = {
@@ -294,14 +282,33 @@ export async function publishPublicCheckIn(
       stampPhoto: shrunkStamp ?? deleteField(),
     };
 
+    // Update-first pattern: avoids an extra getDoc read AND never accidentally overwrites
+    // existing `likes` map during weak-network retries (only attaches likes:{} on create).
+    const upsertWithoutTouchingLikes = async (
+      payload: Record<string, unknown>
+    ) => {
+      try {
+        await updateDoc(ref, payload);
+      } catch (updateErr: unknown) {
+        const uCode = (updateErr as { code?: string })?.code || "";
+        if (uCode === "not-found") {
+          await setDoc(ref, { ...payload, likes: {} });
+          return;
+        }
+        throw updateErr;
+      }
+    };
+
     try {
-      await setDoc(ref, richPayload, { merge: true });
+      await upsertWithoutTouchingLikes(richPayload);
+      invalidateCommunityCaches(record.castleId);
       return { ok: true, usedFallback: false };
     } catch (richErr: unknown) {
       const code = (richErr as { code?: string })?.code || "unknown";
       // Seamless graceful fallback if Firestore Rules in Console haven't added `photos`/`stampPhoto` yet
       if (code === "permission-denied") {
-        await setDoc(ref, basePayload, { merge: true });
+        await upsertWithoutTouchingLikes(basePayload);
+        invalidateCommunityCaches(record.castleId);
         return { ok: true, usedFallback: true };
       }
       throw richErr;
@@ -320,6 +327,7 @@ export async function removePublicCheckIn(
   try {
     const uid = extractRawUid(userId);
     await deleteDoc(doc(db, "public_checkins", `${uid}_${castleId}`));
+    invalidateCommunityCaches(castleId);
   } catch {
     // Ignore if already absent
   }
@@ -346,6 +354,7 @@ export async function removeAllPublicData(
       );
     }
     await Promise.all(deleteTasks);
+    invalidateCommunityCaches();
   } catch {
     // Best-effort cleanup
   }
@@ -368,91 +377,140 @@ export async function republishAllPublicData(
   return { ok: true };
 }
 
-export function subscribeLeaderboard(
-  onUpdate: (profiles: PublicProfile[]) => void,
-  onError?: (errorCode: string) => void
-): Unsubscribe {
-  const db = getFirebaseDb();
-  if (!db) {
-    onUpdate([]);
-    return () => {};
+// ============================================================================
+// Quota-Friendly TTL Cache Layer (Protects Spark 50k reads/day & 10GB egress)
+// ============================================================================
+const COMMUNITY_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
+const CASTLE_CACHE_MAX_ENTRIES = 60;
+
+let leaderboardCache: { ts: number; data: PublicProfile[] } | null = null;
+let feedCache: { ts: number; data: PublicCheckIn[] } | null = null;
+const castleCommunityCache = new Map<
+  number,
+  { ts: number; data: PublicCheckIn[] }
+>();
+
+export function invalidateCommunityCaches(castleId?: number): void {
+  leaderboardCache = null;
+  feedCache = null;
+  if (typeof castleId === "number") {
+    castleCommunityCache.delete(castleId);
+  } else {
+    castleCommunityCache.clear();
   }
-  const q = query(
-    collection(db, "public_profiles"),
-    orderBy("totalCastles", "desc"),
-    limit(60)
-  );
-  return onSnapshot(
-    q,
-    (snap) => {
-      const list = snap.docs
-        .map((d) => sanitizePublicProfile(d.data()))
-        .filter((p): p is PublicProfile => Boolean(p && p.totalCastles > 0));
-      onUpdate(list);
-    },
-    (err) => {
-      onError?.(err.code || "unknown");
-    }
-  );
 }
 
-export function subscribeCommunityFeed(
-  onUpdate: (entries: PublicCheckIn[]) => void,
-  onError?: (errorCode: string) => void
-): Unsubscribe {
-  const db = getFirebaseDb();
-  if (!db) {
-    onUpdate([]);
-    return () => {};
-  }
-  const q = query(
-    collection(db, "public_checkins"),
-    orderBy("updatedAt", "desc"),
-    limit(40)
-  );
-  return onSnapshot(
-    q,
-    (snap) => {
-      const list = snap.docs
-        .map((d) => sanitizePublicCheckIn(d.data(), d.id))
-        .filter((item): item is PublicCheckIn => Boolean(item));
-      onUpdate(list);
-    },
-    (err) => {
-      onError?.(err.code || "unknown");
-    }
-  );
+function patchLikeInCachedList(
+  list: PublicCheckIn[],
+  checkinId: string,
+  rawUid: string,
+  nextLiked: boolean
+): PublicCheckIn[] {
+  return list.map((item) => {
+    if (item.id !== checkinId) return item;
+    const nextLikes = { ...(item.likes || {}) };
+    if (nextLiked) nextLikes[rawUid] = true;
+    else delete nextLikes[rawUid];
+    return { ...item, likes: nextLikes };
+  });
 }
 
-export function subscribeCastleCommunityCheckIns(
+export async function fetchLeaderboardCached(
+  force = false
+): Promise<{ data: PublicProfile[]; errorCode?: string }> {
+  const now = Date.now();
+  if (
+    !force &&
+    leaderboardCache &&
+    now - leaderboardCache.ts < COMMUNITY_CACHE_TTL_MS
+  ) {
+    return { data: leaderboardCache.data };
+  }
+  const db = getFirebaseDb();
+  if (!db) return { data: [] };
+  try {
+    const q = query(
+      collection(db, "public_profiles"),
+      orderBy("totalCastles", "desc"),
+      limit(60)
+    );
+    const snap = await getDocs(q);
+    const list = snap.docs
+      .map((d) => sanitizePublicProfile(d.data()))
+      .filter((p): p is PublicProfile => Boolean(p && p.totalCastles > 0));
+    leaderboardCache = { ts: now, data: list };
+    return { data: list };
+  } catch (err: unknown) {
+    return {
+      data: leaderboardCache?.data || [],
+      errorCode: (err as { code?: string })?.code || "unknown",
+    };
+  }
+}
+
+export async function fetchCommunityFeedCached(
+  force = false
+): Promise<{ data: PublicCheckIn[]; errorCode?: string }> {
+  const now = Date.now();
+  if (!force && feedCache && now - feedCache.ts < COMMUNITY_CACHE_TTL_MS) {
+    return { data: feedCache.data };
+  }
+  const db = getFirebaseDb();
+  if (!db) return { data: [] };
+  try {
+    const q = query(
+      collection(db, "public_checkins"),
+      orderBy("updatedAt", "desc"),
+      limit(40)
+    );
+    const snap = await getDocs(q);
+    const list = snap.docs
+      .map((d) => sanitizePublicCheckIn(d.data(), d.id))
+      .filter((item): item is PublicCheckIn => Boolean(item));
+    feedCache = { ts: now, data: list };
+    return { data: list };
+  } catch (err: unknown) {
+    return {
+      data: feedCache?.data || [],
+      errorCode: (err as { code?: string })?.code || "unknown",
+    };
+  }
+}
+
+export async function fetchCastleCommunityCached(
   castleId: number,
-  onUpdate: (entries: PublicCheckIn[]) => void,
-  onError?: (errorCode: string) => void
-): Unsubscribe {
-  const db = getFirebaseDb();
-  if (!db) {
-    onUpdate([]);
-    return () => {};
+  force = false
+): Promise<{ data: PublicCheckIn[]; errorCode?: string }> {
+  const now = Date.now();
+  const cached = castleCommunityCache.get(castleId);
+  if (!force && cached && now - cached.ts < COMMUNITY_CACHE_TTL_MS) {
+    return { data: cached.data };
   }
-  // Single-field equality query + client sort avoids requiring a manual composite index
-  const q = query(
-    collection(db, "public_checkins"),
-    where("castleId", "==", castleId),
-    limit(25)
-  );
-  return onSnapshot(
-    q,
-    (snap) => {
-      const list = snap.docs
-        .map((d) => sanitizePublicCheckIn(d.data(), d.id))
-        .filter((item): item is PublicCheckIn => Boolean(item))
-        .sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
-      onUpdate(list);
-    },
-    (err) => {
-      onError?.(err.code || "unknown");
+  const db = getFirebaseDb();
+  if (!db) return { data: [] };
+  try {
+    const q = query(
+      collection(db, "public_checkins"),
+      where("castleId", "==", castleId),
+      limit(25)
+    );
+    const snap = await getDocs(q);
+    const list = snap.docs
+      .map((d) => sanitizePublicCheckIn(d.data(), d.id))
+      .filter((item): item is PublicCheckIn => Boolean(item))
+      .sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
+    if (castleCommunityCache.size >= CASTLE_CACHE_MAX_ENTRIES) {
+      const oldestKey = castleCommunityCache.keys().next().value;
+      if (oldestKey !== undefined) castleCommunityCache.delete(oldestKey);
     }
-  );
+    castleCommunityCache.set(castleId, { ts: now, data: list });
+    return { data: list };
+  } catch (err: unknown) {
+    return {
+      data: cached?.data || [],
+      errorCode: (err as { code?: string })?.code || "unknown",
+    };
+  }
 }
 
 export async function fetchTravelerPublicCheckIns(
@@ -489,6 +547,21 @@ export async function togglePublicCheckInLike(
     await updateDoc(ref, {
       [`likes.${uid}`]: currentlyLiked ? deleteField() : true,
     });
+    const nextLiked = !currentlyLiked;
+    if (feedCache) {
+      feedCache = {
+        ...feedCache,
+        data: patchLikeInCachedList(feedCache.data, checkinId, uid, nextLiked),
+      };
+    }
+    for (const [cid, entry] of castleCommunityCache.entries()) {
+      if (entry.data.some((it) => it.id === checkinId)) {
+        castleCommunityCache.set(cid, {
+          ...entry,
+          data: patchLikeInCachedList(entry.data, checkinId, uid, nextLiked),
+        });
+      }
+    }
     return { ok: true };
   } catch (err: unknown) {
     return { ok: false, errorCode: (err as { code?: string })?.code || "unknown" };

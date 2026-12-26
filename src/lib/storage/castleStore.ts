@@ -251,39 +251,173 @@ export async function exportJournalBackup(
   };
 }
 
+export interface PendingSyncQueue {
+  upsertCheckIns: Record<number, string>; // castleId -> updatedAt ISO
+  deleteCheckIns: Record<number, string>; // castleId -> deletedAt ISO
+  upsertWishlist: Record<number, string>; // castleId -> addedAt
+  deleteWishlist: Record<number, string>; // castleId -> deletedAt ISO
+}
+
+function emptyPendingQueue(): PendingSyncQueue {
+  return {
+    upsertCheckIns: {},
+    deleteCheckIns: {},
+    upsertWishlist: {},
+    deleteWishlist: {},
+  };
+}
+
+function pendingQueueStorageKey(namespace: string): string {
+  return `meijo_pending_sync_v1_${namespace}`;
+}
+
+export function loadPendingSyncQueue(namespace: string): PendingSyncQueue {
+  if (typeof window === "undefined" || !namespace || namespace === "guest") {
+    return emptyPendingQueue();
+  }
+  try {
+    const raw = window.localStorage.getItem(pendingQueueStorageKey(namespace));
+    if (!raw) return emptyPendingQueue();
+    const parsed = JSON.parse(raw) as Partial<PendingSyncQueue>;
+    return {
+      upsertCheckIns:
+        parsed.upsertCheckIns && typeof parsed.upsertCheckIns === "object"
+          ? parsed.upsertCheckIns
+          : {},
+      deleteCheckIns:
+        parsed.deleteCheckIns && typeof parsed.deleteCheckIns === "object"
+          ? parsed.deleteCheckIns
+          : {},
+      upsertWishlist:
+        parsed.upsertWishlist && typeof parsed.upsertWishlist === "object"
+          ? parsed.upsertWishlist
+          : {},
+      deleteWishlist:
+        parsed.deleteWishlist && typeof parsed.deleteWishlist === "object"
+          ? parsed.deleteWishlist
+          : {},
+    };
+  } catch {
+    return emptyPendingQueue();
+  }
+}
+
+function savePendingSyncQueue(namespace: string, queue: PendingSyncQueue): void {
+  if (typeof window === "undefined" || !namespace || namespace === "guest") return;
+  try {
+    const hasItems =
+      Object.keys(queue.upsertCheckIns).length > 0 ||
+      Object.keys(queue.deleteCheckIns).length > 0 ||
+      Object.keys(queue.upsertWishlist).length > 0 ||
+      Object.keys(queue.deleteWishlist).length > 0;
+    const key = pendingQueueStorageKey(namespace);
+    if (!hasItems) {
+      window.localStorage.removeItem(key);
+    } else {
+      window.localStorage.setItem(key, JSON.stringify(queue));
+    }
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function markPendingCheckInUpsert(
+  namespace: string,
+  castleId: number,
+  updatedAt: string
+): void {
+  if (namespace === "guest") return;
+  const q = loadPendingSyncQueue(namespace);
+  q.upsertCheckIns[castleId] = updatedAt;
+  delete q.deleteCheckIns[castleId];
+  savePendingSyncQueue(namespace, q);
+}
+
+export function markPendingCheckInDelete(
+  namespace: string,
+  castleId: number
+): void {
+  if (namespace === "guest") return;
+  const q = loadPendingSyncQueue(namespace);
+  q.deleteCheckIns[castleId] = new Date().toISOString();
+  delete q.upsertCheckIns[castleId];
+  savePendingSyncQueue(namespace, q);
+}
+
+export function clearPendingCheckIn(namespace: string, castleId: number): void {
+  if (namespace === "guest") return;
+  const q = loadPendingSyncQueue(namespace);
+  delete q.upsertCheckIns[castleId];
+  delete q.deleteCheckIns[castleId];
+  savePendingSyncQueue(namespace, q);
+}
+
+export function markPendingWishlistChange(
+  namespace: string,
+  castleId: number,
+  isDelete: boolean
+): void {
+  if (namespace === "guest") return;
+  const q = loadPendingSyncQueue(namespace);
+  const ts = new Date().toISOString();
+  if (isDelete) {
+    q.deleteWishlist[castleId] = ts;
+    delete q.upsertWishlist[castleId];
+  } else {
+    q.upsertWishlist[castleId] = ts;
+    delete q.deleteWishlist[castleId];
+  }
+  savePendingSyncQueue(namespace, q);
+}
+
+export function clearPendingWishlist(namespace: string, castleId: number): void {
+  if (namespace === "guest") return;
+  const q = loadPendingSyncQueue(namespace);
+  delete q.upsertWishlist[castleId];
+  delete q.deleteWishlist[castleId];
+  savePendingSyncQueue(namespace, q);
+}
+
 export async function importJournalBackup(
   payload: JournalBackupPayload,
   namespace = "guest"
-): Promise<{ importedCheckIns: number; importedWishlist: number }> {
+): Promise<{ importedCheckIns: number; importedWishlist: number; skippedOlder: number }> {
   const db = await getDb();
-  if (!db) return { importedCheckIns: 0, importedWishlist: 0 };
+  if (!db) return { importedCheckIns: 0, importedWishlist: 0, skippedOlder: 0 };
 
+  const existingCheckIns = await loadUserCheckIns(namespace);
+  const existingWishlist = await loadUserWishlist(namespace);
   let importedCheckIns = 0;
   let importedWishlist = 0;
+  let skippedOlder = 0;
 
   if (Array.isArray(payload.checkIns)) {
     for (const rawRec of payload.checkIns.slice(0, 200)) {
       const rec = sanitizeCheckInRecord(rawRec);
-      if (rec) {
-        await saveUserCheckIn(rec, namespace);
-        importedCheckIns++;
+      if (!rec) continue;
+      const existing = existingCheckIns[rec.castleId];
+      // Preserve newer local edits instead of blindly overwriting with an older backup
+      if (existing && existing.updatedAt && rec.updatedAt && existing.updatedAt > rec.updatedAt) {
+        skippedOlder++;
+        continue;
       }
+      await saveUserCheckIn(rec, namespace);
+      importedCheckIns++;
     }
   }
   if (Array.isArray(payload.wishlist)) {
     for (const rawItem of payload.wishlist.slice(0, 200)) {
       const item = sanitizeWishlistItem(rawItem);
-      if (item) {
-        await db.put(STORE_WISHLIST, {
-          ...item,
-          namespace,
-          key: `${namespace}:${item.castleId}`,
-        });
-        importedWishlist++;
-      }
+      if (!item || existingWishlist[item.castleId]) continue;
+      await db.put(STORE_WISHLIST, {
+        ...item,
+        namespace,
+        key: `${namespace}:${item.castleId}`,
+      });
+      importedWishlist++;
     }
   }
-  return { importedCheckIns, importedWishlist };
+  return { importedCheckIns, importedWishlist, skippedOlder };
 }
 
 const ALLOWED_IMAGE_MIME_RE = /^image\/(jpeg|jpg|png|webp|heic|heif|avif)$/i;

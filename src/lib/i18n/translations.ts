@@ -338,6 +338,28 @@ export interface UiCopy {
   gojoinAddBtn: string;
   gojoinEmptyTitle: string;
   gojoinEmptyDesc: string;
+  undoBtn: string;
+  toastRestored: string;
+  authRedirectErrorToast: string;
+  confirmRevokeBtn: string;
+  discardDraftPrompt: string;
+  discardDraftConfirmBtn: string;
+  discardDraftKeepBtn: string;
+  confirmClearTripBtn: string;
+  toastTripCleared: string;
+  toastTripRestored: string;
+  communityRefreshBtn: string;
+  filter24h: string;
+  filterFreeStamp: string;
+  filterDiffEasy: string;
+  filterDiffHard: string;
+  reportDataIssueBtn: string;
+  dataFreshnessNote: string;
+  tripShareLinkBtn: string;
+  tripLinkCopiedToast: string;
+  tripLoadedSharedToast: (n: number) => string;
+  tripExportIcsBtn: string;
+  importProgressLabel: (done: number, total: number) => string;
   gojoinTitlePlaceholder: string;
   gojoinEditions: Record<GojoinEdition, string>;
   gojoinCountLabel: (n: number) => string;
@@ -643,6 +665,28 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     gojoinAddBtn: "新增御城印",
     gojoinEmptyTitle: "尚未收藏御城印",
     gojoinEmptyDesc: "在任一座名城打卡時上傳御城印照片，即可在此以直式和紙冊整理並對照版本。",
+    undoBtn: "復原",
+    toastRestored: "已復原登城紀錄",
+    authRedirectErrorToast: "Google 登入跳轉失敗，請確認未封鎖 Cookie 或改用一般瀏覽器",
+    confirmRevokeBtn: "確定撤銷？",
+    discardDraftPrompt: "尚有未儲存的修改，確定放棄嗎？",
+    discardDraftConfirmBtn: "放棄修改",
+    discardDraftKeepBtn: "繼續編輯",
+    confirmClearTripBtn: "確定清空？",
+    toastTripCleared: "已清空行程清單",
+    toastTripRestored: "已復原行程清單",
+    communityRefreshBtn: "重新整理",
+    filter24h: "24h 可蓋",
+    filterFreeStamp: "免票蓋章",
+    filterDiffEasy: "平城散策",
+    filterDiffHard: "山城硬仗",
+    reportDataIssueBtn: "回報現場異動",
+    dataFreshnessNote: "印章位置與時間僅供參考，如遇搬遷或休館調整歡迎協助回報",
+    tripShareLinkBtn: "分享行程連結",
+    tripLinkCopiedToast: "已複製行程分享連結",
+    tripLoadedSharedToast: (n) => `已載入分享的 ${n} 座攻城行程`,
+    tripExportIcsBtn: "行事曆 (.ics)",
+    importProgressLabel: (done, total) => `雲端同步中 (${done}/${total})…`,
     gojoinTitlePlaceholder: "版本備註（例：櫻花限定）",
     gojoinEditions: {
       standard: "通常版",
@@ -953,6 +997,28 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     gojoinAddBtn: "新增御城印",
     gojoinEmptyTitle: "尚未收藏御城印",
     gojoinEmptyDesc: "在任一座名城打卡时上传御城印照片，即可在此以竖版和纸册整理并对照版本。",
+    undoBtn: "撤销",
+    toastRestored: "已恢复登城记录",
+    authRedirectErrorToast: "Google 登录跳转失败，请确认未拦截 Cookie 或改用常规浏览器",
+    confirmRevokeBtn: "确定撤销？",
+    discardDraftPrompt: "尚有未保存的修改，确定放弃吗？",
+    discardDraftConfirmBtn: "放弃修改",
+    discardDraftKeepBtn: "继续编辑",
+    confirmClearTripBtn: "确定清空？",
+    toastTripCleared: "已清空行程清单",
+    toastTripRestored: "已恢复行程清单",
+    communityRefreshBtn: "刷新",
+    filter24h: "24h 可盖",
+    filterFreeStamp: "免票盖章",
+    filterDiffEasy: "平城散步",
+    filterDiffHard: "山城硬仗",
+    reportDataIssueBtn: "反馈现场变动",
+    dataFreshnessNote: "印章位置与时间仅供参考，如遇搬迁或闭馆调整欢迎协助反馈",
+    tripShareLinkBtn: "分享行程链接",
+    tripLinkCopiedToast: "已复制行程分享链接",
+    tripLoadedSharedToast: (n) => `已载入分享的 ${n} 座攻城行程`,
+    tripExportIcsBtn: "日历 (.ics)",
+    importProgressLabel: (done, total) => `云端同步中 (${done}/${total})…`,
     gojoinTitlePlaceholder: "版本备注（例：樱花限定）",
     gojoinEditions: {
       standard: "通常版",
@@ -1263,6 +1329,28 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     gojoinAddBtn: "御城印を追加",
     gojoinEmptyTitle: "まだ御城印が登録されていません",
     gojoinEmptyDesc: "登城記録から御城印の写真を登録すると、通常版・限定版ごとに和紙帳形式で整理できます。",
+    undoBtn: "元に戻す",
+    toastRestored: "登城記録を復元しました",
+    authRedirectErrorToast: "Googleログインのリダイレクトに失敗しました。Cookie設定をご確認ください",
+    confirmRevokeBtn: "本当に取消？",
+    discardDraftPrompt: "保存していない変更があります。破棄しますか？",
+    discardDraftConfirmBtn: "破棄する",
+    discardDraftKeepBtn: "編集を続ける",
+    confirmClearTripBtn: "すべて削除？",
+    toastTripCleared: "行程リストをクリアしました",
+    toastTripRestored: "行程リストを復元しました",
+    communityRefreshBtn: "更新",
+    filter24h: "24時間押印",
+    filterFreeStamp: "無料エリア",
+    filterDiffEasy: "平地・散策",
+    filterDiffHard: "山城・健脚",
+    reportDataIssueBtn: "現地の変更を報告",
+    dataFreshnessNote: "設置場所・営業時間は目安です。変更があればご報告ください",
+    tripShareLinkBtn: "行程リンクを共有",
+    tripLinkCopiedToast: "行程共有リンクをコピーしました",
+    tripLoadedSharedToast: (n) => `共有された ${n} 城の行程を読み込みました`,
+    tripExportIcsBtn: "カレンダー (.ics)",
+    importProgressLabel: (done, total) => `クラウド同期中 (${done}/${total})…`,
     gojoinTitlePlaceholder: "版メモ（例：桜限定）",
     gojoinEditions: {
       standard: "通常版",
@@ -1573,6 +1661,28 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     gojoinAddBtn: "고조인 추가",
     gojoinEmptyTitle: "저장된 고조인이 없습니다",
     gojoinEmptyDesc: "방문 기록에서 고조인(御城印) 사진을 올리면 버전별로 깔끔하게 모아볼 수 있습니다.",
+    undoBtn: "실행 취소",
+    toastRestored: "등성 기록을 복원했습니다",
+    authRedirectErrorToast: "Google 로그인 리디렉션에 실패했습니다. 쿠키 차단을 해제해 주세요",
+    confirmRevokeBtn: "정말 취소?",
+    discardDraftPrompt: "저장하지 않은 변경 사항이 있습니다. 닫으시겠습니까?",
+    discardDraftConfirmBtn: "변경 버리기",
+    discardDraftKeepBtn: "계속 편집",
+    confirmClearTripBtn: "정말 비우기?",
+    toastTripCleared: "일정을 비웠습니다",
+    toastTripRestored: "일정을 복원했습니다",
+    communityRefreshBtn: "새로고침",
+    filter24h: "24시간 가능",
+    filterFreeStamp: "무료 구역",
+    filterDiffEasy: "평지 산책",
+    filterDiffHard: "산성 트레킹",
+    reportDataIssueBtn: "현장 변동 제보",
+    dataFreshnessNote: "스탬프 위치와 시간은 참고용이며 변경 시 제보해 주세요",
+    tripShareLinkBtn: "일정 링크 공유",
+    tripLinkCopiedToast: "일정 공유 링크를 복사했습니다",
+    tripLoadedSharedToast: (n) => `공유된 ${n}개 성 일정을 불러왔습니다`,
+    tripExportIcsBtn: "캘린더 (.ics)",
+    importProgressLabel: (done, total) => `클라우드 동기화 중 (${done}/${total})…`,
     gojoinTitlePlaceholder: "버전 메모 (예: 벚꽃 한정)",
     gojoinEditions: {
       standard: "일반판",
@@ -1883,6 +1993,28 @@ export const UI_COPY: Record<Locale, UiCopy> = {
     gojoinAddBtn: "Add Gojoin",
     gojoinEmptyTitle: "No Gojoin collected yet",
     gojoinEmptyDesc: "Upload vertical Gojoin calligraphy cards when checking in to organize standard & seasonal editions here.",
+    undoBtn: "Undo",
+    toastRestored: "Check-in restored",
+    authRedirectErrorToast: "Google sign-in redirect failed. Please allow cookies or try a standard browser.",
+    confirmRevokeBtn: "Confirm?",
+    discardDraftPrompt: "You have unsaved edits. Discard changes?",
+    discardDraftConfirmBtn: "Discard",
+    discardDraftKeepBtn: "Keep Editing",
+    confirmClearTripBtn: "Clear all?",
+    toastTripCleared: "Trip plan cleared",
+    toastTripRestored: "Trip plan restored",
+    communityRefreshBtn: "Refresh",
+    filter24h: "24h Stamp",
+    filterFreeStamp: "Free Area",
+    filterDiffEasy: "Easy Walk",
+    filterDiffHard: "Mountain Hike",
+    reportDataIssueBtn: "Report change",
+    dataFreshnessNote: "Stamp desk details are reference only — report any local move or closure",
+    tripShareLinkBtn: "Share Link",
+    tripLinkCopiedToast: "Trip share link copied",
+    tripLoadedSharedToast: (n) => `Loaded shared ${n}-castle trip`,
+    tripExportIcsBtn: "Calendar (.ics)",
+    importProgressLabel: (done, total) => `Syncing (${done}/${total})…`,
     gojoinTitlePlaceholder: "Edition note (e.g. Sakura)",
     gojoinEditions: {
       standard: "Standard",

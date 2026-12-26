@@ -35,6 +35,12 @@ jobs:
       - name: Security dependency audit (production)
         run: npm audit --omit=dev --audit-level=high
 
+      - name: Verify 200-castle data, worker parity & Firestore rules
+        run: npm run verify:data
+
+      - name: Run core unit tests
+        run: npm test
+
       - name: TypeScript check
         run: npx tsc --noEmit
 

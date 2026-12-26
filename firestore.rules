@@ -44,6 +44,63 @@ service cloud.firestore {
       );
     }
 
+    function isSafeFieldTag(v) {
+      return v is string && v in [
+        'gojoin-available', 'ink-faint', 'easy-parking',
+        'hiking-shoes', 'free-stamp', 'bus-sparse'
+      ];
+    }
+
+    function isValidFieldTags(list) {
+      return list is list && list.size() <= 6
+        && (list.size() < 1 || isSafeFieldTag(list[0]))
+        && (list.size() < 2 || isSafeFieldTag(list[1]))
+        && (list.size() < 3 || isSafeFieldTag(list[2]))
+        && (list.size() < 4 || isSafeFieldTag(list[3]))
+        && (list.size() < 5 || isSafeFieldTag(list[4]))
+        && (list.size() < 6 || isSafeFieldTag(list[5]));
+    }
+
+    function isValidPrivatePhotoItem(p) {
+      return p is map
+        && p.keys().hasOnly(['id', 'dataUrl', 'caption', 'takenAt'])
+        && isNonEmptyStr(p.id, 64)
+        && isSafeImageStr(p.dataUrl, 250000)
+        && (!('caption' in p) || isShortStr(p.caption, 120))
+        && isNonEmptyStr(p.takenAt, 32);
+    }
+
+    function isValidPrivatePhotos(list) {
+      return list is list && list.size() <= 3
+        && (list.size() < 1 || isValidPrivatePhotoItem(list[0]))
+        && (list.size() < 2 || isValidPrivatePhotoItem(list[1]))
+        && (list.size() < 3 || isValidPrivatePhotoItem(list[2]));
+    }
+
+    function isValidGojoinItem(g) {
+      return g is map
+        && g.keys().hasOnly(['id', 'dataUrl', 'edition', 'acquiredAt', 'title'])
+        && isNonEmptyStr(g.id, 64)
+        && isSafeImageStr(g.dataUrl, 250000)
+        && g.edition is string
+        && g.edition in ['standard', 'seasonal', 'limited', 'night', 'special']
+        && isNonEmptyStr(g.acquiredAt, 32)
+        && (!('title' in g) || isShortStr(g.title, 32));
+    }
+
+    function isValidGojoinList(list) {
+      return list is list && list.size() <= 2
+        && (list.size() < 1 || isValidGojoinItem(list[0]))
+        && (list.size() < 2 || isValidGojoinItem(list[1]));
+    }
+
+    function isValidPublicPhotos(list) {
+      return list is list && list.size() <= 3
+        && (list.size() < 1 || isSafeImageStr(list[0], 205000))
+        && (list.size() < 2 || isSafeImageStr(list[1], 205000))
+        && (list.size() < 3 || isSafeImageStr(list[2], 205000));
+    }
+
     // ---------- 1. Private User Check-Ins (max 200, strictly 1 per castleId) ----------
     function isValidPrivateCheckIn(castleId, data) {
       return data.keys().hasOnly([
@@ -57,9 +114,9 @@ service cloud.firestore {
       && isNonEmptyStr(data.updatedAt, 40)
       && data.rating is int && data.rating >= 1 && data.rating <= 5
       && isShortStr(data.note, 2500)
-      && data.photos is list && data.photos.size() <= 3
-      && (!('gojoin' in data) || (data.gojoin is list && data.gojoin.size() <= 2))
-      && (!('fieldTags' in data) || (data.fieldTags is list && data.fieldTags.size() <= 6))
+      && isValidPrivatePhotos(data.photos)
+      && (!('gojoin' in data) || isValidGojoinList(data.gojoin))
+      && (!('fieldTags' in data) || isValidFieldTags(data.fieldTags))
       && (!('stampSpotName' in data) || isShortStr(data.stampSpotName, 120))
       && (!('verifiedByGps' in data) || data.verifiedByGps is bool)
       && (!('stampPhotoUrl' in data) || isSafeImageStr(data.stampPhotoUrl, 300000))
@@ -140,10 +197,10 @@ service cloud.firestore {
       && data.rating is int && data.rating >= 1 && data.rating <= 5
       && isShortStr(data.note, 2000)
       && (!('coverPhoto' in data) || isSafeImageStr(data.coverPhoto, 200000))
-      && (!('photos' in data) || (data.photos is list && data.photos.size() <= 3))
+      && (!('photos' in data) || isValidPublicPhotos(data.photos))
       && (!('stampPhoto' in data) || isSafeImageStr(data.stampPhoto, 160000))
       && (!('verifiedByGps' in data) || data.verifiedByGps is bool)
-      && (!('fieldTags' in data) || (data.fieldTags is list && data.fieldTags.size() <= 6));
+      && (!('fieldTags' in data) || isValidFieldTags(data.fieldTags));
     }
 
     function isOwnerCheckInUpdate(docId) {
@@ -157,6 +214,7 @@ service cloud.firestore {
     function isValidLikeToggle() {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes'])
         && request.resource.data.likes is map
+        && request.resource.data.likes.size() <= 500
         && request.resource.data.likes.diff(resource.data.get('likes', {})).affectedKeys().hasOnly([request.auth.uid])
         && (
           !(request.auth.uid in request.resource.data.likes) ||

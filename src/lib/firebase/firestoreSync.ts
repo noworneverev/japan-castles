@@ -39,26 +39,45 @@ export async function pushCheckInToFirestore(
   try {
     const uid = extractUid(userId);
     let syncedPhotos: CheckInPhoto[] = await Promise.all(
-      (record.photos || []).slice(0, MAX_TRAVEL_PHOTOS).map(async (p) => ({
-        ...p,
-        dataUrl: await fitImageDataUrlToBudget(p.dataUrl, 210_000, [
+      (record.photos || []).slice(0, MAX_TRAVEL_PHOTOS).map(async (p) => {
+        const fittedUrl = await fitImageDataUrlToBudget(p.dataUrl, 210_000, [
           { maxDim: 1080, quality: 0.8 },
           { maxDim: 900, quality: 0.74 },
           { maxDim: 740, quality: 0.66 },
           { maxDim: 580, quality: 0.58 },
-        ]),
-      }))
+        ]);
+        const cleanCaption = p.caption ? sanitizeShortText(p.caption, 120) : undefined;
+        return {
+          id: sanitizeShortText(p.id, 64) || `ph_${Date.now()}`,
+          dataUrl: fittedUrl,
+          takenAt:
+            typeof p.takenAt === "string" && p.takenAt.trim()
+              ? p.takenAt.trim().slice(0, 32)
+              : new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10),
+          ...(cleanCaption ? { caption: cleanCaption } : {}),
+        };
+      })
     );
     let syncedGojoin: GojoinEntry[] = await Promise.all(
-      (record.gojoin || []).slice(0, MAX_GOJOIN_ENTRIES).map(async (g) => ({
-        ...g,
-        dataUrl: await fitImageDataUrlToBudget(g.dataUrl, 210_000, [
+      (record.gojoin || []).slice(0, MAX_GOJOIN_ENTRIES).map(async (g) => {
+        const fittedUrl = await fitImageDataUrlToBudget(g.dataUrl, 210_000, [
           { maxDim: 1080, quality: 0.82 },
           { maxDim: 900, quality: 0.74 },
           { maxDim: 740, quality: 0.66 },
           { maxDim: 580, quality: 0.58 },
-        ]),
-      }))
+        ]);
+        const cleanTitle = g.title ? sanitizeShortText(g.title, 32) : undefined;
+        return {
+          id: sanitizeShortText(g.id, 64) || `gj_${Date.now()}`,
+          dataUrl: fittedUrl,
+          edition: g.edition || "standard",
+          acquiredAt:
+            typeof g.acquiredAt === "string" && g.acquiredAt.trim()
+              ? g.acquiredAt.trim().slice(0, 32)
+              : new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10),
+          ...(cleanTitle ? { title: cleanTitle } : {}),
+        };
+      })
     );
     // Strictly cap stampPhotoUrl <= 270,000 chars so Firestore Rules (300,000) NEVER reject it
     let syncedStampPhoto = record.stampPhotoUrl

@@ -44,7 +44,10 @@ interface AuthModalProps {
   onToggleCommunityPublic: (nextPublic: boolean) => Promise<void>;
   onUpdatePublicNickname: (nextName: string) => Promise<void>;
   onExportBackup: () => Promise<void>;
-  onImportBackup: (file: File) => Promise<void>;
+  onImportBackup: (
+    file: File,
+    onProgress?: (done: number, total: number) => void
+  ) => Promise<void>;
 }
 
 function GoogleGIcon() {
@@ -168,7 +171,10 @@ export function AuthModal({
     setBusy(true);
     setStatusMsg(null);
     try {
-      await onImportBackup(file);
+      await onImportBackup(file, (done, total) => {
+        setStatusTone("success");
+        setStatusMsg(t.importProgressLabel(done, total));
+      });
       setStatusTone("success");
       setStatusMsg(t.backupImportedMsg);
     } catch {
